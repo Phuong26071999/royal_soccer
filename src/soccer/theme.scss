@@ -1,0 +1,81 @@
+/* Theme switch (header) and extra themes. Colours come from the --sc-* tokens declared in soccer.scss;
+   a theme overrides them on :root[data-sc-theme="..."] and may add a few style touches of its own. */
+
+/* ---------- theme switch ---------- */
+.sc-theme { display: inline-flex; align-items: center; gap: .6rem; padding: .4rem .6rem .4rem 1rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .35); box-shadow: inset 0 0 0 .1rem rgba(var(--sc-chalk-rgb), .14); }
+.sc-theme-icon { font-size: 1.8rem; color: var(--sc-soft); }
+.sc-theme-dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; flex: none; cursor: pointer; box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .25); transition: transform .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s;
+    &:hover { transform: scale(1.12); }
+    &.on { box-shadow: 0 0 0 .2rem var(--sc-bg), 0 0 0 .4rem var(--sc-accent); } }
+@media (max-width: 760px) {
+    .sc-theme { padding: .3rem .4rem .3rem .8rem; gap: .4rem; }
+    .sc-theme-icon { display: none; }
+    .sc-theme-dot { width: 2.2rem; height: 2.2rem; }
+}
+
+/* ---------- Vice City: neon sunset, hot pink, orange and cyan ---------- */
+:root[data-sc-theme="vice"] {
+    --sc-bg: #12062b; --sc-bg-rgb: 18, 6, 43; --sc-surface: #1f0a47; --sc-surface-rgb: 31, 10, 71; --sc-surface-2: #2d1163; --sc-surface-lo: #170636;
+    --sc-text: #fff1fb; --sc-soft: #c9a7e8;
+    --sc-accent: #ff4fb0; --sc-accent-rgb: 255, 79, 176; --sc-accent-hi: #ff8ccf; --sc-accent-ink: #2b0420;
+    --sc-chalk-rgb: 255, 224, 247; --sc-ink-rgb: 14, 3, 34; --sc-ink: #0e0322;
+    --sc-warn: #ffb347; --sc-warn-rgb: 255, 179, 71; --sc-danger: #ff5577; --sc-danger-rgb: 255, 85, 119;
+    --sc-stripe-a: #3a1580; --sc-stripe-b: #451a94; --sc-pitch: #19c9d6; --sc-mint: #2de6ff; --sc-hero: #5a1a86;
+    --vc-pink: #ff4fb0; --vc-orange: #ff9a4d; --vc-cyan: #19e3ff; --vc-yellow: #ffe45c;
+    color-scheme: dark;
+}
+
+:root[data-sc-theme="vice"] body { background: #12062b; }
+
+/* sunset sky + striped sun + palms, fixed behind everything */
+:root[data-sc-theme="vice"] .sc-page { position: relative; isolation: isolate; background: transparent; }
+:root[data-sc-theme="vice"] .sc-page::before,
+:root[data-sc-theme="vice"] .sc-page::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+:root[data-sc-theme="vice"] .sc-page::before {
+    background:
+        radial-gradient(60rem 36rem at 50% 78%, rgba(255, 154, 77, .38), transparent 70%),
+        radial-gradient(70rem 40rem at 85% 8%, rgba(25, 227, 255, .13), transparent 70%),
+        linear-gradient(180deg, #0f0425 0%, #26095a 34%, #6b1a8c 62%, #d12e91 84%, #ff8a4a 100%);
+}
+:root[data-sc-theme="vice"] .sc-page::after { background: linear-gradient(180deg, rgba(12, 3, 32, .66) 0%, rgba(12, 3, 32, .56) 100%), url('./vice-bg.svg') center bottom / cover no-repeat; }  /* soft dark veil keeps text readable */
+
+/* header: glassy night-purple with a neon line */
+:root[data-sc-theme="vice"] .sc-header { background: rgba(18, 6, 43, .82); border-bottom: 0; box-shadow: 0 .1rem 0 rgba(255, 79, 176, .45), 0 .8rem 3rem rgba(255, 79, 176, .12); }
+:root[data-sc-theme="vice"] .sc-title h1 {
+    letter-spacing: .06em; font-style: italic;
+    background: linear-gradient(95deg, var(--vc-yellow) 0%, var(--vc-orange) 30%, var(--vc-pink) 70%, #c04bff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 1rem rgba(255, 79, 176, .45));
+}
+:root[data-sc-theme="vice"] .sc-tabs button::after { background: linear-gradient(90deg, var(--vc-orange), var(--vc-pink)); box-shadow: 0 0 1rem rgba(255, 79, 176, .8); }
+:root[data-sc-theme="vice"] .sc-tabs button.on { text-shadow: 0 0 1.4rem rgba(255, 79, 176, .7); }
+
+/* headings, buttons, chips */
+:root[data-sc-theme="vice"] .sc-page h2,
+:root[data-sc-theme="vice"] .sc-page h3 { letter-spacing: .03em; }
+:root[data-sc-theme="vice"] .sc-btn { background: linear-gradient(120deg, var(--vc-pink), var(--vc-orange)) !important; color: #2b0420 !important; box-shadow: 0 .4rem 1.8rem rgba(255, 79, 176, .38);
+    &:hover:not(:disabled) { background: linear-gradient(120deg, #ff6cc0, #ffb066) !important; box-shadow: 0 .6rem 2.4rem rgba(255, 79, 176, .55); }
+    &.ghost { background: transparent !important; color: var(--sc-text) !important; box-shadow: inset 0 0 0 .15rem rgba(255, 79, 176, .5); }
+    &.ghost:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem var(--vc-pink), 0 0 1.6rem rgba(255, 79, 176, .3); } }
+:root[data-sc-theme="vice"] .sc-btn-danger { background: var(--sc-danger) !important; color: #2b0410 !important; box-shadow: none; }
+
+/* panels / cards: deep purple glass with a faint neon rim */
+:root[data-sc-theme="vice"] .sc-panel,
+:root[data-sc-theme="vice"] .sc-stat,
+:root[data-sc-theme="vice"] .sc-match,
+:root[data-sc-theme="vice"] .sc-dialog { background: rgba(31, 10, 71, .95); box-shadow: inset 0 0 0 .1rem rgba(255, 79, 176, .28), 0 1rem 3rem rgba(8, 0, 24, .45); }
+:root[data-sc-theme="vice"] .sc-stat.highlight { background: linear-gradient(130deg, var(--vc-pink), var(--vc-orange)); box-shadow: 0 .8rem 2.6rem rgba(255, 79, 176, .35); }
+:root[data-sc-theme="vice"] .sc-month { background: linear-gradient(170deg, rgba(90, 26, 134, .97) 0%, rgba(31, 10, 71, .97) 60%); box-shadow: inset 0 0 0 .1rem rgba(255, 79, 176, .35), 0 1.2rem 3rem rgba(8, 0, 24, .5); }
+:root[data-sc-theme="vice"] .sc-month-icon { background: linear-gradient(135deg, var(--vc-pink), var(--vc-orange)); box-shadow: 0 .6rem 1.8rem rgba(255, 79, 176, .45); color: #2b0420; }
+:root[data-sc-theme="vice"] .sc-overlay { background: rgba(10, 2, 28, .72); }
+:root[data-sc-theme="vice"] input,
+:root[data-sc-theme="vice"] select,
+:root[data-sc-theme="vice"] textarea { background: rgba(14, 3, 34, .55); }
+:root[data-sc-theme="vice"] .sc-page input:focus,
+:root[data-sc-theme="vice"] .sc-page select:focus { box-shadow: 0 0 0 .2rem rgba(255, 79, 176, .55); }
+
+/* a second neon colour (cyan) for "ok / success" accents */
+:root[data-sc-theme="vice"] .sc-chip.ok { color: var(--vc-cyan); background: rgba(25, 227, 255, .12); }
+:root[data-sc-theme="vice"] .sc-theme { background: rgba(14, 3, 34, .55); box-shadow: inset 0 0 0 .1rem rgba(255, 79, 176, .4); }
+
+:root[data-sc-theme="vice"] ::selection { background: var(--vc-pink); color: #2b0420; }
+:root[data-sc-theme="vice"] * { scrollbar-color: rgba(255, 79, 176, .55) transparent; }

@@ -9,6 +9,8 @@ import FundTab from "./components/FundTab";
 import ScheduleTab from "./components/ScheduleTab";
 import VideosTab from "./components/VideosTab";
 import SoccerBall from "./components/SoccerBall";
+import ThemeSwitch from "./components/ThemeSwitch";
+import { useTheme } from "./theme";
 import { startSpinningFavicon } from "./spinFavicon";
 import "@fontsource/barlow/400";
 import "@fontsource/barlow/500";
@@ -17,6 +19,7 @@ import "@fontsource/barlow-condensed/600";
 import "@fontsource/barlow-condensed/700";
 import "@fontsource/barlow-condensed/800";
 import "./soccer.scss";
+import "./theme.scss";
 
 type Tab = "members" | "split" | "fund" | "schedule" | "videos";
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -29,6 +32,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 // The PIN lives in memory only: a reload (or closing the tab) locks the fund again.
 
 const SoccerPage = () => {
+  const [theme, setTheme] = useTheme();
   const [data, setData] = useState<SoccerState | null>(null);
   const [loadError, setLoadError] = useState("");
   const [writable, setWritable] = useState(false);
@@ -337,6 +341,7 @@ const SoccerPage = () => {
               </span>
             )}
             {!writable && <span className="sc-chip">Chế độ xem</span>}
+            <ThemeSwitch theme={theme} onChange={setTheme} />
           </div>
         </div>
       </header>

@@ -75,7 +75,7 @@ const ThemeSwitch = ({ theme, onChange }: { theme: ThemeId; onChange: (id: Theme
                     aria-checked={on}
                     className={`sc-tp-card${on ? ' on' : ''}`}
                     style={{ '--tp-accent': t.preview.accent } as React.CSSProperties}
-                    onClick={() => onChange(t.id)}
+                    onClick={() => { onChange(t.id); setOpen(false); }}
                   >
                     <Preview t={t} />
                     {on && <span className="sc-tp-check" aria-hidden="true"><i className="bx bx-check"></i></span>}

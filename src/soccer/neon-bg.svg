@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07080a"/><stop offset=".55" stop-color="#101419"/><stop offset="1" stop-color="#18200f"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ff7a" stop-opacity=".42"/><stop offset=".6" stop-color="#c6ff00" stop-opacity=".07"/><stop offset="1" stop-color="#c6ff00" stop-opacity="0"/></linearGradient>
+    <radialGradient id="flare" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f4ffb0" stop-opacity=".95"/><stop offset=".25" stop-color="#c6ff00" stop-opacity=".45"/><stop offset="1" stop-color="#c6ff00" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cyan" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#19e3ff" stop-opacity=".30"/><stop offset="1" stop-color="#19e3ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="haze" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#c6ff00" stop-opacity=".26"/><stop offset="1" stop-color="#c6ff00" stop-opacity="0"/></radialGradient>
+    <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a0d"/><stop offset="1" stop-color="#0b1106"/></linearGradient>
+    <filter id="smoke" x="-20%" y="-50%" width="140%" height="200%"><feTurbulence type="fractalNoise" baseFrequency=".0045 .012" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 .78  0 0 0 0 .95  0 0 0 0 .55  0 0 0 1.4 -.55"/><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="0" cy="40" r="520" fill="url(#cyan)"/><circle cx="1600" cy="0" r="460" fill="url(#cyan)" opacity=".7"/>
+  <!-- stadium bowl on the horizon -->
+  <path d="M-20 600 L-20 520 Q200 440 520 470 L1080 470 Q1400 440 1620 520 L1620 600 Z" fill="#090b0e"/>
+  <path d="M-20 600 L-20 560 Q300 505 560 520 L1040 520 Q1300 505 1620 560 L1620 600 Z" fill="#0d1115"/>
+  <g fill="#e6ff7a" fill-opacity=".28">
+    <rect x="90" y="548" width="3" height="3"/><rect x="170" y="535" width="3" height="3"/><rect x="260" y="523" width="3" height="3"/><rect x="350" y="514" width="3" height="3"/><rect x="450" y="508" width="3" height="3"/><rect x="560" y="504" width="3" height="3"/>
+    <rect x="1030" y="504" width="3" height="3"/><rect x="1140" y="508" width="3" height="3"/><rect x="1240" y="514" width="3" height="3"/><rect x="1330" y="523" width="3" height="3"/><rect x="1420" y="535" width="3" height="3"/><rect x="1500" y="548" width="3" height="3"/>
+    <rect x="620" y="498" width="3" height="3"/><rect x="760" y="494" width="3" height="3"/><rect x="900" y="494" width="3" height="3"/><rect x="980" y="498" width="3" height="3"/>
+  </g>
+  <!-- floodlight towers, far away -->
+  <g>
+    <polygon points="210,110 40,640 460,640" fill="url(#beam)"/><polygon points="560,70 400,640 740,640" fill="url(#beam)" opacity=".75"/>
+    <polygon points="1040,70 860,640 1200,640" fill="url(#beam)" opacity=".75"/><polygon points="1390,110 1140,640 1560,640" fill="url(#beam)"/>
+  </g>
+  <g fill="#0b0e11"><rect x="204" y="110" width="12" height="440"/><rect x="554" y="70" width="12" height="470"/><rect x="1034" y="70" width="12" height="470"/><rect x="1384" y="110" width="12" height="440"/></g>
+  <g fill="#f4ffb0">
+    <g transform="translate(210 108)"><rect x="-34" y="-12" width="68" height="26" fill="#0b0e11"/><circle cx="-24" cy="1" r="4"/><circle cx="-8" cy="1" r="4"/><circle cx="8" cy="1" r="4"/><circle cx="24" cy="1" r="4"/></g>
+    <g transform="translate(560 68)"><rect x="-30" y="-12" width="60" height="26" fill="#0b0e11"/><circle cx="-20" cy="1" r="3.6"/><circle cx="-6" cy="1" r="3.6"/><circle cx="7" cy="1" r="3.6"/><circle cx="20" cy="1" r="3.6"/></g>
+    <g transform="translate(1040 68)"><rect x="-30" y="-12" width="60" height="26" fill="#0b0e11"/><circle cx="-20" cy="1" r="3.6"/><circle cx="-6" cy="1" r="3.6"/><circle cx="7" cy="1" r="3.6"/><circle cx="20" cy="1" r="3.6"/></g>
+    <g transform="translate(1390 108)"><rect x="-34" y="-12" width="68" height="26" fill="#0b0e11"/><circle cx="-24" cy="1" r="4"/><circle cx="-8" cy="1" r="4"/><circle cx="8" cy="1" r="4"/><circle cx="24" cy="1" r="4"/></g>
+  </g>
+  <g fill="url(#flare)"><circle cx="210" cy="110" r="150"/><circle cx="560" cy="70" r="120"/><circle cx="1040" cy="70" r="120"/><circle cx="1390" cy="110" r="150"/></g>
+  <ellipse cx="800" cy="600" rx="900" ry="120" fill="url(#haze)"/>
+  <!-- pitch: mown stripes in perspective -->
+  <polygon points="-300,900 330,640 1270,640 1900,900" fill="url(#grass)"/>
+  <g fill="#c6ff00" fill-opacity=".055">
+    <polygon points="-300,900 -40,900 392,640 330,640"/><polygon points="170,900 430,900 560,640 500,640" opacity="0"/>
+    <polygon points="190,900 600,900 640,640 540,640"/><polygon points="760,900 1160,900 960,640 880,640"/><polygon points="1340,900 1900,900 1270,640 1210,640" opacity=".0"/>
+    <polygon points="1360,900 1640,900 1220,640 1160,640"/>
+  </g>
+  <g fill="none" stroke="#c6ff00" stroke-opacity=".5" stroke-width="3">
+    <polygon points="-300,900 330,640 1270,640 1900,900"/><line x1="800" y1="640" x2="800" y2="900"/>
+    <ellipse cx="800" cy="772" rx="240" ry="64"/><polygon points="500,640 1100,640 1230,722 370,722" stroke-opacity=".32"/>
+  </g>
+  <!-- low atmospheric smoke over the pitch -->
+  <rect x="-100" y="560" width="1800" height="260" filter="url(#smoke)" opacity=".5"/>
+  <!-- speed lines -->
+  <g stroke="#c6ff00" stroke-width="2" stroke-opacity=".10"><line x1="-100" y1="900" x2="600" y2="140"/><line x1="40" y1="900" x2="740" y2="140"/><line x1="1000" y1="900" x2="1700" y2="140"/><line x1="1140" y1="900" x2="1840" y2="140"/></g>
+</svg>

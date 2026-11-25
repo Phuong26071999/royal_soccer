@@ -3,7 +3,9 @@ import React, { useEffect, useState } from 'react';
 const SRC = `${process.env.PUBLIC_URL || ''}/team-photo.jpg`;
 
 /** Group photo banner above the top scorers; tap to see the whole photo. */
-const TeamPhoto = ({ count }: { count: number }) => {
+interface HeroInfo { played: number; next: { when: string; where: string } | null }
+
+const TeamPhoto = ({ count, info }: { count: number; info?: HeroInfo }) => {
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
 
@@ -29,6 +31,12 @@ const TeamPhoto = ({ count }: { count: number }) => {
           <span className="sc-team-photo-tag"><i className="bx bx-group" aria-hidden="true"></i>{count} thành viên</span>
           <b>Giấc Mơ Sân Cỏ</b>
         </span>
+        {info && (
+          <span className="sc-team-photo-meta" aria-hidden="true">
+            <span><b>{info.played}</b><small>Trận đã đá</small></span>
+            {info.next && <span className="next"><small>Trận tiếp theo</small><b>{info.next.when}</b>{info.next.where && <em>{info.next.where}</em>}</span>}
+          </span>
+        )}
         <span className="sc-team-photo-zoom" aria-hidden="true"><i className="bx bx-expand-alt"></i></span>
       </button>
       {open && (

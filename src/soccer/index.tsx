@@ -20,6 +20,9 @@ import "@fontsource/barlow-condensed/700";
 import "@fontsource/barlow-condensed/800";
 import "./soccer.scss";
 import "./theme.scss";
+import "./theme-picker.scss";
+import "./theme-sport.scss";
+import "./theme-premium.scss";
 
 type Tab = "members" | "split" | "fund" | "schedule" | "videos";
 const TABS: { key: Tab; label: string; icon: string }[] = [

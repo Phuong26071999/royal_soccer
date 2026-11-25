@@ -22,11 +22,13 @@ $stripe-b: var(--sc-stripe-b);
     --sc-chalk-rgb: 236, 246, 238; --sc-ink-rgb: 5, 13, 9; --sc-ink: #050d09;
     --sc-warn: #ffb547; --sc-warn-rgb: 255, 181, 71; --sc-danger: #ff6b5b; --sc-danger-rgb: 255, 107, 91;
     --sc-stripe-a: #14412a; --sc-stripe-b: #17492f; --sc-pitch: #1f7a4a; --sc-mint: #8fe0a8; --sc-hero: #1b4430;
+    --sc-font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --sc-font-body: 'Barlow', system-ui, sans-serif;
+    --sc-radius: 1.4rem; --sc-radius-sm: 1rem;
 }
-$display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
-$body: 'Barlow', system-ui, sans-serif;
-$r: 1.4rem;      // cards and panels
-$r-sm: 1rem;     // inputs, small tiles
+$display: var(--sc-font-display);
+$body: var(--sc-font-body);
+$r: var(--sc-radius);      // cards and panels
+$r-sm: var(--sc-radius-sm);     // inputs, small tiles
 $ease: cubic-bezier(.16, 1, .3, 1);
 
 .sc-page {

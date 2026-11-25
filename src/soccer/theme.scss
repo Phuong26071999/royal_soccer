@@ -1,17 +1,6 @@
 /* Theme switch (header) and extra themes. Colours come from the --sc-* tokens declared in soccer.scss;
    a theme overrides them on :root[data-sc-theme="..."] and may add a few style touches of its own. */
 
-/* ---------- theme switch ---------- */
-.sc-theme { display: inline-flex; align-items: center; gap: .6rem; padding: .4rem .6rem .4rem 1rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .35); box-shadow: inset 0 0 0 .1rem rgba(var(--sc-chalk-rgb), .14); }
-.sc-theme-icon { font-size: 1.8rem; color: var(--sc-soft); }
-.sc-theme-dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; flex: none; cursor: pointer; box-shadow: inset 0 0 0 .15rem rgba(255, 255, 255, .25); transition: transform .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s;
-    &:hover { transform: scale(1.12); }
-    &.on { box-shadow: 0 0 0 .2rem var(--sc-bg), 0 0 0 .4rem var(--sc-accent); } }
-@media (max-width: 760px) {
-    .sc-theme { padding: .3rem .4rem .3rem .8rem; gap: .4rem; }
-    .sc-theme-icon { display: none; }
-    .sc-theme-dot { width: 2.2rem; height: 2.2rem; }
-}
 
 /* ---------- Vice City: neon sunset, hot pink, orange and cyan ---------- */
 :root[data-sc-theme="vice"] {

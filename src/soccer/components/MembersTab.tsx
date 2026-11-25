@@ -40,6 +40,17 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
 
   const topScorers = [...state.members].filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 3);
 
+  // Display-only facts for the hero banner (shown by the sport themes): matches played and the next fixture.
+  const heroInfo = useMemo(() => {
+    const cutoff = Date.now() - 3 * 3600 * 1000;
+    const upcoming = state.matches.filter((m) => new Date(m.date).getTime() >= cutoff).sort((a, b) => a.date.localeCompare(b.date));
+    const d = upcoming[0] ? new Date(upcoming[0].date) : null;
+    const when = d && !Number.isNaN(d.getTime())
+      ? `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })}`
+      : '';
+    return { played: state.matches.length - upcoming.length, next: when ? { when, where: upcoming[0].location } : null };
+  }, [state.matches]);
+
   const addMember = (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
@@ -51,7 +62,7 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
 
   return (
     <section aria-label="Thành viên">
-      <TeamPhoto count={state.members.length} />
+      <TeamPhoto count={state.members.length} info={heroInfo} />
       {topScorers.length > 0 && (
         <div className="sc-scorers">
           <h3><i className="bx bx-trophy" aria-hidden="true"></i> Vua phá lưới</h3>

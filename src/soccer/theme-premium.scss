@@ -1,0 +1,151 @@
+/* Premium layer for Neon Sport and Royal Gold: layered backgrounds (scene + veil + vignette + grain),
+   hero banners, navigation, section headings and a mobile bottom bar. Markup is shared with every theme;
+   the extra hero facts (.sc-team-photo-meta) are only displayed here. Colours still come from --sc-* tokens. */
+
+$grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+$ease: cubic-bezier(.16, 1, .3, 1);
+
+.sc-team-photo-meta { display: none; }
+
+/* ---------- backgrounds: scene underneath, veil / glows / vignette / grain on top ---------- */
+:root[data-sc-theme="neon"] .sc-page { transition: background-color .4s; }
+:root[data-sc-theme="neon"] .sc-page::before { background: url('./images/neon-sport-bg.jpg') 50% 60% / cover no-repeat, url('./neon-bg.svg') 58% bottom / cover no-repeat, linear-gradient(180deg, #07080a, #141a0d); }
+:root[data-sc-theme="neon"] .sc-page::after {
+    background:
+        $grain,
+        radial-gradient(130% 100% at 50% 35%, transparent 45%, rgba(0, 0, 0, .62) 100%),
+        radial-gradient(38rem 26rem at 0% 100%, rgba(198, 255, 0, .12), transparent 70%),
+        radial-gradient(40rem 26rem at 100% 0%, rgba(25, 227, 255, .12), transparent 70%),
+        linear-gradient(180deg, rgba(10, 12, 15, .5) 0%, rgba(10, 12, 15, .3) 55%, rgba(10, 12, 15, .5) 100%);
+    background-size: 18rem 18rem, auto, auto, auto, auto; background-blend-mode: soft-light, normal, normal, normal, normal;
+}
+:root[data-sc-theme="gold"] .sc-page::before { background: url('./images/royal-gold-bg.jpg') 50% 60% / cover no-repeat, url('./gold-bg.svg') 50% bottom / cover no-repeat, linear-gradient(180deg, #050505, #1a1408); }
+:root[data-sc-theme="gold"] .sc-page::after {
+    background:
+        $grain,
+        repeating-linear-gradient(45deg, rgba(255, 255, 255, .018) 0 .2rem, transparent .2rem .4rem),
+        repeating-linear-gradient(-45deg, rgba(0, 0, 0, .22) 0 .2rem, transparent .2rem .4rem),
+        radial-gradient(130% 100% at 50% 35%, transparent 42%, rgba(0, 0, 0, .68) 100%),
+        radial-gradient(60rem 30rem at 50% 105%, rgba(212, 175, 55, .16), transparent 70%),
+        linear-gradient(180deg, rgba(8, 7, 4, .5) 0%, rgba(8, 7, 4, .3) 55%, rgba(8, 7, 4, .52) 100%);
+    background-size: 18rem 18rem, auto, auto, auto, auto, auto; background-blend-mode: soft-light, normal, normal, normal, normal, normal;
+}
+
+/* ---------- translucent surfaces (blur only where the screen is wide enough to afford it) ---------- */
+:root[data-sc-theme="neon"] .sc-panel,
+:root[data-sc-theme="neon"] .sc-stat,
+:root[data-sc-theme="neon"] .sc-match { background: linear-gradient(160deg, rgba(30, 34, 41, .82), rgba(18, 21, 26, .86)); box-shadow: inset 0 0 0 .1rem rgba(198, 255, 0, .16), inset 0 .1rem 0 rgba(255, 255, 255, .06), 0 1rem 2.4rem rgba(0, 0, 0, .3); }
+:root[data-sc-theme="neon"] .sc-dialog { background: linear-gradient(160deg, #20242b, #14171c); }
+@media (min-width: 761px) {
+    :root[data-sc-theme="neon"] .sc-panel, :root[data-sc-theme="neon"] .sc-stat, :root[data-sc-theme="neon"] .sc-match,
+    :root[data-sc-theme="gold"] .sc-panel, :root[data-sc-theme="gold"] .sc-stat, :root[data-sc-theme="gold"] .sc-match { backdrop-filter: blur(.8rem); }
+}
+:root[data-sc-theme="neon"] .sc-panel { border-radius: 1.6rem; }
+:root[data-sc-theme="neon"] .sc-stat dd { font-style: italic; font-size: 3.8rem; }
+
+/* gold: dark metal with a light sweep on hover; the "highlight" tile and the month board get cut corners */
+:root[data-sc-theme="gold"] .sc-stat,
+:root[data-sc-theme="gold"] .sc-match { background: linear-gradient(115deg, transparent 40%, rgba(255, 240, 190, .09) 50%, transparent 60%) 130% 0 / 250% 100% no-repeat, linear-gradient(165deg, rgba(34, 33, 30, .86), rgba(16, 16, 15, .9)); transition: background-position .9s $ease, box-shadow .2s, transform .2s;
+    &:hover { background-position: -30% 0, 0 0; } }
+:root[data-sc-theme="gold"] .sc-panel { background: linear-gradient(165deg, rgba(30, 29, 26, .84), rgba(14, 14, 13, .88)); }
+:root[data-sc-theme="gold"] .sc-stat.highlight { clip-path: polygon(0 0, calc(100% - 1.8rem) 0, 100% 1.8rem, 100% 100%, 0 100%); border-radius: 0; background: var(--sc-gold-grad); }
+:root[data-sc-theme="gold"] .sc-month { clip-path: polygon(0 0, calc(100% - 2.4rem) 0, 100% 2.4rem, 100% 100%, 2.4rem 100%, 0 calc(100% - 2.4rem)); border-radius: 0; }
+
+/* ---------- section headings ---------- */
+:root[data-sc-theme="neon"] .sc-section-title { display: flex; align-items: center; gap: 1rem; letter-spacing: .03em;
+    &::before { content: ""; flex: none; width: .6rem; height: 1.1em; background: var(--sc-accent); transform: skewX(-18deg); box-shadow: 0 0 1.2rem rgba(198, 255, 0, .45); } }
+:root[data-sc-theme="gold"] .sc-section-title { display: flex; align-items: center; gap: 1.4rem; letter-spacing: .08em;
+    &::after { content: ""; flex: 1; height: .1rem; background: linear-gradient(90deg, rgba(212, 175, 55, .6), transparent); } }
+:root[data-sc-theme="neon"] .sc-h2 { font-style: italic; }
+:root[data-sc-theme="gold"] .sc-h2 { letter-spacing: .06em; }
+
+/* ---------- navigation ---------- */
+:root[data-sc-theme="neon"] .sc-header { background: rgba(10, 12, 15, .78); }
+:root[data-sc-theme="neon"] .sc-tabs button { letter-spacing: .06em; transition: color .2s, background .2s;
+    &:hover { color: #fff; background: rgba(198, 255, 0, .06); }
+    &.on { background: linear-gradient(180deg, transparent, rgba(198, 255, 0, .13)); } }
+:root[data-sc-theme="neon"] .sc-tabs button::after { height: .3rem; left: .8rem; right: .8rem; }
+:root[data-sc-theme="gold"] .sc-header { background: linear-gradient(180deg, rgba(20, 18, 12, .94), rgba(8, 8, 7, .92)); box-shadow: 0 .1rem 0 rgba(212, 175, 55, .45), 0 .8rem 2.4rem rgba(0, 0, 0, .5); }
+:root[data-sc-theme="gold"] .sc-title h1 { font-size: 3.8rem; }
+:root[data-sc-theme="gold"] .sc-tabs button { letter-spacing: .1em; transition: color .25s, background .25s;
+    &:hover { color: var(--sc-accent-hi); background: rgba(212, 175, 55, .06); }
+    &.on { background: linear-gradient(180deg, transparent, rgba(212, 175, 55, .12)); } }
+
+/* ---------- hero banner ---------- */
+:root[data-sc-theme="neon"] .sc-team-photo, :root[data-sc-theme="gold"] .sc-team-photo { aspect-ratio: 21 / 9; margin-bottom: 2.8rem; border-radius: 0; box-shadow: none; animation: sc-rise .5s $ease both;
+    > img { animation: none; transition: transform 1.2s $ease; }
+    &:hover > img { transform: scale(1.06); }
+    .sc-team-photo-caption { left: 3.2rem; bottom: 2.8rem; right: 14rem; gap: 1.2rem;
+        > b { font-size: clamp(4.4rem, 7.4vw, 8.4rem); line-height: .92; letter-spacing: .01em; } }
+    .sc-team-photo-meta { position: absolute; z-index: 3; right: 3rem; top: 2.4rem; display: flex; gap: 3rem; text-align: right;
+        > span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1; gap: .5rem; }
+        b { font-family: var(--sc-font-display); font-weight: 800; font-size: 4.6rem; font-variant-numeric: tabular-nums; }
+        .next b { font-size: 3rem; }
+        small { font-size: 1.15rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--sc-soft); }
+        em { font-style: normal; font-size: 1.3rem; color: var(--sc-soft); max-width: 24rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+}
+/* neon: a sharp asymmetric cut, a lime diagonal band, speed and floodlight tint */
+:root[data-sc-theme="neon"] .sc-team-photo { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4rem), calc(100% - 7rem) 100%, 0 100%);
+    > img { filter: saturate(.95) contrast(1.1); }
+    .sc-team-photo-shade { background: linear-gradient(100deg, rgba(8, 10, 12, .82) 0%, rgba(8, 10, 12, .3) 45%, transparent 75%), linear-gradient(0deg, rgba(8, 10, 12, .65), transparent 45%), radial-gradient(40rem 22rem at 100% 100%, rgba(198, 255, 0, .22), transparent 70%), radial-gradient(34rem 20rem at 0% 0%, rgba(25, 227, 255, .16), transparent 70%); }
+    &::before { inset: auto; left: 0; top: 0; bottom: 0; width: .7rem; height: auto; border: 0; border-radius: 0; background: var(--sc-accent); opacity: 1; box-shadow: 0 0 2rem rgba(198, 255, 0, .6); }
+    &::after { inset: auto; right: 7.6rem; bottom: 0; top: auto; width: 1.6rem; height: 4rem; border: 0; border-radius: 0; background: var(--sc-accent); transform: skewX(-60deg); opacity: .95; }
+    &:hover::before, &:hover::after { width: auto; height: auto; }
+    &:hover::before { width: .7rem; } &:hover::after { width: 1.6rem; height: 4rem; }
+    .sc-team-photo-caption > b { font-style: italic; }
+    .sc-team-photo-tag { border-radius: .4rem; transform: skewX(-12deg); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; box-shadow: 0 0 1.6rem rgba(198, 255, 0, .35); }
+    .sc-team-photo-meta b { color: var(--sc-accent); font-style: italic; text-shadow: 0 0 1.6rem rgba(198, 255, 0, .35); }
+    .sc-team-photo-zoom { right: 9.6rem; }
+}
+/* gold: match-day poster, cut corners, gold frame, warm light from the bottom, a light sweep on hover */
+:root[data-sc-theme="gold"] .sc-team-photo { clip-path: polygon(2.6rem 0, calc(100% - 2.6rem) 0, 100% 2.6rem, 100% calc(100% - 2.6rem), calc(100% - 2.6rem) 100%, 2.6rem 100%, 0 calc(100% - 2.6rem), 0 2.6rem);
+    > img { filter: saturate(.85) sepia(.18) contrast(1.1); }
+    .sc-team-photo-shade { background: linear-gradient(0deg, rgba(10, 8, 3, .85) 4%, rgba(10, 8, 3, .25) 50%, transparent 100%), radial-gradient(70% 90% at 50% 120%, rgba(212, 175, 55, .38), transparent 65%), radial-gradient(120% 120% at 50% 50%, transparent 55%, rgba(0, 0, 0, .55)); }
+    &::before { inset: 1.2rem; width: auto; height: auto; border: .1rem solid rgba(212, 175, 55, .55); border-radius: 0; opacity: 1; clip-path: polygon(2rem 0, calc(100% - 2rem) 0, 100% 2rem, 100% calc(100% - 2rem), calc(100% - 2rem) 100%, 2rem 100%, 0 calc(100% - 2rem), 0 2rem); }
+    &::after { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; opacity: 1; background: linear-gradient(115deg, transparent 38%, rgba(255, 240, 190, .2) 50%, transparent 62%) 140% 0 / 260% 100% no-repeat; transition: background-position 1.1s $ease; }
+    &:hover::before { width: auto; height: auto; }
+    &:hover::after { width: auto; height: auto; background-position: -40% 0; }
+    .sc-team-photo-caption { left: 4rem; bottom: 3.4rem;
+        > b { letter-spacing: .08em; background: var(--sc-gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .3rem 1.2rem rgba(0, 0, 0, .7)); text-shadow: none; } }
+    .sc-team-photo-tag { background: rgba(10, 8, 3, .6); color: var(--sc-accent-hi); box-shadow: inset 0 0 0 .1rem rgba(212, 175, 55, .7); letter-spacing: .1em; text-transform: uppercase; font-weight: 700; }
+    .sc-team-photo-meta { right: 4rem; top: 3rem; }
+    .sc-team-photo-meta b { background: var(--sc-gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .sc-team-photo-zoom { right: 4rem; bottom: 3.2rem; }
+}
+
+/* ---------- mobile: app-like bottom bar, shorter hero, lighter effects ---------- */
+@media (max-width: 760px) {
+    :root[data-sc-theme="neon"] .sc-page::before { background-position: 50% 60%; }
+    :root[data-sc-theme="gold"] .sc-page::before { background-position: 50% 60%; }
+
+    /* a header with backdrop-filter would trap the fixed bar, so blur is off here */
+    :root[data-sc-theme="neon"] .sc-header, :root[data-sc-theme="gold"] .sc-header { backdrop-filter: none; }
+    :root[data-sc-theme="neon"] .sc-header-row .sc-tabs, :root[data-sc-theme="gold"] .sc-header-row .sc-tabs {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; order: 0; flex: none; justify-content: space-around; gap: 0; margin: 0;
+        padding: 0 .4rem env(safe-area-inset-bottom, 0px); overflow: visible; backdrop-filter: blur(1rem);
+        button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: .2rem; justify-content: center; min-height: 5.8rem; padding: .8rem .2rem .6rem !important; font-size: 1.15rem; letter-spacing: .04em;
+            i { font-size: 2.4rem; }
+            &::after { left: 22%; right: 22%; top: 0; bottom: auto; height: .3rem; border-radius: 0 0 .4rem .4rem; } } }
+    :root[data-sc-theme="neon"] .sc-header-row .sc-tabs { background: rgba(10, 12, 15, .94); box-shadow: 0 -.1rem 0 rgba(198, 255, 0, .22); }
+    :root[data-sc-theme="gold"] .sc-header-row .sc-tabs { background: linear-gradient(180deg, rgba(24, 21, 13, .96), rgba(8, 8, 7, .98)); box-shadow: 0 -.1rem 0 rgba(212, 175, 55, .5); }
+    :root[data-sc-theme="neon"] .sc-toast, :root[data-sc-theme="gold"] .sc-toast { bottom: calc(7.6rem + env(safe-area-inset-bottom, 0px)); }
+    :root[data-sc-theme="neon"] .sc-page, :root[data-sc-theme="gold"] .sc-page { padding-bottom: 10rem; }
+
+    :root[data-sc-theme="neon"] .sc-team-photo, :root[data-sc-theme="gold"] .sc-team-photo { aspect-ratio: 4 / 3.4; margin-bottom: 2rem;
+        .sc-team-photo-caption { left: 1.8rem; right: 1.8rem; bottom: 1.8rem; > b { font-size: 4.2rem; } }
+        .sc-team-photo-meta { right: 1.6rem; top: 1.6rem; gap: 1.8rem; b { font-size: 3rem; } .next b { font-size: 2rem; } em { display: none; } small { font-size: 1rem; } }
+        .sc-team-photo-zoom { display: none; } }
+    :root[data-sc-theme="neon"] .sc-team-photo { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 2.4rem), calc(100% - 4rem) 100%, 0 100%); &::after { right: 4.6rem; height: 2.4rem; } &:hover::after { height: 2.4rem; } }
+    :root[data-sc-theme="gold"] .sc-team-photo { clip-path: polygon(1.6rem 0, calc(100% - 1.6rem) 0, 100% 1.6rem, 100% calc(100% - 1.6rem), calc(100% - 1.6rem) 100%, 1.6rem 100%, 0 calc(100% - 1.6rem), 0 1.6rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root[data-sc-theme] .sc-team-photo, :root[data-sc-theme] .sc-team-photo > img, :root[data-sc-theme] .sc-team-photo::after { animation: none !important; transition: none !important; }
+}
+
+/* tablet: keep the five tabs fully visible next to the title and the theme switch */
+@media (min-width: 761px) and (max-width: 1000px) {
+    :root[data-sc-theme="neon"] .sc-header-row, :root[data-sc-theme="gold"] .sc-header-row { gap: 1rem; }
+    :root[data-sc-theme="neon"] .sc-title h1, :root[data-sc-theme="gold"] .sc-title h1 { font-size: 2.8rem; }
+    :root[data-sc-theme="neon"] .sc-tabs button, :root[data-sc-theme="gold"] .sc-tabs button { padding-left: .8rem; padding-right: .8rem; font-size: 1.5rem; letter-spacing: .03em; i { display: none; } }
+}

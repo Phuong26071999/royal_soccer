@@ -1,0 +1,134 @@
+/* Neon Sport and Royal Gold themes. Like Vice City, they only override the --sc-* tokens declared in
+   soccer.scss (colours, fonts, radii) and add a few style touches; no component is duplicated. */
+
+/* ============================================================================
+   Neon Sport: street-sport dark dashboard. One signal colour (neon lime), hairline borders,
+   big condensed numbers, a faint pitch-line backdrop. Glow only on hover / focus.
+   ============================================================================ */
+:root[data-sc-theme="neon"] {
+    --sc-bg: #0d0f12; --sc-bg-rgb: 13, 15, 18; --sc-surface: #15181d; --sc-surface-rgb: 21, 24, 29; --sc-surface-2: #1b1e24; --sc-surface-lo: #101216;
+    --sc-text: #ffffff; --sc-soft: #a0a4ac;
+    --sc-accent: #c6ff00; --sc-accent-rgb: 198, 255, 0; --sc-accent-hi: #d9ff4d; --sc-accent-ink: #0d0f12;
+    --sc-chalk-rgb: 255, 255, 255; --sc-ink-rgb: 6, 7, 9; --sc-ink: #08090b;
+    --sc-warn: #f59e0b; --sc-warn-rgb: 245, 158, 11; --sc-danger: #ef4444; --sc-danger-rgb: 239, 68, 68;
+    --sc-stripe-a: #14181d; --sc-stripe-b: #1b2026; --sc-pitch: #22c55e; --sc-mint: #c6ff00; --sc-hero: #1d2410;
+    --sc-font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --sc-font-body: 'Be Vietnam Pro', 'Barlow', system-ui, sans-serif;
+    --sc-radius: 1.4rem; --sc-radius-sm: 1rem;
+    --sc-border: #2b3038;
+    color-scheme: dark;
+}
+:root[data-sc-theme="neon"] body { background: #0d0f12; }
+/* pitch lines: centre circle + halfway line, barely visible, fixed behind the content */
+:root[data-sc-theme="neon"] .sc-page { position: relative; isolation: isolate; background: #0d0f12; }
+:root[data-sc-theme="neon"] .sc-page::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(60rem 30rem at 50% -8%, rgba(198, 255, 0, .08), transparent 70%),
+        radial-gradient(circle at 50% 62%, transparent 0 17rem, rgba(255, 255, 255, .035) 17rem 17.2rem, transparent 17.2rem),
+        linear-gradient(90deg, transparent calc(50% - .1rem), rgba(255, 255, 255, .03) calc(50% - .1rem) calc(50% + .1rem), transparent calc(50% + .1rem));
+}
+/* floodlit pitch scene under a dark veil so text stays readable */
+:root[data-sc-theme="neon"] .sc-page::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(13, 15, 18, .72) 0%, rgba(13, 15, 18, .6) 100%), url('./neon-bg.svg') center bottom / cover no-repeat; }
+:root[data-sc-theme="neon"] .sc-header { background: rgba(13, 15, 18, .9); backdrop-filter: blur(1rem); border-bottom: .1rem solid var(--sc-border); }
+:root[data-sc-theme="neon"] .sc-title h1 { letter-spacing: .03em; font-style: italic; }
+:root[data-sc-theme="neon"] .sc-tabs button.on { color: var(--sc-accent); }
+:root[data-sc-theme="neon"] .sc-tabs button::after { box-shadow: 0 0 1rem rgba(198, 255, 0, .6); }
+
+:root[data-sc-theme="neon"] .sc-panel,
+:root[data-sc-theme="neon"] .sc-stat,
+:root[data-sc-theme="neon"] .sc-match,
+:root[data-sc-theme="neon"] .sc-dialog { background: var(--sc-surface-2); box-shadow: inset 0 0 0 .1rem var(--sc-border); }
+:root[data-sc-theme="neon"] .sc-dialog { box-shadow: inset 0 0 0 .1rem var(--sc-border), 0 3rem 8rem rgba(0, 0, 0, .6); }
+/* sports-dashboard fixture card: lime edge bar, glow on hover */
+:root[data-sc-theme="neon"] .sc-match { position: relative; overflow: hidden; transition: box-shadow .2s, transform .2s;
+    &::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: .4rem; background: var(--sc-accent); opacity: .85; }
+    &:hover { box-shadow: inset 0 0 0 .1rem rgba(198, 255, 0, .55), 0 0 2.4rem rgba(198, 255, 0, .12); transform: translateY(-.2rem); } }
+:root[data-sc-theme="neon"] .sc-stat { transition: box-shadow .2s; &:hover { box-shadow: inset 0 0 0 .1rem rgba(198, 255, 0, .45), 0 0 2rem rgba(198, 255, 0, .1); } }
+:root[data-sc-theme="neon"] .sc-stat dd { font-size: 3.4rem; letter-spacing: -.01em; }
+:root[data-sc-theme="neon"] .sc-stat.highlight { background: var(--sc-accent); box-shadow: 0 0 2.4rem rgba(198, 255, 0, .2); }
+:root[data-sc-theme="neon"] .sc-month { background: linear-gradient(170deg, #1d2410 0%, var(--sc-surface-2) 60%); box-shadow: inset 0 0 0 .1rem var(--sc-border); }
+:root[data-sc-theme="neon"] .sc-btn:hover:not(:disabled) { box-shadow: 0 0 2rem rgba(198, 255, 0, .35); }
+:root[data-sc-theme="neon"] .sc-btn.ghost:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem var(--sc-accent), 0 0 1.6rem rgba(198, 255, 0, .2); }
+:root[data-sc-theme="neon"] .sc-page input:focus,
+:root[data-sc-theme="neon"] .sc-page select:focus { box-shadow: 0 0 0 .2rem rgba(198, 255, 0, .35); }
+:root[data-sc-theme="neon"] .sc-chip.ok { color: #22c55e; background: rgba(34, 197, 94, .12); }
+:root[data-sc-theme="neon"] .sc-overlay { background: rgba(5, 6, 8, .75); }
+:root[data-sc-theme="neon"] ::selection { background: var(--sc-accent); color: #0d0f12; }
+
+/* ============================================================================
+   Royal Gold: black and gold club-house look. Gold gradients are kept for primary actions,
+   highlights and trophies; surfaces stay near-black with a thin gold hairline and depth.
+   ============================================================================ */
+:root[data-sc-theme="gold"] {
+    --sc-bg: #0a0a0a; --sc-bg-rgb: 10, 10, 10; --sc-surface: #141414; --sc-surface-rgb: 20, 20, 20; --sc-surface-2: #1c1c1c; --sc-surface-lo: #101010;
+    --sc-text: #ffffff; --sc-soft: #a3a3a3;
+    --sc-accent: #d4af37; --sc-accent-rgb: 212, 175, 55; --sc-accent-hi: #e8c65a; --sc-accent-ink: #1a1405;
+    --sc-chalk-rgb: 245, 230, 184; --sc-ink-rgb: 4, 4, 4; --sc-ink: #060606;
+    --sc-warn: #f59e0b; --sc-warn-rgb: 245, 158, 11; --sc-danger: #ef4444; --sc-danger-rgb: 239, 68, 68;
+    --sc-stripe-a: #181816; --sc-stripe-b: #20201c; --sc-pitch: #8c6f1d; --sc-mint: #f5e6b8; --sc-hero: #2a2312;
+    --sc-font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; --sc-font-body: 'Be Vietnam Pro', 'Barlow', system-ui, sans-serif;
+    --sc-radius: 1.2rem; --sc-radius-sm: .8rem;
+    --sc-border: #333027; --sc-gold-grad: linear-gradient(135deg, #f5e6b8 0%, #ffd700 38%, #d4af37 62%, #a8841f 100%);
+    color-scheme: dark;
+}
+:root[data-sc-theme="gold"] body { background: #0a0a0a; }
+:root[data-sc-theme="gold"] .sc-page { position: relative; isolation: isolate; background: #0a0a0a; }
+:root[data-sc-theme="gold"] .sc-page::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(70rem 34rem at 50% -10%, rgba(212, 175, 55, .13), transparent 70%),
+        repeating-linear-gradient(135deg, rgba(212, 175, 55, .025) 0 .1rem, transparent .1rem 3.2rem);
+}
+/* stadium spotlights and crest under a dark veil */
+:root[data-sc-theme="gold"] .sc-page::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(10, 10, 10, .7) 0%, rgba(10, 10, 10, .58) 100%), url('./gold-bg.svg') center bottom / cover no-repeat; }
+:root[data-sc-theme="gold"] .sc-header { background: rgba(10, 10, 10, .92); backdrop-filter: blur(1rem); border-bottom: 0; box-shadow: 0 .1rem 0 rgba(212, 175, 55, .4); }
+:root[data-sc-theme="gold"] .sc-title h1 { letter-spacing: .08em; background: var(--sc-gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-sc-theme="gold"] .sc-tabs button::after { background: var(--sc-gold-grad); }
+:root[data-sc-theme="gold"] .sc-tabs button.on { color: var(--sc-accent-hi); }
+
+:root[data-sc-theme="gold"] .sc-btn:not(.ghost):not(.sc-btn-danger) { background: var(--sc-gold-grad) !important; color: #1a1405 !important; box-shadow: 0 .3rem 1.4rem rgba(212, 175, 55, .22);
+    &:hover:not(:disabled) { background: linear-gradient(135deg, #fff1c4 0%, #ffe14d 40%, #e8c65a 100%) !important; box-shadow: 0 .4rem 2rem rgba(212, 175, 55, .4); } }
+:root[data-sc-theme="gold"] .sc-btn.ghost { box-shadow: inset 0 0 0 .15rem rgba(212, 175, 55, .45); }
+:root[data-sc-theme="gold"] .sc-btn.ghost:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem var(--sc-accent), 0 0 1.4rem rgba(212, 175, 55, .2); }
+
+:root[data-sc-theme="gold"] .sc-panel,
+:root[data-sc-theme="gold"] .sc-stat,
+:root[data-sc-theme="gold"] .sc-match,
+:root[data-sc-theme="gold"] .sc-dialog { background: linear-gradient(180deg, #1f1f1f 0%, #171717 100%); box-shadow: inset 0 0 0 .1rem var(--sc-border), inset 0 .1rem 0 rgba(245, 230, 184, .06), 0 1rem 2.4rem rgba(0, 0, 0, .4); }
+/* match-day banner feel: gold top rule on each fixture */
+:root[data-sc-theme="gold"] .sc-match { position: relative; overflow: hidden; transition: box-shadow .2s, transform .2s;
+    &::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .3rem; background: var(--sc-gold-grad); opacity: .9; }
+    &:hover { box-shadow: inset 0 0 0 .1rem rgba(212, 175, 55, .55), 0 1.2rem 3rem rgba(0, 0, 0, .5); transform: translateY(-.2rem); } }
+:root[data-sc-theme="gold"] .sc-stat { transition: box-shadow .2s; &:hover { box-shadow: inset 0 0 0 .1rem rgba(212, 175, 55, .5), 0 1rem 2.4rem rgba(0, 0, 0, .45); } }
+:root[data-sc-theme="gold"] .sc-stat dd { font-size: 3rem; }
+:root[data-sc-theme="gold"] .sc-stat.highlight { background: var(--sc-gold-grad); box-shadow: 0 .6rem 2.2rem rgba(212, 175, 55, .28); }
+:root[data-sc-theme="gold"] .sc-month { background: linear-gradient(170deg, #2a2312 0%, #141414 62%); box-shadow: inset 0 0 0 .1rem rgba(212, 175, 55, .4), 0 1.2rem 3rem rgba(0, 0, 0, .5); }
+:root[data-sc-theme="gold"] .sc-chip { background: rgba(212, 175, 55, .1); }
+:root[data-sc-theme="gold"] .sc-chip.ok { color: #22c55e; background: rgba(34, 197, 94, .12); }
+:root[data-sc-theme="gold"] .sc-page input:focus,
+:root[data-sc-theme="gold"] .sc-page select:focus { box-shadow: 0 0 0 .2rem rgba(212, 175, 55, .35); }
+:root[data-sc-theme="gold"] .sc-overlay { background: rgba(4, 4, 4, .78); }
+:root[data-sc-theme="gold"] ::selection { background: var(--sc-accent); color: #1a1405; }
+
+/* Player card (the Ultimate-style card): black and gold, the club colour only as a faint tint */
+:root[data-sc-theme="gold"] .sc-ucard { background: var(--sc-gold-grad); transition: transform .25s cubic-bezier(.16, 1, .3, 1), filter .25s; }
+:root[data-sc-theme="gold"] .sc-ucard-in { color: #f5e6b8;
+    background:
+        repeating-linear-gradient(120deg, rgba(245, 230, 184, .05) 0 .2cqw, transparent .2cqw 7cqw),
+        linear-gradient(165deg, color-mix(in srgb, var(--cc) 16%, #1e1a0c) 0%, #121212 55%, #080808 100%); }
+:root[data-sc-theme="gold"] .sc-ucard-id b { background: var(--sc-gold-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-sc-theme="gold"] .sc-ucard-name { border-bottom-color: rgba(212, 175, 55, .6); color: #fff; }
+:root[data-sc-theme="gold"] .sc-ucard-stats b { color: #f5e6b8; }
+:root[data-sc-theme="gold"] .sc-member-card:hover .sc-ucard,
+:root[data-sc-theme="gold"] .sc-member-card:focus-visible .sc-ucard { transform: translateY(-.4rem) scale(1.02); filter: drop-shadow(0 1rem 1.6rem rgba(212, 175, 55, .3)); }
+:root[data-sc-theme="gold"] .sc-lcard-in { box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .5), inset 0 0 0 .3rem rgba(212, 175, 55, .6); }
+
+/* shared by the two sport themes: cards ease in; interactions stay within 150-250ms */
+@keyframes sc-rise { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+:root[data-sc-theme="neon"] .sc-main :is(.sc-panel, .sc-stat, .sc-match),
+:root[data-sc-theme="gold"] .sc-main :is(.sc-panel, .sc-stat, .sc-match) { animation: sc-rise .35s cubic-bezier(.16, 1, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+    :root[data-sc-theme] .sc-main * { animation: none !important; transition: none !important; }
+}

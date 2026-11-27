@@ -134,7 +134,33 @@ async function replyForMessage(message, deps = {}) {
       console.error('[zalo-bot] could not read data for the reply');
     }
   }
-  return answer(message.text).text;
+  if (!command || hit) return answer(message.text).text; // bare mention -> help, fixed keyword -> its reply
+
+  // Friendly keyword rules next. A strong match answers right away and never costs an AI call.
+  const matched = matchedRule(body);
+  if (matched.matched && !matched.weak) return matched.reply;
+
+  // No keyword matched (or only a broad one did): let the AI answer if it is configured, with the rule's
+  // reply (or the generic fallback line) as the safety net when the AI cannot.
+  try {
+    const ai = deps.ai || require('./zaloAi');
+    const out = await ai.aiReply(body, {
+      chatId: message.chat && message.chat.id,
+      userId: message.from && message.from.id,
+      canned: matched.reply,
+      fetchImpl: deps.fetchImpl,
+    });
+    if (out) return out;
+  } catch (err) {
+    console.error('[zalo-bot] AI fallback failed');
+  }
+  return matched.reply;
+}
+
+/** Result of the friendly keyword rules: { matched, weak, reply }. */
+function matchedRule(body) {
+  const { matchBotReply } = require('./zaloSmartReplies');
+  return matchBotReply(body, { websiteUrl: siteUrl(), contactInfo: (process.env.ZALO_CONTACT_INFO || '').trim() });
 }
 
 module.exports = { siteUrl, normalize, isMentioned, isBotMentioned, stripMention, replyFor, replyForMessage, COMMANDS };

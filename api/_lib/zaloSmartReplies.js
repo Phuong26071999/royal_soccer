@@ -63,9 +63,11 @@ function helpText(options = {}) {
     '',
     '📊 DỮ LIỆU THẬT TỪ WEBSITE',
     '• “trận tới”, “mấy trận sắp tới”, “ngày mai có đá không”',
-    '• “ai đi đá”, “tôi có đi không”, “Hùng ghi mấy bàn”',
+    '• “ai đi đá”, “tôi có đi không”, “mấy trận sắp tới”',
+    '👤 Hỏi theo tên: “Hùng ghi mấy bàn”, “Hùng đóng quỹ chưa”, “Hùng còn quỹ bao nhiêu”, “Hùng có đi trận tới không”, “thông tin Hùng”',
+    '💰 Quỹ: “quỹ còn bao nhiêu”, “ai chưa đóng quỹ”, “ai đã đóng quỹ”, “quỹ đã chi gì”',
     '• “kết quả trận vừa rồi”, “vua phá lưới”, “video mới nhất”',
-    '• “quỹ còn bao nhiêu”, “tiền sân chia bao nhiêu”, “Hoàng Kim ở đâu”',
+    '• “tiền sân chia bao nhiêu”, “Hoàng Kim ở đâu”',
     '• “tổng quan nhóm”, “bao nhiêu thành viên”',
     '',
     '⚽ HỎI VỀ ĐÁ BÓNG',
@@ -505,7 +507,7 @@ const rules = [
   },
   {
     id: 'absent',
-    patterns: [/\b(nghi|vang|khong di duoc|ko di duoc|bao ban|xin nghi|bi om|di cong tac|co viec ban)\b/],
+    patterns: [/\b(nghi|vang mat|khong di duoc|ko di duoc|bao ban|xin nghi|bi om|di cong tac|co viec ban)\b/],
     replies: [
       'Okie, bạn báo nhóm và nhờ admin gỡ tên khỏi danh sách trận để cả hội chia sân chuẩn nha 🙏',
       'Tiếc quá, hẹn bạn buổi sau nhé! Nhớ báo admin cập nhật điểm danh để chia tiền sân cho đúng ✅',
@@ -762,10 +764,16 @@ const supportedIntents = rules.map(({ id }) => id);
  * @param {string} text Message text with the @mention already removed.
  * @param {{websiteUrl?: string, now?: Date, timeZone?: string, random?: () => number}} options
  */
-function getBotReply(text, options = {}) {
+/**
+ * Rules whose patterns are broad ("X là gì", a football star's name, a greeting inside a long sentence).
+ * They still answer, but a smarter engine (the AI fallback) may take over: result.weak === true.
+ */
+const WEAK_RULES = new Set(['knowledge', 'star']);
+
+function matchBotReply(text, options = {}) {
   const input = normalize(text);
   const websiteUrl = options.websiteUrl || DEFAULT_WEBSITE;
-  if (!input) return helpText({ websiteUrl });
+  if (!input) return { matched: true, kind: 'help', reply: helpText({ websiteUrl }) };
 
   const website = websiteUrl || 'website quản lý lịch hẹn (chưa cấu hình đường dẫn)';
   const ctx = {
@@ -782,8 +790,8 @@ function getBotReply(text, options = {}) {
   // Plain arithmetic ("tính 12*5+3") is checked on the raw text because normalize() drops the operators.
   const sum = calculate(text);
   if (sum !== null) {
-    if (!Number.isFinite(sum)) return 'Chia cho 0 hả? Máy tính của mình xin thua 😅';
-    return `Kết quả: ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(sum)} 🧮`;
+    if (!Number.isFinite(sum)) return { matched: true, kind: 'calc', reply: 'Chia cho 0 hả? Máy tính của mình xin thua 😅' };
+    return { matched: true, kind: 'calc', reply: `Kết quả: ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(sum)} 🧮` };
   }
 
   // Explicit priority: cancellation before appointment and date/time before general greeting.
@@ -792,16 +800,23 @@ function getBotReply(text, options = {}) {
   const ordered = [...rules].sort((a, b) => rank(a.id) - rank(b.id));
   for (const rule of ordered) {
     if (!rule.patterns.some((pattern) => pattern.test(input))) continue;
-    if (rule.dynamic) return rule.dynamic(ctx);
+    const weak = WEAK_RULES.has(rule.id) || (rule.id === 'hello' && input.split(' ').length > 4);
+    if (rule.dynamic) return { matched: true, weak, kind: rule.id, reply: rule.dynamic(ctx) };
     const pick = Math.floor(Math.max(0, Math.min(0.999999, rand())) * rule.replies.length);
-    return rule.replies[Math.min(rule.replies.length - 1, pick)].replaceAll('{website}', website);
+    return { matched: true, weak, kind: rule.id, reply: rule.replies[Math.min(rule.replies.length - 1, pick)].replaceAll('{website}', website) };
   }
   const fallback = [
     'Mình nghe nè 😄 Bạn nói rõ hơn một chút được không?',
     'Câu này mình chưa bắt đúng ý rồi 😅 Bạn thử hỏi ngắn hơn, hoặc gõ “help” nha.',
     'Để mình hiểu cho chuẩn, bạn nói thêm một chút nhé 👀',
   ];
-  return fallback[Math.floor(Math.max(0, Math.min(0.999999, rand())) * fallback.length)];
+  return { matched: false, kind: 'fallback', reply: fallback[Math.floor(Math.max(0, Math.min(0.999999, rand())) * fallback.length)] };
 }
 
-module.exports = { botPersonality, stripBotMention, getBotReply, helpText, calculate, supportedIntents };
+/** Always returns a reply string: the matched keyword answer, or the generic fallback line. */
+function getBotReply(text, options = {}) {
+  return matchBotReply(text, options).reply;
+}
+
+
+module.exports = { botPersonality, stripBotMention, matchBotReply, getBotReply, helpText, calculate, supportedIntents };

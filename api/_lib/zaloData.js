@@ -4,8 +4,8 @@
  * Answers from the real data (schedule, attendance, results, scorers, fund totals,
  * videos, venues). Pure: takes the saved state and the message, returns text or null.
  *
- * Privacy: everything here is already shown to anyone who opens the website. Individual
- * fund balances are deliberately NOT answered in chat, only group totals.
+ * Everything here is already shown on the website. Member questions ("Hùng ghi mấy bàn", "Hùng đóng quỹ chưa",
+ * "Hùng còn quỹ bao nhiêu", "Hùng có đi trận tới không") answer from the same data; the group sees the answer.
  */
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;
@@ -81,18 +81,128 @@ function describeMatch(state, m, now, withPeople = true) {
   ].filter(Boolean).join('\n');
 }
 
-/** Finds the one member whose full name or given name appears in the message. */
-function findMember(state, input) {
+/** Members whose full name (or, failing that, given name) appears in the message. Longest full name wins. */
+function findMembers(state, input) {
   const words = new Set(input.split(' '));
-  const full = state.members.filter((m) => input.includes(norm(m.name)) && norm(m.name).length >= 3);
-  if (full.length === 1) return full[0];
-  const byGiven = state.members.filter((m) => {
+  const full = state.members.filter((m) => norm(m.name).length >= 3 && input.includes(norm(m.name)));
+  if (full.length) {
+    return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name))));
+  }
+  return state.members.filter((m) => {
     const parts = norm(m.name).split(' ');
     const given = parts[parts.length - 1];
     return given.length >= 3 && words.has(given);
   });
-  return byGiven.length === 1 ? byGiven[0] : undefined;
 }
+
+/** The one member the message is about, or undefined when none or several match. */
+function findMember(state, input) {
+  const list = findMembers(state, input);
+  return list.length === 1 ? list[0] : undefined;
+}
+
+// ---- member questions: goals, fund, paid this month, next match ----
+
+const monthOf = (now) => stamp(vnNow(now)).slice(0, 7);
+const monthLabel = (key) => { const [y, m] = key.split('-'); return `tháng ${Number(m)}/${y}`; };
+const openFundsOf = (state) => state.funds.filter((f) => f.status === 'open');
+const paidIn = (fund, month, id) => ((fund.payments || {})[month] || []).includes(id);
+const signed = (n) => (n < 0 ? `-${money(-n)}` : money(n));
+
+/** A member's personal fund account, same rule as the website: paid months of every fund minus their share of the matches they played. */
+function ledgerOf(state, id) {
+  let contributed = 0;
+  let months = 0;
+  for (const fund of state.funds) {
+    for (const ids of Object.values(fund.payments || {})) {
+      if (ids.includes(id)) { contributed += fund.fee; months += 1; }
+    }
+  }
+  const played = state.matches.filter((m) => participants(m).includes(id));
+  const spent = played.reduce((sum, m) => sum + share(m), 0);
+  return { contributed, months, spent, played: played.length, balance: contributed - spent };
+}
+
+// "tôi" and "tới" look the same once accents are gone, so "trận tới", "buổi tới"... must not count as "me".
+const NEXT_WORD = /\b(tran|lich|buoi|ngay|tuan|thang|sap|den|vao|luc|sang|chieu|cuoi|ke|gan) toi\b/g;
+const selfRef = (input) => /\b(toi|minh|em|tui|ban than)\b/.test(input.replace(NEXT_WORD, ' '));
+const TOPICS = {
+  goals: /\b(ban thang|ghi (duoc )?(bao nhieu |may )?ban|bao nhieu ban|may ban|so ban|da ghi|ghi ban)\b/,
+  balance: /\b(con (du |lai )?(bao nhieu|may)|so du|du quy|con quy|no quy|tien quy|quy cua|tai khoan|dong (bao nhieu|may)|da dong (bao nhieu|may))\b/,
+  paid: /\b(dong|nop)\b.*\b(chua|roi|khong|ko)\b|\bchua (dong|nop)\b|\bda (dong|nop)\b/,
+  next: /\b(co (di|tham gia|da|ten)|di (khong|ko|k)|tham gia|diem danh|tran (toi|tiep theo|sap toi|ke tiep|nay)|toi nay|cuoi tuan)\b/,
+  info: /\b(thong tin|chi tiet|ho so|the cau thu|profile|ra sao|the nao|nhu nao|thanh tich|chi so|so ao|ao so|dang cap|xep hang)\b/,
+};
+const topicsOf = (input) => Object.keys(TOPICS).filter((key) => TOPICS[key].test(input));
+
+/** What a "member question" is about: { member | ambiguous | selfUnknown, topics } or null when it is not one. */
+function memberQuery(state, input, senderName) {
+  const topics = topicsOf(input);
+  if (!topics.length) return null;
+  const found = findMembers(state, input);
+  if (found.length === 1) return { member: found[0], topics };
+  if (found.length > 1) return { ambiguous: found, topics };
+  if (selfRef(input)) {
+    const me = senderName ? findMember(state, norm(senderName)) : undefined;
+    // Only treat "I ..." as a member question when it clearly asks about goals, fund or attendance.
+    if (topics.length === 1 && topics[0] === 'next') return null; // "tôi có đi không" has its own answer below
+    if (me) return { member: me, topics, self: true };
+    if (topics.some((t) => t !== 'info')) return { selfUnknown: true, topics };
+  }
+  return null;
+}
+
+function memberAnswer(state, query, now, senderName) {
+  if (query.ambiguous) {
+    return `Có ${query.ambiguous.length} bạn trùng tên: ${query.ambiguous.map((m) => m.name).join(', ')}. Bạn ghi rõ họ tên giúp mình nha 🙏`;
+  }
+  if (query.selfUnknown) {
+    return `Mình chưa nhận ra bạn trong danh sách thành viên (tên Zalo “${senderName || '?'}” khác tên trên web). Bạn hỏi kiểu “Hùng đóng quỹ chưa” để mình tra theo tên nha.`;
+  }
+  const { member, topics } = query;
+  const all = topics.includes('info');
+  const want = (t) => all || topics.includes(t);
+  const lines = [`👤 ${member.name}${member.number != null ? ` — áo số ${member.number}` : ''}`];
+
+  if (all) {
+    const tier = ({ 5: 'S · Xuất sắc', 4: 'A · Khá', 3: 'B · Trung bình', 2: 'C · Đang lên', 1: 'D · Mới chơi' })[member.tier];
+    if (tier) lines.push(`🎖️ Hạng ${tier}`);
+  }
+  if (want('goals')) {
+    const rank = [...state.members].filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).findIndex((m) => m.id === member.id);
+    lines.push(`⚽ ${member.goals || 0} bàn thắng${rank >= 0 ? ` (hạng ${rank + 1} vua phá lưới)` : ''}`);
+  }
+  if (all) lines.push(`🏟️ Đã tham gia ${ledgerOf(state, member.id).played} buổi đá`);
+
+  if (want('paid') || want('balance')) {
+    const month = monthOf(now);
+    const open = openFundsOf(state);
+    if (want('paid') || all) {
+      if (open.length) {
+        for (const f of open) lines.push(`${paidIn(f, month, member.id) ? '✅ Đã đóng' : '⏳ Chưa đóng'} ${f.name} — ${monthLabel(month)} (${money(f.fee)})`);
+      } else {
+        lines.push('💰 Hiện chưa có quỹ nào đang mở.');
+      }
+    }
+    if (want('balance')) {
+      const l = ledgerOf(state, member.id);
+      lines.push(`💰 Quỹ cá nhân: ${l.balance < 0 ? 'đang âm ' : 'còn '}${signed(Math.abs(l.balance))}`);
+      lines.push(`   (đã đóng ${money(l.contributed)} / ${l.months} tháng, đã dùng ${money(l.spent)} cho ${l.played} buổi)`);
+    }
+  }
+  if (want('next')) {
+    const m = first(split(state, now).upcoming);
+    if (!m) lines.push('📅 Hiện chưa có trận sắp tới.');
+    else lines.push(`${participants(m).includes(member.id) ? '✅ Có tên trong' : '⏳ Chưa có tên trong'} danh sách trận ${whenText(m.date)} (${countdown(m.date, now)})${m.location ? ` — ${m.location}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+/** Names of the members who have / have not paid this month for one fund. */
+const splitPaid = (state, fund, month) => ({
+  paid: state.members.filter((m) => paidIn(fund, month, m.id)),
+  unpaid: state.members.filter((m) => !paidIn(fund, month, m.id)),
+});
 
 const knownVenues = (state) => [
   ...PRESET_VENUES,
@@ -109,6 +219,53 @@ const findVenue = (state, input) => knownVenues(state).find((v) => {
 // ---- intents; each returns text, or null when it does not apply ----
 
 const INTENTS = [
+  {
+    id: 'memberDetail',
+    test: (i, ctx) => Boolean(memberQuery(ctx.state, i, ctx.senderName)),
+    run: ({ state, input, now, senderName }) => memberAnswer(state, memberQuery(state, input, senderName), now, senderName),
+  },
+  {
+    id: 'fundUnpaid',
+    test: (i) => has(i, /\b(ai (chua|con thieu|no)|chua (dong|nop) (quy|tien)|danh sach (chua|no)|con ai chua|ai thieu quy|thieu quy|no quy)\b/),
+    run: ({ state, now }) => {
+      const open = openFundsOf(state);
+      if (!open.length) return 'Hiện chưa có quỹ nào đang mở nên chưa ai nợ quỹ nha 💰';
+      const month = monthOf(now);
+      return open.map((f) => {
+        const { unpaid } = splitPaid(state, f, month);
+        if (!unpaid.length) return `✅ ${f.name} — ${monthLabel(month)}: cả nhóm đã đóng đủ!`;
+        return `⏳ CHƯA ĐÓNG QUỸ — ${f.name} (${monthLabel(month)}, ${money(f.fee)}/người)\n${unpaid.length} người: ${unpaid.map((m) => m.name).join(', ')}\nCòn thiếu ${money(unpaid.length * f.fee)}. Anh em nhớ đóng nha 🙏`;
+      }).join('\n\n');
+    },
+  },
+  {
+    id: 'fundPaid',
+    test: (i) => has(i, /\b(ai (da )?(dong|nop)( quy| tien)?|da (dong|nop) quy|danh sach (da )?(dong|nop))\b/) && !has(i, /\bchua\b/),
+    run: ({ state, now }) => {
+      const open = openFundsOf(state);
+      if (!open.length) return 'Hiện chưa có quỹ nào đang mở nha 💰';
+      const month = monthOf(now);
+      return open.map((f) => {
+        const { paid } = splitPaid(state, f, month);
+        if (!paid.length) return `${f.name} — ${monthLabel(month)}: chưa ai đóng cả 😅`;
+        return `✅ ĐÃ ĐÓNG QUỸ — ${f.name} (${monthLabel(month)})\n${paid.length}/${state.members.length} người: ${paid.map((m) => m.name).join(', ')}\nĐã thu ${money(paid.length * f.fee)}.`;
+      }).join('\n\n');
+    },
+  },
+  {
+    id: 'fundExpenses',
+    test: (i) => has(i, /\b(da chi|khoan chi|chi nhung gi|chi gi|chi tieu quy|quy chi|chi tieu)\b/) && !has(i, /\b(tran|san|buoi)\b/),
+    run: ({ state }) => {
+      const open = openFundsOf(state);
+      if (!open.length) return 'Hiện chưa có quỹ nào đang mở nha 💰';
+      return open.map((f) => {
+        const list = [...(f.expenses || [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+        if (!list.length) return `🧾 ${f.name}: chưa có khoản chi nào.`;
+        const total = (f.expenses || []).reduce((sum, e) => sum + e.amount, 0);
+        return `🧾 CHI TIÊU QUỸ — ${f.name}\n${list.map((e) => `• ${e.date.split('-').reverse().join('/')}: ${e.note} — ${money(e.amount)}`).join('\n')}\nTổng đã chi: ${money(total)}${(f.expenses || []).length > list.length ? ` (${(f.expenses || []).length} khoản, hiển thị 5 gần nhất)` : ''}`;
+      }).join('\n\n');
+    },
+  },
   {
     id: 'today',
     test: (i) => has(i, /\b(hom nay|toi nay|sang nay|chieu nay)\b.*\b(co )?(da|tran|keo)\b/) && has(i, /\b(khong|ko|k|chua|hong)\b/),
@@ -148,14 +305,19 @@ const INTENTS = [
   {
     id: 'fund',
     test: (i) => has(i, /\b(quy|tong quy|so du|con bao nhieu tien|tien quy|nop quy)\b/),
-    run: ({ state, websiteUrl }) => {
+    run: ({ state, websiteUrl, now }) => {
       const open = state.funds.filter((f) => f.status === 'open');
       if (!open.length) return `Hiện chưa có quỹ nào đang mở${websiteUrl ? `. Xem thêm ở ${websiteUrl}` : '.'} 💰`;
       const lines = open.map((f) => {
         const t = fundTotals(f);
         return `• ${f.name}: thu ${money(t.totalIn)}, chi ${money(t.totalOut)}, còn ${money(t.balance)} (${t.paid} lượt đóng, ${money(f.fee)}/tháng)`;
       });
-      return `💰 QUỸ ĐANG MỞ\n${lines.join('\n')}\n(Số dư từng người xem trong chi tiết thành viên trên website nhé.)`;
+      const month = monthOf(now);
+      const thisMonth = open.map((f) => {
+        const n = ((f.payments || {})[month] || []).length;
+        return `• ${monthLabel(month)}: ${n}/${state.members.length} người đã đóng, còn thiếu ${money(Math.max(0, state.members.length - n) * f.fee)}`;
+      });
+      return `💰 QUỸ ĐANG MỞ\n${lines.join('\n')}\n${thisMonth.join('\n')}\n(Hỏi “ai chưa đóng quỹ” hoặc “Hùng còn quỹ bao nhiêu” để xem chi tiết nha.)`;
     },
   },
   {

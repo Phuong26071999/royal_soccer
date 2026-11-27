@@ -212,3 +212,70 @@ describe('real questions from the group', () => {
     expect(dataReply('ai đá hay nhất', state)).toContain('Hùng — 4 bàn');
   });
 });
+
+describe('member and fund questions (data from the website state)', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const now = Date.UTC(2026, 10, 19, 5, 0); // 19/11/2026 12:00 Vietnam
+  const m = (id, name, goals = 0, number = null) => ({ id, name, number, tier: 3, goals, avatar: '' });
+  const state = {
+    members: [m('a', 'Nguyễn Hùng', 7, 10), m('b', 'Trần Bình', 3, 9), m('c', 'Lê Cường', 0), m('d', 'Phạm Hùng', 1)],
+    funds: [{ id: 'f', name: 'Quỹ T11', startDate: '2026-11-01', status: 'open', fee: 100000, payments: { '2026-11': ['a', 'b'] }, expenses: [{ id: 'e', date: '2026-11-05', note: 'Mua bóng', amount: 50000 }] }],
+    matches: [
+      { id: 'm0', date: '2026-11-12T19:30', location: 'D7', note: '', score: '3 - 2', teams: [], attendees: ['a', 'b'], costs: [{ id: 'y', note: 'Sân', amount: 100000 }] },
+      { id: 'm1', date: '2026-11-21T19:30', location: 'Hoàng Kim', note: '', score: '', teams: [], attendees: ['a', 'b'], costs: [{ id: 'x', note: 'Tiền sân', amount: 200000 }] },
+    ],
+    venues: [],
+    videos: [],
+  };
+  const ask = (text, extra = {}) => dataReply(text, state, { now, ...extra });
+
+  it('goals of a named member, with the scorer ranking', () => {
+    expect(ask('Bình ghi bao nhiêu bàn')).toMatch(/Trần Bình[\s\S]*3 bàn thắng \(hạng 2/);
+  });
+
+  it('has the member paid the fund this month, per open fund', () => {
+    expect(ask('Trần Bình đóng quỹ chưa')).toContain('✅ Đã đóng Quỹ T11');
+    expect(ask('Cường đóng quỹ chưa')).toContain('⏳ Chưa đóng Quỹ T11');
+  });
+
+  it('personal fund balance = paid months minus the share of matches played', () => {
+    const t = ask('Bình còn quỹ bao nhiêu');
+    expect(t).toContain('đang âm 50.000đ'); // paid 100k, played 2 matches: 50k + 100k
+    expect(t).toContain('đã đóng 100.000đ / 1 tháng');
+    expect(ask('Cường còn quỹ bao nhiêu')).toContain('còn 0đ');
+  });
+
+  it('is the member in the next match', () => {
+    expect(ask('Trận tiếp theo Bình có tham gia không')).toContain('✅ Có tên trong danh sách trận');
+    expect(ask('Cường có đi trận tới không')).toContain('⏳ Chưa có tên trong');
+  });
+
+  it('full profile on "thông tin <tên>"', () => {
+    const t = ask('thông tin Trần Bình');
+    for (const part of ['áo số 9', 'bàn thắng', 'Đã tham gia 2 buổi', 'Đã đóng Quỹ T11', 'Quỹ cá nhân', 'Có tên trong']) expect(t).toContain(part);
+  });
+
+  it('asks for the full name when two members share the given name', () => {
+    expect(ask('Hùng ghi mấy bàn')).toMatch(/2 bạn trùng tên: Nguyễn Hùng, Phạm Hùng/);
+    expect(ask('Nguyễn Hùng ghi mấy bàn')).toContain('7 bàn thắng');
+  });
+
+  it('"I" questions use the Zalo display name; "trận tới" is not "tôi"', () => {
+    expect(ask('tôi đóng quỹ chưa', { senderName: 'Lê Cường' })).toContain('⏳ Chưa đóng');
+    expect(ask('tôi đóng quỹ chưa', { senderName: 'Người Lạ' })).toContain('chưa nhận ra bạn');
+    expect(ask('trận tới khi nào')).toContain('TRẬN SẮP TỚI');
+  });
+
+  it('group fund commands: total this month, who has not paid, who has paid, what was spent', () => {
+    expect(ask('hiện tại quỹ có bao nhiêu')).toMatch(/còn 150\.000đ[\s\S]*2\/4 người đã đóng, còn thiếu 200\.000đ/);
+    const unpaid = ask('ai chưa đóng quỹ');
+    expect(unpaid).toContain('Lê Cường, Phạm Hùng');
+    expect(unpaid).not.toContain('Trần Bình');
+    expect(ask('ai đã đóng quỹ')).toContain('Nguyễn Hùng, Trần Bình');
+    expect(ask('quỹ đã chi gì')).toContain('Mua bóng — 50.000đ');
+  });
+
+  it('unrelated messages are left alone', () => {
+    expect(ask('ReactJS là gì')).toBeNull();
+  });
+});

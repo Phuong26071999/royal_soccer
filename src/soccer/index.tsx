@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SoccerApiError, fetchState, saveState, verifyPin } from "./api";
+import { SoccerApiError, fetchState, saveState, sendFundReminder, verifyPin } from "./api";
 import { Fund, Member, SoccerState } from "./types";
 import { currentFund, randomId } from "./utils";
 import MembersTab from "./components/MembersTab";
@@ -428,6 +428,14 @@ const SoccerPage = () => {
             onCloseFund={closeFund}
             onReopenFund={reopenFund}
             onDeleteFund={deleteFund} onEditFund={editFund}
+            onRemindFund={async (fundId) => {
+              try {
+                await sendFundReminder(fundId, pin);
+                notify("Đã gửi nhắc đóng quỹ vào nhóm Zalo.");
+              } catch (e) {
+                notify(e instanceof Error ? e.message : "Không gửi được.", "error");
+              }
+            }}
           />
         )}
         {tab === "schedule" && (

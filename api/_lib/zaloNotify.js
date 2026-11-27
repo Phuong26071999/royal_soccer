@@ -135,4 +135,84 @@ async function sendReminder(match, members, fetchImpl = globalThis.fetch) {
   }
 }
 
-module.exports = { sendText, notifyMatchChanges, diffMatches, buildMessage, formatWhen, buildReminder, sendReminder, daysUntil };
+/** Same as sendText but posts a picture (public URL) with the text as its caption. */
+async function sendPhoto(photoUrl, caption, fetchImpl, chatId) {
+  const token = process.env.ZALO_BOT_TOKEN.trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(`${API_BASE}/bot${token}/sendPhoto`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId || (process.env.ZALO_GROUP_CHAT_ID || '').trim(), photo: photoUrl, caption }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.error(`[zalo] sendPhoto rejected with HTTP ${res.status}`);
+      return false;
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** "YYYY-MM" of today in Vietnam time (UTC+7). */
+const vnMonth = (now = Date.now()) => new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 7);
+
+const money = (vnd) => `${Number(vnd || 0).toLocaleString('vi-VN')} đ`;
+
+/** Members who have not paid `month` of this fund yet. */
+const unpaidMembers = (fund, members, month) => {
+  const paid = new Set((fund.payments || {})[month] || []);
+  return (members || []).filter((m) => !paid.has(m.id));
+};
+
+function buildFundReminder(fund, members = [], now = Date.now()) {
+  const month = vnMonth(now);
+  const [y, m] = month.split('-');
+  const unpaid = unpaidMembers(fund, members, month);
+  return [
+    '💰🔔 NHẮC ĐÓNG QUỸ',
+    '━━━━━━━━━━━━━━',
+    `📒 ${fund.name}`,
+    `🗓️ Tháng ${Number(m)}/${y}`,
+    `💵 Mức đóng: ${money(fund.fee)}/người`,
+    '━━━━━━━━━━━━━━',
+    `⏳ Chưa đóng (${unpaid.length}):`,
+    ...unpaid.map((x, i) => `${i + 1}. ${x.name}`),
+    '━━━━━━━━━━━━━━',
+    '🙏 Anh em nào chưa đóng nhớ chuyển quỹ giúp nhé!',
+  ].join('\n').slice(0, 1800);
+}
+
+/** Public URL of the picture attached to fund reminders ('' when the site address is unknown). */
+function fundReminderImage() {
+  const base = require('./zaloBot').siteUrl().replace(/\/+$/, '');
+  return base ? `${base}/fund-reminder.jpg` : '';
+}
+
+/**
+ * Posts the fund reminder (picture + caption). If the picture cannot be sent, the same text goes out as a plain
+ * message so the reminder still reaches the group. 'sent' | 'not_configured' | 'failed'. Never throws.
+ */
+async function sendFundReminder(fund, members, fetchImpl = globalThis.fetch) {
+  if (!enabled() || typeof fetchImpl !== 'function') return 'not_configured';
+  const text = buildFundReminder(fund, members);
+  try {
+    const image = fundReminderImage();
+    if (image) {
+      try {
+        if (await sendPhoto(image, text, fetchImpl)) return 'sent';
+      } catch (err) {
+        console.error('[zalo] fund reminder photo failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
+      }
+    }
+    return (await sendText(text, fetchImpl)) ? 'sent' : 'failed';
+  } catch (err) {
+    console.error('[zalo] fund reminder failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
+    return 'failed';
+  }
+}
+
+module.exports = { sendPhoto, buildFundReminder, sendFundReminder, unpaidMembers, vnMonth, sendText, notifyMatchChanges, diffMatches, buildMessage, formatWhen, buildReminder, sendReminder, daysUntil };

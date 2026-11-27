@@ -20,6 +20,8 @@ interface Props {
   onReopenFund: (fundId: string) => void;
   onDeleteFund: (fundId: string) => void;
   onEditFund: (fundId: string, name: string, startDate: string) => void;
+  /** Posts the unpaid-members reminder for one open fund to the Zalo group (the parent reports the result). */
+  onRemindFund: (fundId: string) => Promise<void>;
 }
 
 const today = () => {
@@ -249,7 +251,7 @@ const MonthBreakdown = ({ fund, memberCount }: { fund: Fund; memberCount: number
 
 const FundTab = ({
   state, isAdmin, lockState, onUnlock, onLock, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense,
-  onCreateFund, onCloseFund, onReopenFund, onDeleteFund, onEditFund,
+  onCreateFund, onCloseFund, onReopenFund, onDeleteFund, onEditFund, onRemindFund,
 }: Props) => {
   const [view, setView] = useState<'open' | 'history'>('open');
   const [openFundId, setOpenFundId] = useState('');
@@ -257,6 +259,7 @@ const FundTab = ({
   const [creating, setCreating] = useState(false);
   const [editingFund, setEditingFund] = useState<Fund | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
+  const [reminding, setReminding] = useState("");
 
   const openFunds = state.funds.filter((f) => f.status === 'open').sort((a, b) => b.startDate.localeCompare(a.startDate));
   const closedFunds = state.funds.filter((f) => f.status === 'closed')
@@ -316,6 +319,10 @@ const FundTab = ({
                     <div className="sc-row-gap">
                       {isAdmin && (
                         <>
+                          <button type="button" className="sc-btn small sc-remind" disabled={reminding === f.id}
+                            onClick={async (e) => { e.stopPropagation(); setReminding(f.id); try { await onRemindFund(f.id); } finally { setReminding(''); } }}>
+                            <i className={`bx ${reminding === f.id ? 'bx-loader-alt bx-spin' : 'bx-bell-ring'}`} aria-hidden="true"></i>{reminding === f.id ? 'Đang gửi…' : 'Nhắc đóng quỹ'}
+                          </button>
                           <button type="button" className="sc-btn ghost small" onClick={(e) => { e.stopPropagation(); setEditingFund(f); }}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa</button>
                           <button type="button" className="sc-btn ghost small" onClick={(e) => { e.stopPropagation(); askClose(f); }}><i className="bx bx-lock-alt" aria-hidden="true"></i>Đóng quỹ</button>
                           <button type="button" className="sc-btn ghost small sc-danger" onClick={(e) => { e.stopPropagation(); askDelete(f); }}><i className="bx bx-trash" aria-hidden="true"></i>Xóa quỹ</button>

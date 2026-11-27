@@ -80,3 +80,40 @@ describe('reminder', () => {
     process.env = env;
   });
 });
+
+describe('fund reminder (Zalo API mocked)', () => {
+  const { buildFundReminder, sendFundReminder } = require('../../api/_lib/zaloNotify');
+  const env = process.env;
+  const fund = { id: 'f1', name: 'Quỹ mùa đông', fee: 100000, status: 'open', payments: { '2026-11': ['a'] } };
+  const members = [{ id: 'a', name: 'An' }, { id: 'b', name: 'Bình' }, { id: 'c', name: 'Cường' }];
+  const now = Date.UTC(2026, 10, 26, 3);
+  beforeEach(() => { process.env = { ...env, ZALO_BOT_TOKEN: 'T', ZALO_GROUP_CHAT_ID: 'g', ZALO_SITE_URL: 'https://site.example/' }; jest.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => { process.env = env; jest.restoreAllMocks(); });
+
+  it('lists the fund, the fee and only the members who have not paid this month', () => {
+    const text = buildFundReminder(fund, members, now);
+    expect(text).toContain('NHẮC ĐÓNG QUỸ');
+    expect(text).toContain('Quỹ mùa đông');
+    expect(text).toContain('100.000 đ');
+    expect(text).toContain('Tháng 11/2026');
+    expect(text).toContain('1. Bình');
+    expect(text).toContain('2. Cường');
+    expect(text).not.toMatch(/\d\. An\b/);
+  });
+
+  it('sends a photo with the text as caption', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    expect(await sendFundReminder(fund, members, fetchMock)).toBe('sent');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://bot-api.zaloplatforms.com/botT/sendPhoto');
+    expect(JSON.parse(init.body)).toMatchObject({ chat_id: 'g', photo: 'https://site.example/fund-reminder.jpg' });
+  });
+
+  it('falls back to a plain message when the photo is rejected, and reports not_configured', async () => {
+    const fetchMock = jest.fn().mockResolvedValueOnce({ ok: false, status: 400 }).mockResolvedValueOnce({ ok: true });
+    expect(await sendFundReminder(fund, members, fetchMock)).toBe('sent');
+    expect(fetchMock.mock.calls[1][0]).toContain('/sendMessage');
+    process.env = { ...env, ZALO_BOT_TOKEN: '', ZALO_GROUP_CHAT_ID: '' };
+    expect(await sendFundReminder(fund, members, jest.fn())).toBe('not_configured');
+  });
+});

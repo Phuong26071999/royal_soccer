@@ -137,4 +137,4 @@ async function replyForMessage(message, deps = {}) {
   return answer(message.text).text;
 }
 
-module.exports = { normalize, isMentioned, isBotMentioned, stripMention, replyFor, replyForMessage, COMMANDS };
+module.exports = { siteUrl, normalize, isMentioned, isBotMentioned, stripMention, replyFor, replyForMessage, COMMANDS };

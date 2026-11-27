@@ -18,7 +18,7 @@ const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
 const { ValidationError, validateState, loadState, saveState, getBackend } = require('./_lib/soccerStore');
 
-const { notifyMatchChanges, sendReminder } = require('./_lib/zaloNotify');
+const { notifyMatchChanges, sendReminder, sendFundReminder, unpaidMembers, vnMonth } = require('./_lib/zaloNotify');
 
 const MAX_BODY_BYTES = 128 * 1024;
 const PIN_LIMIT = { limit: 5, windowSeconds: 15 * 60 };
@@ -42,7 +42,8 @@ const MESSAGES = {
   not_found: 'Match not found.',
   zalo_not_configured: 'Zalo notifications are not set up.',
   zalo_failed: 'Could not send the Zalo message.',
-  remind_cooldown: 'A reminder for this match was just sent.',
+  remind_cooldown: 'A reminder was just sent.',
+  all_paid: 'Everyone has paid this month.',
   pin_locked: 'Too many wrong PINs. Try again later.',
   conflict: 'Someone else saved changes first. The latest data has been loaded.',
   storage_error: 'Could not reach the database. Please try again.',
@@ -114,6 +115,24 @@ async function handler(req, res) {
         const once = await hitLimit('soccer-remind', matchId, REMIND_MATCH_LIMIT);
         if (!once.allowed) throw Object.assign(new RequestError(429, 'remind_cooldown'), { retryAfter: once.retryAfter });
         const result = await sendReminder(match, state.members);
+        if (result === 'not_configured') throw new RequestError(503, 'zalo_not_configured');
+        if (result === 'failed') throw new RequestError(502, 'zalo_failed');
+        return send(res, 200, { ok: true });
+      }
+      if (body.action === 'remind_fund') {
+        // Fund data is PIN-protected, so the reminder needs the PIN too.
+        await requireAdmin(req);
+        const fundId = typeof body.fundId === 'string' ? body.fundId.slice(0, 80) : '';
+        if (!fundId) throw new RequestError(400, 'invalid_request');
+        const state = await loadState();
+        const fund = state.funds.find((f) => f.id === fundId && f.status === 'open');
+        if (!fund) throw new RequestError(404, 'not_found');
+        if (!unpaidMembers(fund, state.members, vnMonth()).length) throw new RequestError(409, 'all_paid');
+        const client = await hitLimit('soccer-remind-ip', getClientIp(req), REMIND_CLIENT_LIMIT);
+        if (!client.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: client.retryAfter });
+        const once = await hitLimit('soccer-remind-fund', fundId, REMIND_MATCH_LIMIT);
+        if (!once.allowed) throw Object.assign(new RequestError(429, 'remind_cooldown'), { retryAfter: once.retryAfter });
+        const result = await sendFundReminder(fund, state.members);
         if (result === 'not_configured') throw new RequestError(503, 'zalo_not_configured');
         if (result === 'failed') throw new RequestError(502, 'zalo_failed');
         return send(res, 200, { ok: true });

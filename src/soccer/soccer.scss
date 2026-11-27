@@ -1410,3 +1410,30 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 
 .sc-remind-ok { color: $accent; font-weight: 600; font-size: 1.3rem; }
 .sc-match-actions .sc-remind { gap: .6rem; }
+
+/* "Lộ trình" chip is a button: keep the look of the map link (the .sc-page button reset would clear its background) */
+.sc-page button.sc-map-link { background: rgba(var(--sc-accent-rgb), .1); color: $accent; font: inherit; font-size: 1.25rem; font-weight: 600; line-height: 1.55; padding: .4rem 1rem; border: 0;
+    &:hover { background: rgba(var(--sc-accent-rgb), .22); } }
+/* route map slot in the venue form */
+.sc-roadmap-field { .sc-venue-photo { width: min(100%, 22rem); aspect-ratio: 4 / 3; } .sc-venue-photo img { object-fit: cover; } }
+
+/* ---------- route map viewer: framed card that fits the whole picture (portalled to <body>) ---------- */
+.sc-rm-overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 1.6rem; background: rgba(var(--sc-ink-rgb), .82); animation: sc-fade .2s ease;
+    font-family: var(--sc-font-body); font-size: 1.5rem; line-height: 1.5; color: var(--sc-text); cursor: zoom-out;
+    *, *::before, *::after { box-sizing: border-box; } }
+.sc-rm { display: flex; flex-direction: column; gap: 1.2rem; width: fit-content; max-width: min(100%, 112rem); max-height: 100%; padding: 1.4rem 1.4rem 1.2rem; border-radius: 2rem; cursor: default;
+    background: linear-gradient(170deg, var(--sc-surface-2), var(--sc-surface)); box-shadow: inset 0 0 0 .1rem rgba(var(--sc-accent-rgb), .35), 0 3rem 8rem rgba(0, 0, 0, .6); animation: sc-pop .35s $ease; }
+.sc-rm-head { display: flex; align-items: center; gap: 1.2rem; padding: 0 .4rem; }
+.sc-rm-icon { flex: none; width: 4rem; height: 4rem; border-radius: 1.2rem; display: grid; place-items: center; font-size: 2.4rem; color: var(--sc-accent-ink); background: var(--sc-accent); }
+.sc-rm-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15;
+    small { font-size: 1.15rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--sc-soft); }
+    b { font-family: var(--sc-font-display); font-weight: 800; font-size: 2.4rem; text-transform: uppercase; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.sc-rm-close { flex: none; width: 3.8rem; height: 3.8rem; border-radius: 50%; display: grid; place-items: center; font-size: 2.4rem; color: var(--sc-text); background: rgba(var(--sc-chalk-rgb), .1); border: 0; cursor: pointer; transition: background .2s, transform .2s $ease;
+    &:hover { background: rgba(var(--sc-chalk-rgb), .2); transform: rotate(90deg); } }
+.sc-rm-frame { min-height: 0; display: grid; place-items: center; padding: .6rem; border-radius: 1.4rem; background: rgba(var(--sc-ink-rgb), .55); box-shadow: inset 0 0 0 .1rem rgba(var(--sc-chalk-rgb), .14);
+    img { display: block; max-width: 100%; max-height: calc(100dvh - 22rem); width: auto; height: auto; object-fit: contain; border-radius: 1rem; } }
+.sc-rm-foot { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; flex-wrap: wrap; padding: 0 .4rem; color: var(--sc-soft); font-size: 1.25rem; }
+.sc-rm-maps { display: inline-flex; align-items: center; gap: .5rem; padding: .7rem 1.4rem; border-radius: 99rem; font-weight: 700; font-size: 1.35rem; color: var(--sc-accent-ink); background: var(--sc-accent); text-decoration: none; transition: transform .2s $ease, background .2s;
+    i { font-size: 1.8rem; } &:hover { transform: translateY(-.1rem); background: var(--sc-accent-hi); } }
+@media (max-width: 760px) { .sc-rm { padding: 1rem 1rem .9rem; border-radius: 1.6rem; } .sc-rm-title b { font-size: 2rem; } .sc-rm-frame img { max-height: calc(100dvh - 20rem); } .sc-rm-foot > span { display: none; } .sc-rm-maps { margin-left: auto; } }
+@media (prefers-reduced-motion: reduce) { .sc-rm-overlay, .sc-rm { animation: none; } }

@@ -18,6 +18,22 @@ export const VENUES: Venue[] = [
 
 export const isPreset = (id: string) => VENUES.some((v) => v.id === id);
 
+const PUBLIC = process.env.PUBLIC_URL || '';
+
+/** Route maps that ship with the site, for pitches that have none of their own. */
+const BUNDLED_ROADMAPS: { match: (v: Venue) => boolean; src: string }[] = [
+  { match: (v) => v.id === 'hoang-kim', src: `${PUBLIC}/images/venues/hoang-kim-roadmap.webp` },
+  { match: (v) => v.id === 'd7-sports-park', src: `${PUBLIC}/images/venues/d7-sports-park-roadmap.webp` },
+  { match: (v) => /d\W?ni\b/i.test(v.name), src: `${PUBLIC}/images/venues/dni-sports-roadmap.webp` },
+];
+
+/** The pitch's own route map, else the bundled one for known pitches. */
+export const roadmapOf = (v: Venue): string => {
+  if (v.roadmap) return v.roadmap.startsWith('/images/') ? `${PUBLIC}${v.roadmap}` : v.roadmap;
+  const bundled = BUNDLED_ROADMAPS.find((b) => b.match(v));
+  return bundled ? bundled.src : '';
+};
+
 /**
  * Built-in pitches first, then the ones the group added. An entry in state.venues with a built-in id
  * overrides that pitch (that is how a built-in pitch gets edited); removing the entry restores the default.

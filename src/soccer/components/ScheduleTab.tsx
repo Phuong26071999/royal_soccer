@@ -3,7 +3,8 @@ import { Match, SoccerState, Venue } from '../types';
 import { formatMatchDate, formatMoney, matchCostTotal, matchShare, participantsOf, randomId } from '../utils';
 import Avatar from './Avatar';
 import MoneyInput from './MoneyInput';
-import { allVenues, isPreset } from '../venues';
+import { allVenues, isPreset, roadmapOf } from '../venues';
+import RoadmapLink from './RoadmapLink';
 import VenuePicker from './VenuePicker';
 import VenueDialog from './VenueDialog';
 import MonthCalendar from './MonthCalendar';
@@ -174,6 +175,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
   const [editing, setEditing] = useState(false);
   const [remind, setRemind] = useState<{ status: 'idle' | 'sending' | 'ok' | 'error'; text?: string }>({ status: 'idle' });
   const venue = allVenues(state).find((v) => v.id === match.venueId);
+  const roadmapVenue = venue || allVenues(state).find((v) => v.name === match.location);
   const photos = (venue && venue.images) || [];
   const mapUrl = match.mapUrl || (venue && venue.mapUrl) || '';
   const [score, setScore] = useState(match.score);
@@ -220,6 +222,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
             {mapUrl && /^https:\/\//i.test(mapUrl) && (
               <a className="sc-map-link" href={mapUrl} target="_blank" rel="noopener noreferrer"><i className="bx bx-map-pin" aria-hidden="true"></i>Xem bản đồ</a>
             )}
+            {roadmapVenue && <RoadmapLink src={roadmapOf(roadmapVenue)} name={match.location} mapUrl={mapUrl} />}
             {photos.slice(1).map((url) => (
               <a key={url} className="sc-mv-mini" href={url} target="_blank" rel="noopener noreferrer" aria-label="Xem hình sân"><img src={url} alt="" loading="lazy" /></a>
             ))}

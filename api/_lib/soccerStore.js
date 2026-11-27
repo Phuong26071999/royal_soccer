@@ -42,13 +42,22 @@ function parseVenue(v, i) {
   const images = v.images === undefined ? [] : v.images;
   if (!Array.isArray(images) || images.length > LIMITS.venueImages) fail(`${at}.images is invalid`);
   const clean = images.map((x, k) => avatarUrl(x, `${at}.images[${k}]`)).filter(Boolean);
+  const roadmap = roadmapUrl(v.roadmap, `${at}.roadmap`);
   return {
     id: id(v.id, `${at}.id`),
     name: str(v.name, 120, `${at}.name`),
     address: str(v.address, 200, `${at}.address`, { optional: true }),
     mapUrl: v.mapUrl ? httpsUrl(v.mapUrl, `${at}.mapUrl`) : '',
     ...(clean.length ? { images: clean } : {}),
+    ...(roadmap ? { roadmap } : {}),
   };
+}
+
+/** Route map of a pitch: an uploaded photo, an https URL, or one of the bundled /images/venues/*.webp maps. */
+function roadmapUrl(v, field) {
+  const s = str(v, 400, field, { optional: true });
+  if (s && !/^\/images\/venues\/[a-z0-9-]+\.webp$/.test(s)) return avatarUrl(s, field);
+  return s;
 }
 
 function httpsUrl(v, field) {

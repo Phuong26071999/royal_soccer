@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
 import { Venue } from '../types';
 import { randomId, resizeImage } from '../utils';
+import { roadmapOf } from '../venues';
 
 const MAX_IMAGES = 4;
 
@@ -23,6 +24,8 @@ const VenueDialog = ({ venue, onClose, onSave, onRemove, restoreDefault }: Props
   const [address, setAddress] = useState(venue?.address || '');
   const [mapUrl, setMapUrl] = useState(venue?.mapUrl || '');
   const [images, setImages] = useState<string[]>(venue?.images || []);
+  const [roadmap, setRoadmap] = useState(venue ? roadmapOf(venue) : '');
+  const roadFileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
@@ -63,6 +66,22 @@ const VenueDialog = ({ venue, onClose, onSave, onRemove, restoreDefault }: Props
     }
   };
 
+  const onPickRoadmap = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = (e.target.files || [])[0];
+    e.target.value = '';
+    if (!file) return;
+    setError('');
+    setUploading(true);
+    try {
+      const photo = await resizeImage(file, 1280, 0.78);
+      setRoadmap(await uploadAvatar(`venue-${idRef.current}-map`, photo));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải ảnh lên được.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const url = mapUrl.trim();
@@ -74,6 +93,7 @@ const VenueDialog = ({ venue, onClose, onSave, onRemove, restoreDefault }: Props
       address: address.trim().slice(0, 200),
       mapUrl: url,
       ...(images.length ? { images } : {}),
+      ...(roadmap ? { roadmap } : {}),
     });
   };
 
@@ -112,6 +132,24 @@ const VenueDialog = ({ venue, onClose, onSave, onRemove, restoreDefault }: Props
             )}
           </div>
           <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPickFiles} />
+        </div>
+
+        <div className="sc-field sc-roadmap-field">
+          <span>Ảnh lộ trình (road map)</span>
+          <div className="sc-venue-photos">
+            {roadmap ? (
+              <div className="sc-venue-photo">
+                <img src={roadmap} alt="Lộ trình đến sân" />
+                <button type="button" aria-label="Xóa ảnh lộ trình" onClick={() => setRoadmap('')}><i className="bx bx-x"></i></button>
+              </div>
+            ) : (
+              <button type="button" className="sc-venue-photo add" onClick={() => roadFileRef.current?.click()} disabled={uploading}>
+                <i className={`bx ${uploading ? 'bx-loader-alt bx-spin' : 'bx-trip'}`} aria-hidden="true"></i>
+                <small>{uploading ? 'Đang tải' : 'Thêm lộ trình'}</small>
+              </button>
+            )}
+          </div>
+          <input ref={roadFileRef} type="file" accept="image/*" hidden onChange={onPickRoadmap} />
         </div>
 
         {error && <small className="sc-error" role="alert">{error}</small>}

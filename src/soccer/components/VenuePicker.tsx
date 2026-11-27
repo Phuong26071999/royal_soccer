@@ -1,5 +1,7 @@
 import React from 'react';
 import { Venue } from '../types';
+import { roadmapOf } from '../venues';
+import RoadmapLink from './RoadmapLink';
 
 interface Props {
   venues: Venue[];
@@ -33,6 +35,7 @@ const VenuePicker = ({ venues, value, onChange, onAdd, onEdit }: Props) => (
             {v.address && <p className="sc-vcard-addr"><i className="bx bx-map" aria-hidden="true"></i><span>{v.address}</span></p>}
             <div className="sc-vcard-actions">
               {v.mapUrl && <a className="sc-map-link" href={v.mapUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}><i className="bx bx-map-pin" aria-hidden="true"></i>Bản đồ</a>}
+              <RoadmapLink src={roadmapOf(v)} name={v.name} mapUrl={v.mapUrl} />
               <button type="button" className="sc-vcard-edit" onClick={(e) => { e.stopPropagation(); onEdit(v); }}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa</button>
             </div>
           </div>

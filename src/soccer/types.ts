@@ -97,6 +97,8 @@ export interface Venue {
   mapUrl: string;
   /** Photos of the pitch: uploaded (/api/soccer-avatar?id=venue-...) or https URLs. Up to 4. */
   images?: string[];
+  /** Route map to the pitch (uploaded photo, https URL or a bundled /images/venues map). */
+  roadmap?: string;
 }
 
 export interface VideoItem {

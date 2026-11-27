@@ -18,7 +18,7 @@ const { ValidationError, getBackend, loadState, parseAvatarDataUrl, saveAvatar, 
 const MAX_BODY_BYTES = 600 * 1024; // 400 KB GIF + base64 overhead
 const UPLOAD_LIMIT = { limit: 30, windowSeconds: 10 * 60 };
 const ID = /^(?:club-)?[a-z0-9-]{1,40}$/; // club-<memberId> holds a member's custom club logo
-const VENUE_ID = /^venue-[a-z0-9-]{4,30}-[0-3]$/; // venue-<venueId>-<slot 0-3>: photos of a pitch
+const VENUE_ID = /^venue-[a-z0-9-]{4,30}-(?:[0-3]|map)$/; // venue-<venueId>-<slot 0-3 | map>: photos and the route map of a pitch
 
 const MESSAGES = {
   method_not_allowed: 'Method not allowed.',

@@ -24,7 +24,8 @@ const PUBLIC = process.env.PUBLIC_URL || '';
 const BUNDLED_ROADMAPS: { match: (v: Venue) => boolean; src: string }[] = [
   { match: (v) => v.id === 'hoang-kim', src: `${PUBLIC}/images/venues/hoang-kim-roadmap.webp` },
   { match: (v) => v.id === 'd7-sports-park', src: `${PUBLIC}/images/venues/d7-sports-park-roadmap.webp` },
-  { match: (v) => /d\W?ni\b/i.test(v.name), src: `${PUBLIC}/images/venues/dni-sports-roadmap.webp` },
+  // "Sports Club" (Nguyễn Văn Quỳ, a custom pitch): matched by its id, or by name for a copy of it ("D'Ni Sports" is the court's other name on the map).
+  { match: (v) => v.id === 'gmi9wdfh' || /d\W?ni\b|sports club/i.test(v.name), src: `${PUBLIC}/images/venues/sports-club-roadmap.webp` },
 ];
 
 /** The pitch's own route map, else the bundled one for known pitches. */

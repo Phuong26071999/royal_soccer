@@ -27,32 +27,67 @@ const PALETTE = [
 function drawFloor(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, style: number, perfect: boolean, lit: number) {
   const p = PALETTE[style % PALETTE.length];
   const h = FLOOR_H;
-  ctx.fillStyle = p.wall;
+  const g = ctx.createLinearGradient(0, y - h, 0, y);
+  g.addColorStop(0, p.wall);
+  g.addColorStop(1, p.trim);
+  ctx.fillStyle = g;
   ctx.fillRect(x, y - h, w, h);
-  // light edge + shade for depth
-  ctx.fillStyle = 'rgba(255,255,255,.18)';
-  ctx.fillRect(x, y - h, w, 3);
-  ctx.fillStyle = 'rgba(0,0,0,.22)';
-  ctx.fillRect(x, y - 4, w, 4);
-  ctx.fillStyle = p.trim;
+  // cornice on top, shadow strip below, pilasters at the sides
+  ctx.fillStyle = 'rgba(255,255,255,.28)';
+  ctx.fillRect(x - 1, y - h, w + 2, 3);
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.fillRect(x, y - 3, w, 3);
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
   ctx.fillRect(x, y - h, 3, h);
   ctx.fillRect(x + w - 3, y - h, 3, h);
-  // windows: spaced to fit the (possibly narrow) floor
-  const cols = Math.max(1, Math.floor((w - 10) / 22));
+  const cols = Math.max(1, Math.floor((w - 10) / 24));
   const gap = (w - 6) / cols;
+  const on = lit > 0.4;
   for (let i = 0; i < cols; i++) {
-    const wx = x + 3 + gap * i + gap / 2 - 6;
-    ctx.fillStyle = lit > 0.4 ? p.win : 'rgba(30,40,60,.75)';
-    if (style === 1) ctx.fillRect(wx - 3, y - h + 7, 18, h - 15);          // glass: wide panes
-    else if (style === 2) { ctx.fillRect(wx, y - h + 7, 12, h - 15); ctx.fillStyle = p.trim; ctx.fillRect(wx + 5, y - h + 7, 2, h - 15); }
-    else ctx.fillRect(wx, y - h + 8, 12, h - 16);
-    if (lit > 0.4) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(wx, y - h + 8, 12, 2); }
+    const cx = x + 3 + gap * i + gap / 2;
+    const ww = style === 1 ? 18 : 12;
+    const wx = cx - ww / 2;
+    const wy = y - h + 7;
+    const wh = h - 15;
+    // frame, glass with a day-sky reflection or a warm night light
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.fillRect(wx - 1.5, wy - 1.5, ww + 3, wh + 3);
+    const wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+    wg.addColorStop(0, on ? '#fff3b8' : p.win);
+    wg.addColorStop(1, on ? '#ffc96a' : mix('#5b6b8a', '#9fb4d6', 0.5));
+    ctx.fillStyle = wg;
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath();
+    ctx.moveTo(wx, wy + wh * 0.55); ctx.lineTo(wx + ww * 0.6, wy); ctx.lineTo(wx + ww, wy); ctx.lineTo(wx, wy + wh * 0.9);
+    ctx.fill();
+    if (style === 2) { ctx.fillStyle = p.trim; ctx.fillRect(cx - 1, wy, 2, wh); }
+    // sill / balcony rail
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.fillRect(wx - 2, wy + wh + 1.5, ww + 4, 2);
   }
   if (perfect) {
-    ctx.strokeStyle = 'rgba(255,226,122,.9)';
+    ctx.strokeStyle = 'rgba(255,226,122,.95)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x + .75, y - h + .75, w - 1.5, h - 1.5);
   }
+}
+
+/** Little roof + antenna on the highest placed floor, so the tower always looks "finished". */
+function drawRoof(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, style: number, t: number) {
+  const p = PALETTE[style % PALETTE.length];
+  ctx.fillStyle = p.trim;
+  ctx.fillRect(x - 2, y - 4, w + 4, 4);
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.fillRect(x + w * 0.18, y - 9, Math.max(6, w * 0.22), 5);
+  ctx.fillStyle = '#e8edf2';
+  ctx.fillRect(x + w * 0.62, y - 8, Math.max(5, w * 0.16), 4);
+  ctx.strokeStyle = '#cfd6de';
+  ctx.lineWidth = 1;
+  const ax = x + w * 0.5;
+  ctx.beginPath(); ctx.moveTo(ax, y - 4); ctx.lineTo(ax, y - 20); ctx.stroke();
+  ctx.fillStyle = Math.sin(t * 5) > 0 ? '#ff4d4d' : '#7a1f1f';
+  ctx.beginPath(); ctx.arc(ax, y - 21, 2, 0, Math.PI * 2); ctx.fill();
 }
 
 function skyline(ctx: CanvasRenderingContext2D, W: number, groundY: number, stage: number, camY: number, night: number) {
@@ -118,6 +153,20 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, cw: number, ch: num
       ctx.fillRect(sx, sy, 1.4, 1.4);
     }
   }
+  // sun by day, moon at night; drifts down as the tower rises
+  {
+    const sx = W * 0.8;
+    const sy = 46 + Math.min(60, h * 1.2);
+    const moon = night > 0.5;
+    const rg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 46);
+    rg.addColorStop(0, moon ? 'rgba(240,244,255,.9)' : 'rgba(255,246,190,.95)');
+    rg.addColorStop(0.35, moon ? 'rgba(200,214,255,.35)' : 'rgba(255,220,120,.4)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(sx - 50, sy - 50, 100, 100);
+    ctx.fillStyle = moon ? '#f2f5ff' : '#fff3b0';
+    ctx.beginPath(); ctx.arc(sx, sy, moon ? 11 : 13, 0, Math.PI * 2); ctx.fill();
+  }
   // clouds drift with time and parallax
   ctx.fillStyle = `rgba(255,255,255,${0.75 - night * 0.6})`;
   for (let i = 0; i < 5; i++) {
@@ -152,12 +201,19 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, cw: number, ch: num
   g.floors.forEach((f, i) => {
     if (i === 0) return;
     drawFloor(ctx, f.x, toY(i * FLOOR_H), f.w, f.style, f.perfect, lit);
+    if (i === g.floors.length - 1) drawRoof(ctx, f.x, toY(i * FLOOR_H) - FLOOR_H, f.w, f.style, g.time);
   });
   ctx.restore();
   // foundation never sways
   const base = g.floors[0];
   ctx.fillStyle = '#4a4f5a';
   ctx.fillRect(base.x - 6, toY(0) - FLOOR_H, base.w + 12, FLOOR_H);
+  ctx.fillStyle = '#2b2f38';
+  ctx.fillRect(base.x + base.w / 2 - 9, toY(0) - 22, 18, 22);
+  ctx.fillStyle = '#ffd34d';
+  ctx.fillRect(base.x + base.w / 2 - 9, toY(0) - 24, 18, 3);
+  ctx.fillStyle = '#c9ced6';
+  ctx.fillRect(base.x - 16, toY(0) - 2, base.w + 32, 4);
   ctx.fillStyle = '#ffd34d';
   for (let i = 0; i < base.w + 12; i += 16) ctx.fillRect(base.x - 6 + i, toY(0) - 6, 8, 6);
 

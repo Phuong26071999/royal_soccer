@@ -1468,3 +1468,13 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 @keyframes sc-tower-blink { 50% { opacity: .5; } }
 @media (max-width: 520px) { .sc-tower-hud > div { padding: .6rem .9rem; b { font-size: 2.2rem; } } .sc-tower-board { height: min(66dvh, 60rem); min-height: 34rem; } }
 @media (prefers-reduced-motion: reduce) { .sc-tower-card, .sc-tower-combo, .sc-tower-tip { animation: none; } }
+
+/* tower UI polish: glass HUD, glowing frame, bolder cards */
+.sc-tower-hud > div { position: relative; overflow: hidden; background: linear-gradient(160deg, rgba(var(--sc-accent-rgb), .12), rgba(var(--sc-surface-rgb), .9) 60%); border-color: rgba(var(--sc-accent-rgb), .22);
+    b { background: linear-gradient(180deg, #fff, rgba(var(--sc-accent-rgb), 1)); -webkit-background-clip: text; background-clip: text; color: transparent; } }
+.sc-tower-board { box-shadow: 0 0 0 .2rem rgba(var(--sc-accent-rgb), .35), 0 0 4rem rgba(var(--sc-accent-rgb), .18), 0 1.6rem 4rem rgba(0, 0, 0, .4); }
+.sc-tower-card { background: linear-gradient(180deg, rgba(var(--sc-surface-rgb), .92), rgba(var(--sc-bg-rgb), .94)); box-shadow: 0 2rem 5rem rgba(0, 0, 0, .5), inset 0 .1rem 0 rgba(255, 255, 255, .12);
+    h2 { text-shadow: 0 .3rem 0 rgba(0, 0, 0, .35); } }
+.sc-tower-play { font-size: 1.8rem; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 .8rem 2rem rgba(var(--sc-accent-rgb), .35); }
+.sc-tower-stage { background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .25); backdrop-filter: blur(.6rem); }
+.sc-tower-combo { padding: .2rem 1.2rem; border-radius: 99rem; background: rgba(0, 0, 0, .45); }

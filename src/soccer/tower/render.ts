@@ -225,20 +225,13 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, cw: number, ch: num
     } else if (g.phase !== 'over') {
       const m = g.moving;
       const my = topY(g) + FLOOR_H * 3.2;
-      // crane cable + guide line down to the tower
+      // crane cable
       ctx.strokeStyle = 'rgba(255,255,255,.55)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(m.x + m.w / 2, toY(my + FLOOR_H) - 400);
       ctx.lineTo(m.x + m.w / 2, toY(my + FLOOR_H));
       ctx.stroke();
-      ctx.setLineDash([3, 5]);
-      ctx.strokeStyle = 'rgba(255,255,255,.28)';
-      ctx.beginPath();
-      ctx.moveTo(m.x + m.w / 2, toY(my));
-      ctx.lineTo(m.x + m.w / 2, toY(topY(g)));
-      ctx.stroke();
-      ctx.setLineDash([]);
       drawFloor(ctx, m.x, toY(my), m.w, m.style, false, lit);
     }
   }

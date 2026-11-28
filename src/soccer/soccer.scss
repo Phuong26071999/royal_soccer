@@ -1440,7 +1440,7 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 
 /* Xây tháp (tower game): HUD row above the board, card overlays inside it */
 .sc-tower { display: grid; gap: 1.2rem; width: min(100%, 46rem); margin: 0 auto; padding: 1.2rem 0 3.2rem; }
-.sc-tower-hud { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 1rem; align-items: stretch;
+.sc-tower-hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; align-items: stretch;
     > div { background: $surface; border: .1rem solid $line; border-radius: $r-sm; padding: .8rem 1.2rem; min-width: 0;
         small { display: block; font-size: 1.1rem; letter-spacing: .12em; text-transform: uppercase; color: $soft; }
         b { display: block; font-family: $display; font-weight: 800; font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; em { font-size: 1.3rem; font-style: normal; color: $soft; font-weight: 600; } } } }
@@ -1478,3 +1478,19 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 .sc-tower-play { font-size: 1.8rem; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 .8rem 2rem rgba(var(--sc-accent-rgb), .35); }
 .sc-tower-stage { background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .25); backdrop-filter: blur(.6rem); }
 .sc-tower-combo { padding: .2rem 1.2rem; border-radius: 99rem; background: rgba(0, 0, 0, .45); }
+
+.sc-tower-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem;
+    button { display: grid; gap: .2rem; justify-items: center; padding: .8rem .4rem; min-height: 5.2rem; border-radius: $r-sm; border: .1rem solid $line; background: $surface; color: $soft; cursor: pointer; transition: transform .15s $ease, background .15s;
+        b { font-family: $display; font-weight: 800; font-size: 1.8rem; text-transform: uppercase; letter-spacing: .05em; color: $text; }
+        small { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+        &:active { transform: scale(.96); }
+        &.on { background: $accent; border-color: transparent; color: $accent-ink; b { color: $accent-ink; } }
+        &.on.hard { background: var(--sc-danger); } &.on.easy { background: var(--sc-mint); color: #06210f; b { color: #06210f; } } } }
+
+/* tower UI v3: icon buttons on the board, progress to the next district, bigger bolder stats */
+.sc-tower-tools { position: absolute; left: 1rem; top: 1rem; z-index: 3; display: grid; gap: .8rem;
+    button { width: 4.4rem; height: 4.4rem; border-radius: 50%; border: .1rem solid rgba(255, 255, 255, .3); background: rgba(0, 0, 0, .45); backdrop-filter: blur(.6rem); display: grid; place-items: center; cursor: pointer; transition: transform .15s $ease, background .15s; &:hover { background: rgba(0, 0, 0, .6); } &:active { transform: scale(.9); }
+        svg { width: 2.2rem; height: 2.2rem; fill: #fff; .s { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; } } } }
+.sc-tower-stage { display: grid; gap: .5rem; justify-items: center; padding: .6rem 1.6rem .8rem;
+    i { display: block; width: 9rem; height: .4rem; border-radius: 1rem; background: rgba(255, 255, 255, .25); position: relative; overflow: hidden; &::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: #ffe27a; border-radius: inherit; transition: width .4s $ease; } } }
+.sc-tower-hud > div { padding: 1rem 1.4rem; small { font-size: 1.2rem; } b { font-size: 3.2rem; } }

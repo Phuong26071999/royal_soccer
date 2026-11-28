@@ -3,9 +3,7 @@
 
 export const WORLD_W = 360;
 export const FLOOR_H = 30;
-const START_W = 150;
 const MIN_W = 6;            // narrower than this and the next floor cannot stand
-const PERFECT_PX = 5;       // within this offset the floor snaps and counts as perfect
 const GRAVITY = 1500;
 
 export interface Floor { x: number; w: number; style: number; perfect: boolean }
@@ -18,6 +16,7 @@ export type OverReason = 'miss' | 'topple';
 
 export interface Game {
   phase: Phase;
+  mode: Mode;
   floors: Floor[];
   moving: Moving;
   /** the floor currently dropping (after release), or null */
@@ -36,20 +35,31 @@ export interface Game {
   shake: number;
   time: number;
   rng: () => number;
+  /** one-shot happenings for the UI to turn into sound/haptics; the UI empties it every frame */
+  events: string[];
 }
 
 export const STYLES = 5;
 
-export const speedAt = (height: number) => Math.min(430, 120 + height * 7.5);
+export type Mode = 'easy' | 'normal' | 'hard';
+export interface ModeCfg { label: string; hint: string; startW: number; perfectPx: number; base: number; perFloor: number; max: number; mult: number; widen: number }
+export const MODES: Record<Mode, ModeCfg> = {
+  easy:   { label: 'Dễ',     hint: 'Tầng rộng, di chuyển chậm',      startW: 190, perfectPx: 9, base: 90,  perFloor: 4,   max: 260, mult: 1,   widen: 8 },
+  normal: { label: 'Thường', hint: 'Cân bằng, tăng tốc theo độ cao', startW: 150, perfectPx: 5, base: 120, perFloor: 7.5, max: 430, mult: 1.5, widen: 4 },
+  hard:   { label: 'Khó',    hint: 'Tầng hẹp, rất nhanh, dễ lệch',   startW: 110, perfectPx: 3, base: 170, perFloor: 11,  max: 620, mult: 2.5, widen: 0 },
+};
+
+export const speedAt = (height: number, mode: Mode = 'normal') => { const c = MODES[mode]; return Math.min(c.max, c.base + height * c.perFloor); };
 /** How many floors until the next "district" (visual stage). */
 export const STAGE_EVERY = 8;
 export const stageOf = (height: number) => Math.floor(height / STAGE_EVERY);
 
-export function newGame(rng: () => number = Math.random): Game {
-  const base: Floor = { x: (WORLD_W - START_W) / 2, w: START_W, style: 0, perfect: false };
+export function newGame(rng: () => number = Math.random, mode: Mode = 'normal'): Game {
+  const sw = MODES[mode].startW;
+  const base: Floor = { x: (WORLD_W - sw) / 2, w: sw, style: 0, perfect: false };
   return {
-    phase: 'ready', floors: [base], moving: spawn(START_W, 1, 1), falling: null, debris: [], popups: [],
-    score: 0, combo: 0, best: 0, perfects: 0, over: null, lean: 0, collapse: 0, shake: 0, time: 0, rng,
+    phase: 'ready', mode, floors: [base], moving: spawn(sw, 1, 1), falling: null, debris: [], popups: [],
+    score: 0, combo: 0, best: 0, perfects: 0, over: null, lean: 0, collapse: 0, shake: 0, time: 0, rng, events: [],
   };
 }
 
@@ -67,6 +77,7 @@ export function start(g: Game) {
 /** Release: the moving floor starts to fall. Ignored unless playing and nothing is already falling. */
 export function drop(g: Game) {
   if (g.phase !== 'playing' || g.falling) return;
+  g.events.push('release');
   const m = g.moving;
   g.falling = { x: m.x, w: m.w, y: topY(g) + FLOOR_H * 3.2, vy: 0, style: m.style };
 }
@@ -117,6 +128,7 @@ function land(g: Game) {
   if (overlap <= MIN_W) {
     // clean miss: the whole floor tumbles off
     g.debris.push(chunk(g, f.x, cy, f.w, f.style, f.x + f.w / 2 < below.x + below.w / 2 ? -1 : 1));
+    g.events.push('miss');
     g.phase = 'over';
     g.over = 'miss';
     g.shake = 0.4;
@@ -126,11 +138,11 @@ function land(g: Game) {
   let x = left;
   let w = overlap;
   let perfect = false;
-  if (Math.abs(off) <= PERFECT_PX) {
+  if (Math.abs(off) <= MODES[g.mode].perfectPx) {
     // snap onto the floor below, keep the full width
     perfect = true;
     x = below.x;
-    w = Math.min(below.w + (g.combo >= 2 ? 4 : 0), START_W);   // a streak of perfects slowly widens the tower again
+    w = Math.min(below.w + (g.combo >= 2 ? MODES[g.mode].widen : 0), MODES[g.mode].startW);   // a streak of perfects slowly widens the tower again
     x = Math.max(0, Math.min(WORLD_W - w, below.x + below.w / 2 - w / 2));
   } else {
     // slice off the overhang; it falls away
@@ -144,16 +156,19 @@ function land(g: Game) {
   if (perfect) g.perfects++;
   const base = 10 + Math.floor(h / 4) * 2;
   const gain = perfect ? base * 2 + Math.min(g.combo, 10) * 5 : Math.round(base * (overlap / f.w));
-  g.score += gain;
+  g.score += Math.round(gain * MODES[g.mode].mult);
+  g.events.push(perfect ? `perfect:${g.combo}` : 'land');
   g.shake = perfect ? 0.18 : 0.1 + Math.min(0.2, Math.abs(off) / 200);
   const cx = x + w / 2;
   pop(g, perfect ? (g.combo > 1 ? `HOÀN HẢO x${g.combo}` : 'HOÀN HẢO') : `+${gain}`, cx, topY(g));
+  if (h > 0 && h % STAGE_EVERY === 0) g.events.push('stage');
   if (h > 0 && h % STAGE_EVERY === 0) pop(g, `KHU PHỐ ${stageOf(h) + 1}`, WORLD_W / 2, topY(g) + FLOOR_H * 2);
   g.moving = spawn(w, h + 1, g.rng() < 0.5 ? 1 : -1);
   g.lean = leanOf(g.floors);
   if (unstableFloor(g.floors) >= 0) {
     g.phase = 'over';
     g.over = 'topple';
+    g.events.push('topple');
     g.collapse = 0.0001;
     pop(g, 'THÁP ĐỔ!', WORLD_W / 2, topY(g) + FLOOR_H);
   }
@@ -191,7 +206,7 @@ export function step(g: Game, dt: number) {
     return;
   }
   const m = g.moving;
-  m.x += m.dir * speedAt(height(g)) * dt;
+  m.x += m.dir * speedAt(height(g), g.mode) * dt;
   if (m.x + m.w > WORLD_W + m.w * 0.35) m.dir = -1;
   if (m.x < -m.w * 0.35) m.dir = 1;
 }

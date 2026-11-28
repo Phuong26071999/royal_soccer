@@ -1,4 +1,4 @@
-import { newGame, start, drop, step, height, unstableFloor, speedAt, Game, WORLD_W } from './engine';
+import { newGame, start, drop, step, height, unstableFloor, speedAt, MODES, Game, WORLD_W } from './engine';
 
 const seeded = () => 0.5;
 
@@ -54,5 +54,16 @@ describe('tower engine', () => {
   test('speed rises with height', () => {
     expect(speedAt(20)).toBeGreaterThan(speedAt(0));
     expect(speedAt(500)).toBeLessThanOrEqual(430);
+  });
+
+  test('modes: harder = narrower start, faster, stricter perfect', () => {
+    const e = newGame(seeded, 'easy');
+    const h = newGame(seeded, 'hard');
+    expect(e.floors[0].w).toBeGreaterThan(h.floors[0].w);
+    expect(speedAt(10, 'hard')).toBeGreaterThan(speedAt(10, 'easy'));
+    expect(MODES.hard.perfectPx).toBeLessThan(MODES.easy.perfectPx);
+    start(h);
+    place(h, h.floors[0].x + 4);   // 4px off: perfect on easy/normal, only a trim on hard
+    expect(h.floors[1].perfect).toBe(false);
   });
 });

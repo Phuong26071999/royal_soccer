@@ -8,6 +8,7 @@ import TeamSplitTab from "./components/TeamSplitTab";
 import FundTab from "./components/FundTab";
 import ScheduleTab from "./components/ScheduleTab";
 import VideosTab from "./components/VideosTab";
+import TowerTab from "./components/TowerTab";
 import SoccerBall from "./components/SoccerBall";
 import ThemeSwitch from "./components/ThemeSwitch";
 import { useTheme } from "./theme";
@@ -24,13 +25,14 @@ import "./theme-picker.scss";
 import "./theme-sport.scss";
 import "./theme-premium.scss";
 
-type Tab = "members" | "split" | "fund" | "schedule" | "videos";
+type Tab = "members" | "split" | "fund" | "schedule" | "videos" | "tower";
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "members", label: "Thành viên", icon: "bx-group" },
   { key: "split", label: "Chia đội", icon: "bx-shuffle" },
   { key: "fund", label: "Quỹ", icon: "bx-wallet" },
   { key: "schedule", label: "Lịch đá", icon: "bx-calendar" },
   { key: "videos", label: "Video", icon: "bx-video" },
+  { key: "tower", label: "Xây tháp", icon: "bx-buildings" },
 ];
 // The PIN lives in memory only: a reload (or closing the tab) locks the fund again.
 
@@ -463,6 +465,7 @@ const SoccerPage = () => {
             onRemoveVenue={(id) => update((s) => ({ ...s, venues: s.venues.filter((x) => x.id !== id) }))}
           />
         )}
+        {tab === "tower" && <TowerTab />}
         {tab === "videos" && (
           <VideosTab
             state={data}

@@ -31,8 +31,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
   const fromMatches = matchTotals(state.matches, member.id);
-  const [goals, setGoals] = useState(member.goals);
-  const [assists, setAssists] = useState(member.assists || 0);
+  // goals/assists are not edited here: they come from the match history (plus any older hand-entered base)
+  const goals = member.goals;
+  const assists = member.assists || 0;
   const [avatar, setAvatar] = useState(member.avatar);
   const [club, setClub] = useState(member.club || '');
   const [clubName, setClubName] = useState(member.clubName || '');
@@ -59,7 +60,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
   const dirty = name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
-    || goals !== member.goals || assists !== (member.assists || 0) || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
+    || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
   const dirtyRef = useRef(dirty);
@@ -155,7 +156,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, name: trimmed, number: draftNumber, tier, goals, assists, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, name: trimmed, number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -295,25 +296,13 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         <div className="sc-detail-grid">
           <div className="sc-stat">
             <small>Bàn thắng</small>
-            <b className="sc-goals"><i key={goals} className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
-            <span className="sc-stat-note">{fromMatches.goals} theo trận{isAdmin ? ` + ${goals} trước đây` : ''}</span>
-            {isAdmin && (
-              <span className="sc-stepper">
-                <button type="button" onClick={() => setGoals((g) => Math.max(0, g - 1))} aria-label="Bớt 1 bàn" disabled={goals === 0}>-</button>
-                <button type="button" onClick={() => setGoals((g) => g + 1)} aria-label="Thêm 1 bàn">+</button>
-              </span>
-            )}
+            <b className="sc-goals"><i className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
           </div>
           <div className="sc-stat">
             <small>Kiến tạo</small>
-            <b className="sc-goals"><i key={assists} className="bx bx-transfer-alt" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
-            <span className="sc-stat-note">{fromMatches.assists} theo trận{isAdmin ? ` + ${assists} trước đây` : ''}</span>
-            {isAdmin && (
-              <span className="sc-stepper">
-                <button type="button" onClick={() => setAssists((a) => Math.max(0, a - 1))} aria-label="Bớt 1 kiến tạo" disabled={assists === 0}>-</button>
-                <button type="button" onClick={() => setAssists((a) => a + 1)} aria-label="Thêm 1 kiến tạo">+</button>
-              </span>
-            )}
+            <b className="sc-goals"><i className="bx bx-transfer-alt" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
           </div>
           <div className="sc-stat">
             <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>

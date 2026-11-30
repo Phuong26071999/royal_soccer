@@ -13,11 +13,13 @@ interface Props {
   isAdmin: boolean;
   onOpen: (member: Member) => void;
   onAdd: (member: Member) => void;
+  /** Sets every member's hand-entered goals/assists to 0 so totals come from the matches only. */
+  onResetBase: () => void;
 }
 
 type SortKey = 'number' | 'name' | 'tier' | 'goals';
 
-const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
+const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('number');
   const [newName, setNewName] = useState('');
@@ -140,6 +142,14 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
             <button type="submit" className="sc-btn" disabled={!newName.trim()}>Thêm</button>
           </div>
         </form>
+      )}
+      {isAdmin && state.members.some((m) => m.goals > 0 || (m.assists || 0) > 0) && (
+        <div className="sc-reset-base">
+          <p className="sc-muted">Một số thành viên còn số bàn thắng/kiến tạo nhập tay từ trước, đang được cộng vào tổng.</p>
+          <button type="button" className="sc-btn ghost small" onClick={() => window.confirm('Đặt bàn thắng và kiến tạo nhập tay của mọi thành viên về 0? Từ đó chỉ tính theo từng trận. Không hoàn tác được.') && onResetBase()}>
+            <i className="bx bx-reset" aria-hidden="true"></i> Xóa số nhập tay cũ
+          </button>
+        </div>
       )}
     </section>
   );

@@ -362,6 +362,10 @@ const SoccerPage = () => {
             isAdmin={canEdit}
             onOpen={(m) => setOpenId(m.id)}
             onAdd={(m) => update((s) => ({ ...s, members: [...s.members, m] }))}
+            onResetBase={() => {
+              update((s) => ({ ...s, members: s.members.map((m) => ({ ...m, goals: 0, assists: 0 })) }));
+              notify("Đã xóa số bàn thắng và kiến tạo nhập tay. Từ giờ chỉ tính theo trận.");
+            }}
           />
         )}
         {tab === "split" && (

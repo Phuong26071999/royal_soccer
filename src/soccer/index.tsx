@@ -19,6 +19,8 @@ import "@fontsource/barlow/600";
 import "@fontsource/barlow-condensed/600";
 import "@fontsource/barlow-condensed/700";
 import "@fontsource/barlow-condensed/800";
+import "@fontsource/poppins/600";
+import "@fontsource/poppins/700";
 import "./soccer.scss";
 import "./theme.scss";
 import "./theme-picker.scss";
@@ -44,6 +46,8 @@ const SoccerPage = () => {
   const [fundPin, setFundPin] = useState(false);
   const [pin, setPin] = useState("");
   const [tab, setTab] = useState<Tab>("members");
+  // match whose "Chia đội" button opened the split tab (seeds the split and the save target)
+  const [splitFocus, setSplitFocus] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
   const [toast, setToast] = useState<{
@@ -275,6 +279,7 @@ const SoccerPage = () => {
         ...m,
         teams: m.teams.map((t) => t.filter((id) => id !== memberId)),
         mvp: m.mvp === memberId ? undefined : m.mvp,
+        ...(m.stats ? { stats: Object.fromEntries(Object.entries(m.stats).filter(([id]) => id !== memberId)) } : {}),
         ...(m.attendees
           ? { attendees: m.attendees.filter((id) => id !== memberId) }
           : {}),
@@ -332,7 +337,7 @@ const SoccerPage = () => {
                 role="tab"
                 aria-selected={tab === t.key}
                 className={tab === t.key ? "on" : ""}
-                onClick={() => setTab(t.key)}
+                onClick={() => { setSplitFocus(""); setTab(t.key); }}
               >
                 <i className={`bx ${t.icon}`} aria-hidden="true"></i>
                 {t.label}
@@ -359,10 +364,16 @@ const SoccerPage = () => {
             isAdmin={canEdit}
             onOpen={(m) => setOpenId(m.id)}
             onAdd={(m) => update((s) => ({ ...s, members: [...s.members, m] }))}
+            onResetBase={() => {
+              update((s) => ({ ...s, members: s.members.map((m) => ({ ...m, goals: 0, assists: 0 })) }));
+              notify("Đã xóa số bàn thắng và kiến tạo nhập tay. Từ giờ chỉ tính theo trận.");
+            }}
           />
         )}
         {tab === "split" && (
           <TeamSplitTab
+            key={splitFocus}
+            focusMatchId={splitFocus || undefined}
             state={data}
             isAdmin={canEdit}
             onSaveToMatch={(matchId, teams) => {
@@ -445,6 +456,7 @@ const SoccerPage = () => {
           <ScheduleTab
             state={data}
             onOpenVideos={() => setTab("videos")}
+            onOpenSplit={(id) => { setSplitFocus(id); setTab("split"); }}
             isAdmin={canEdit}
             onAdd={(m) => {
               update((s) => ({ ...s, matches: [...s.matches, m] }));

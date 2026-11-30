@@ -13,6 +13,8 @@ interface Props {
   onSaveToMatch: (matchId: string, teams: string[][]) => void;
   /** Records the current split (starters + subs per team) as a finished match in the history. */
   onSaveHistory: (teams: string[][]) => void;
+  /** Match opened from its card ("Chia đội"): its lineup/attendance seeds the split and it is preselected for saving. */
+  focusMatchId?: string;
 }
 
 const TEAM_SIZE = 5; // 5v5 pitch
@@ -26,13 +28,16 @@ type Zone = 'team1' | 'team2' | 'sub1' | 'sub2' | 'bench' | 'absent';
 const ZONE_LABEL: Record<Zone, string> = { team1: 'Đội 1', team2: 'Đội 2', sub1: 'Dự bị Đội 1', sub2: 'Dự bị Đội 2', bench: 'Chưa xếp', absent: 'Vắng' };
 const isUpcoming = (date: string) => new Date(date).getTime() >= Date.now() - 3 * 3600 * 1000;
 
-/** Starts from the next match's saved lineup when there is one. */
-function initialZones(state: SoccerState): Record<string, Zone> {
-  const next = state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0];
+/** Starts from the chosen (or next) match: its saved lineup, else who is marked as attending (the others sit out). */
+function initialZones(state: SoccerState, focusMatchId?: string): Record<string, Zone> {
+  const next = state.matches.find((m) => m.id === focusMatchId)
+    || state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0];
   const zones: Record<string, Zone> = {};
   if (next && next.teams.length === 2) {
     next.teams[0].forEach((id) => { zones[id] = 'team1'; });
     next.teams[1].forEach((id) => { zones[id] = 'team2'; });
+  } else if (next && focusMatchId && next.attendees) {
+    state.members.forEach((m) => { if (!next.attendees!.includes(m.id)) zones[m.id] = 'absent'; });
   }
   return zones;
 }
@@ -56,13 +61,13 @@ const Jersey = ({ number, id }: { number: number | null; id: string }) => (
   </svg>
 );
 
-const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory }: Props) => {
-  const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state));
+const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatchId }: Props) => {
+  const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state, focusMatchId));
   const [selected, setSelected] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overZone, setOverZone] = useState<Zone | null>(null);
   const [copied, setCopied] = useState(false);
-  const [matchId, setMatchId] = useState('');
+  const [matchId, setMatchId] = useState(focusMatchId || '');
   const ghostRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   const suppressClick = useRef(false);

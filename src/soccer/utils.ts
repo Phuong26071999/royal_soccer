@@ -1,4 +1,4 @@
-import { Fund, Match, Member, PlayerStats, SoccerState, VideoItem } from './types';
+import { Fund, Match, Member, SoccerState, VideoItem } from './types';
 
 export const TIERS: Record<number, { label: string; name: string }> = {
   5: { label: 'S', name: 'Xuất sắc' },
@@ -173,20 +173,6 @@ export function resizeLogo(file: File, size = 192): Promise<string> {
 export const ratingOf = (m: { tier: number; goals: number }): number =>
   Math.min(99, 50 + (m.tier - 1) * 10 + Math.min(9, Math.floor(m.goals / 2)));
 
-export const STAT_KEYS = ['pac', 'sho', 'pas', 'dri', 'def', 'phy'] as const;
-export const STAT_LABELS: Record<(typeof STAT_KEYS)[number], string> = { pac: 'Tốc độ', sho: 'Sút', pas: 'Chuyền', dri: 'Rê bóng', def: 'Thủ', phy: 'Thể lực' };
-
-// How each attribute sits relative to the overall rating (used until someone enters real values).
-const STAT_OFFSETS = [-2, -4, 0, 0, -12, -2];
-
-export function defaultStats(rating: number): PlayerStats {
-  const v = (i: number) => Math.max(20, Math.min(99, rating + STAT_OFFSETS[i]));
-  return { pac: v(0), sho: v(1), pas: v(2), dri: v(3), def: v(4), phy: v(5) };
-}
-
-export const statsOf = (m: { tier: number; goals: number; stats?: PlayerStats }): PlayerStats =>
-  m.stats || defaultStats(ratingOf(m));
-
 /** Short display name for tight spots: "Phí Võ Quang Vinh" -> "Vinh Phí" (given name first); 1-2 words stay as written. */
 export function shortName(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -206,6 +192,27 @@ export function videosOfMatch(videos: VideoItem[], match: Match): VideoItem[] {
 export function participantsOf(match: Match): string[] {
   if (match.attendees) return match.attendees;
   return Array.from(new Set(match.teams.flat()));
+}
+
+/** Goals and assists a member scored in one match. */
+export const matchStatOf = (match: Match, memberId: string) => (match.stats && match.stats[memberId]) || { g: 0, a: 0 };
+
+/** What the matches add up to for one member. */
+export function matchTotals(matches: Match[], memberId: string) {
+  let goals = 0;
+  let assists = 0;
+  for (const m of matches) {
+    const s = matchStatOf(m, memberId);
+    goals += s.g;
+    assists += s.a;
+  }
+  return { goals, assists };
+}
+
+/** Career total shown everywhere: the member's base (older, hand-entered) plus every match. */
+export function totalsOf(state: { matches: Match[] }, member: Member) {
+  const t = matchTotals(state.matches, member.id);
+  return { goals: member.goals + t.goals, assists: (member.assists || 0) + t.assists };
 }
 
 export const matchCostTotal = (match: Match) => (match.costs || []).reduce((sum, c) => sum + c.amount, 0);

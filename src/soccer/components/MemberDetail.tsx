@@ -5,7 +5,7 @@ import { EYE_COLORS, FACES, GLASSES, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, TATTO
 import Player3DImage from './Player3DImage';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, defaultStats, STAT_KEYS, STAT_LABELS, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -25,6 +25,8 @@ interface Props {
   onClose: () => void;
 }
 
+type DetailTab = 'card' | 'photo' | 'stats' | 'fund';
+
 const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onTogglePaid, onRemove, onClose }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -34,8 +36,11 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [link, setLink] = useState(member.avatar.startsWith('https://') ? member.avatar : '');
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
-  const [goals, setGoals] = useState(member.goals);
-  const [assists, setAssists] = useState(member.assists || 0);
+  const [tab, setTab] = useState<DetailTab>('card');
+  const fromMatches = matchTotals(state.matches, member.id);
+  // goals/assists are not edited here: they come from the match history (plus any older hand-entered base)
+  const goals = member.goals;
+  const assists = member.assists || 0;
   const [avatar, setAvatar] = useState(member.avatar);
   const [club, setClub] = useState(member.club || '');
   const [clubName, setClubName] = useState(member.clubName || '');
@@ -53,7 +58,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   }, [look.hairColor]);
   const [shape, setShape] = useState(member.avatarShape || 'circle');
   // One text box per attribute; empty = estimated from the rating.
-  const [statDraft, setStatDraft] = useState<Record<string, string>>(() => Object.fromEntries(STAT_KEYS.map((k) => [k, member.stats ? String(member.stats[k]) : ''])));
   const [logoError, setLogoError] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const logoFileRef = useRef<HTMLInputElement>(null);
@@ -71,15 +75,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const draftNumber = number.trim() === '' ? null : Number(number);
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
-  const auto = defaultStats(ratingOf({ tier, goals }));
-  const typedStats = STAT_KEYS.some((k) => statDraft[k].trim() !== '');
-  const draftStats = typedStats
-    ? (Object.fromEntries(STAT_KEYS.map((k) => [k, Math.max(1, Math.min(99, parseInt(statDraft[k], 10) || auto[k]))])) as unknown as NonNullable<Member['stats']>)
-    : undefined;
-  const statsChanged = JSON.stringify(draftStats || null) !== JSON.stringify(member.stats || null);
   const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
   const dirty = lookChanged || name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
-    || goals !== member.goals || assists !== (member.assists || 0) || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || statsChanged || club !== (member.club || '')
+    || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
   const dirtyRef = useRef(dirty);
@@ -175,7 +173,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, goals, assists, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', stats: draftStats, avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -197,6 +195,34 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       setUploading(false);
     }
   };
+
+  const MatchPerfList = () => (
+    <div className="sc-ledger">
+      <h3>Từng trận đã đá</h3>
+      {ledger.history.length ? (
+        <ol className="sc-ledger-list">
+          {ledger.history.map(({ match }) => {
+            const stat = matchStatOf(match, member.id);
+            const d = new Date(match.date);
+            const when = Number.isNaN(d.getTime()) ? match.date
+              : `${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+            return (
+              <li key={match.id}>
+                <i className="bx bx-football" aria-hidden="true"></i>
+                <span className="sc-grow"><b>{when}</b><small>{match.location}</small></span>
+                <span className="sc-ledger-perf" aria-label={`${stat.g} bàn, ${stat.a} kiến tạo`}>
+                  <span title="Bàn thắng"><i className="bx bx-football" aria-hidden="true"></i>{stat.g}</span>
+                  <span title="Kiến tạo"><i className="bx bx-send" aria-hidden="true"></i>{stat.a}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="sc-muted">Chưa tham gia buổi đá nào. Điểm danh ở tab Lịch đá để lưu lịch sử.</p>
+      )}
+    </div>
+  );
 
   return (
     <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
@@ -242,11 +268,20 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         {numberError && <small className="sc-error" role="alert">{numberError}</small>}
         {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
+        <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
+          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
+              <i className={`bx ${icon}`} aria-hidden="true"></i>{label}
+            </button>
+          ))}
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'card'}>
         <div className="sc-preview">
-          <PlayerCard variant={cardStyle} member={{ ...preview, number: draftNumber, tier, goals, clubName, clubLogo, clubColor, stats: draftStats, character: look }} matches={matchesPlayed} />
+          <PlayerCard variant={cardStyle} member={{ ...preview, number: draftNumber, tier, goals: goals + fromMatches.goals, assists: assists + fromMatches.assists, clubName, clubLogo, clubColor, character: look }} matches={matchesPlayed} />
           <div className="sc-preview-info">
             <span className="sc-label">Rating</span>
-            <b className="sc-preview-score">{ratingOf({ tier, goals })}</b>
+            <b className="sc-preview-score">{ratingOf({ tier, goals: goals + fromMatches.goals })}</b>
             <button type="button" className="sc-btn small" onClick={() => setView3d(true)}><i className="bx bx-cube-alt" aria-hidden="true"></i>Xem nhân vật 3D</button>
             <p className="sc-muted">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
           </div>
@@ -268,20 +303,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           )}
         </div>
 
-        {isAdmin && (
-          <div className="sc-stats-edit">
-            <span className="sc-label">Chỉ số thẻ</span>
-            <div className="sc-stat-grid">
-              {STAT_KEYS.map((k) => (
-                <label key={k}><span>{STAT_LABELS[k]}</span>
-                  <input inputMode="numeric" maxLength={2} value={statDraft[k]} placeholder={String(auto[k])}
-                    onChange={(e) => setStatDraft({ ...statDraft, [k]: e.target.value.replace(/[^0-9]/g, '') })} /></label>
-              ))}
-            </div>
-            <p className="sc-muted">Để trống thì tự ước tính từ rating. Điền một ô là các ô trống còn lại lấy theo ước tính.</p>
-            {typedStats && <button type="button" className="sc-btn ghost small" onClick={() => setStatDraft(Object.fromEntries(STAT_KEYS.map((k) => [k, ''])))}>Dùng chỉ số tự ước tính</button>}
-          </div>
-        )}
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>
@@ -407,38 +428,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           </div>
         )}
 
-        <div className="sc-detail-grid">
-          <div className="sc-stat">
-            <small>Bàn thắng</small>
-            <b className="sc-goals"><i key={goals} className="bx bx-football" aria-hidden="true"></i>{goals}</b>
-            {isAdmin && (
-              <span className="sc-stepper">
-                <button type="button" onClick={() => setGoals((g) => Math.max(0, g - 1))} aria-label="Bớt 1 bàn" disabled={goals === 0}>-</button>
-                <button type="button" onClick={() => setGoals((g) => g + 1)} aria-label="Thêm 1 bàn">+</button>
-              </span>
-            )}
-          </div>
-          <div className="sc-stat">
-            <small>Kiến tạo</small>
-            <b className="sc-goals"><i key={assists} className="bx bx-transfer-alt" aria-hidden="true"></i>{assists}</b>
-            {isAdmin && (
-              <span className="sc-stepper">
-                <button type="button" onClick={() => setAssists((a) => Math.max(0, a - 1))} aria-label="Bớt 1 kiến tạo" disabled={assists === 0}>-</button>
-                <button type="button" onClick={() => setAssists((a) => a + 1)} aria-label="Thêm 1 kiến tạo">+</button>
-              </span>
-            )}
-          </div>
-          <div className="sc-stat">
-            <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>
-            <b className={!activeFund ? '' : paidThisMonth ? 'ok' : 'warn'}>{!activeFund ? '--' : paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
-            <span>{activeFund ? `${formatMoney(activeFund.fee)} · ${activeFund.name}` : 'Chưa có quỹ đang mở'}</span>
-          </div>
-          <div className="sc-stat">
-            <small>Số trận đã đá</small>
-            <b>{matchesPlayed}</b>
-          </div>
         </div>
 
+        <div className="sc-dpane" hidden={tab !== 'photo'}>
         {isAdmin && (
           <div className="sc-admin-fields">
             <div className="sc-span-2 sc-photo-field">
@@ -475,6 +467,40 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
                 onPick={(url) => { setLink(url); setAvatar(url); setPhotoError(''); setGifFor(''); }} />}
               {photoError && <small className="sc-error" role="alert">{photoError}</small>}
             </div>
+          </div>
+        )}
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'stats'}>
+        <div className="sc-detail-grid">
+          <div className="sc-stat">
+            <small>Bàn thắng</small>
+            <b className="sc-goals"><i className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
+          </div>
+          <div className="sc-stat">
+            <small>Kiến tạo</small>
+            <b className="sc-goals"><i className="bx bx-send" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
+          </div>
+          <div className="sc-stat">
+            <small>Số trận đã đá</small>
+            <b>{matchesPlayed}</b>
+          </div>
+        </div>
+          <MatchPerfList />
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'fund'}>
+        <div className="sc-detail-grid one">
+          <div className="sc-stat">
+            <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>
+            <b className={!activeFund ? '' : paidThisMonth ? 'ok' : 'warn'}>{!activeFund ? '--' : paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
+            <span>{activeFund ? `${formatMoney(activeFund.fee)} · ${activeFund.name}` : 'Chưa có quỹ đang mở'}</span>
+          </div>
+        </div>
+        {isAdmin && (
+          <div className="sc-admin-fields">
             {!activeFund ? (
               <p className="sc-muted sc-span-2"><i className="bx bx-wallet" aria-hidden="true"></i> Chưa có quỹ nào đang mở. Tạo quỹ ở tab Quỹ để ghi nhận đóng quỹ.</p>
             ) : fundUnlocked ? (
@@ -510,6 +536,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           {ledger.history.length ? (
             <ol className="sc-ledger-list">
               {ledger.history.map(({ match, share }) => {
+                const stat = matchStatOf(match, member.id);
                 const d = new Date(match.date);
                 const when = Number.isNaN(d.getTime()) ? match.date
                   : `${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
@@ -517,6 +544,12 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
                   <li key={match.id}>
                     <i className="bx bx-football" aria-hidden="true"></i>
                     <span className="sc-grow"><b>{when}</b><small>{match.location}</small></span>
+                    {(stat.g > 0 || stat.a > 0) && (
+                      <span className="sc-ledger-perf" aria-label={`${stat.g} bàn, ${stat.a} kiến tạo`}>
+                        {stat.g > 0 && <span title="Bàn thắng"><i className="bx bx-football" aria-hidden="true"></i>{stat.g}</span>}
+                        {stat.a > 0 && <span title="Kiến tạo"><i className="bx bx-send" aria-hidden="true"></i>{stat.a}</span>}
+                      </span>
+                    )}
                     <span className={share ? 'cost' : 'sc-muted'}>{share ? `-${formatMoney(share)}` : 'Chưa tính phí'}</span>
                   </li>
                 );
@@ -546,6 +579,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             <i className="bx bx-trash" aria-hidden="true"></i> Xóa thành viên
           </button>
         )}
+        </div>
         </div>
 
         {isAdmin && (

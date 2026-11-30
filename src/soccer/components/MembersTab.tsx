@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Member, SoccerState } from '../types';
-import { TIERS, currentFund, monthKey, participantsOf, slugify, uniqueId } from '../utils';
+import { TIERS, currentFund, monthKey, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
 import Avatar from './Avatar';
 import PlayerCard from './PlayerCard';
 import CardStylePicker from './CardStylePicker';
@@ -13,13 +13,15 @@ interface Props {
   isAdmin: boolean;
   onOpen: (member: Member) => void;
   onAdd: (member: Member) => void;
+  /** Sets every member's hand-entered goals/assists to 0 so totals come from the matches only. */
+  onResetBase: () => void;
 }
 
 type SortKey = 'number' | 'name' | 'tier' | 'goals';
 
-const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
+const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortKey>('number');
+  const [sort, setSort] = useState<SortKey>('tier');
   const [newName, setNewName] = useState('');
   const [cardStyle] = useCardStyle();
   const paidNow = new Set((currentFund(state)?.payments[monthKey()]) || []);
@@ -33,12 +35,14 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
       number: (a, b) => (a.number ?? 1000) - (b.number ?? 1000) || byName(a, b),
       name: byName,
       tier: (a, b) => b.tier - a.tier || byName(a, b),
-      goals: (a, b) => b.goals - a.goals || byName(a, b),
+      goals: (a, b) => totalsOf(state, b).goals - totalsOf(state, a).goals || byName(a, b),
     };
     return [...filtered].sort(by[sort]);
-  }, [state.members, query, sort]);
+  }, [state, query, sort]);
 
-  const topScorers = [...state.members].filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 3);
+  // everything shown is the career total (base + matches); clicking a card still opens the stored member
+  const shown = (m: Member): Member => ({ ...m, ...totalsOf(state, m) });
+  const topScorers = state.members.map(shown).filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 3);
 
   const addMember = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,12 +98,13 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
       </div>
 
       <div className={`sc-members ${cardStyle}`}>
-        {list.map((m) => {
+        {list.map((base) => {
+          const m = shown(base);
           const paid = paidNow.has(m.id);
           const matches = state.matches.filter((x) => participantsOf(x).includes(m.id)).length;
           const label = `${m.name}${m.number !== null ? `, số áo ${m.number}` : ''}, tier ${TIERS[m.tier].label}, ${m.goals} bàn, ${paid ? 'đã đóng quỹ' : 'chưa đóng quỹ'}`;
           return (
-            <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(m)} aria-label={label}>
+            <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(base)} aria-label={label}>
               <PlayerCard member={m} matches={matches} variant={cardStyle} />
               <span className={`sc-paid-flag${paid ? ' yes' : ''}`}>
                 <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>{paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
@@ -118,6 +123,14 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
             <button type="submit" className="sc-btn" disabled={!newName.trim()}>Thêm</button>
           </div>
         </form>
+      )}
+      {isAdmin && state.members.some((m) => m.goals > 0 || (m.assists || 0) > 0) && (
+        <div className="sc-reset-base">
+          <p className="sc-muted">Một số thành viên còn số bàn thắng/kiến tạo nhập tay từ trước, đang được cộng vào tổng.</p>
+          <button type="button" className="sc-btn ghost small" onClick={() => window.confirm('Đặt bàn thắng và kiến tạo nhập tay của mọi thành viên về 0? Từ đó chỉ tính theo từng trận. Không hoàn tác được.') && onResetBase()}>
+            <i className="bx bx-reset" aria-hidden="true"></i> Xóa số nhập tay cũ
+          </button>
+        </div>
       )}
     </section>
   );

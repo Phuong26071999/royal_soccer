@@ -1,13 +1,13 @@
 import React from 'react';
 import { Member } from '../types';
-import { STAT_KEYS, STAT_LABELS, TIERS, ratingOf, statsOf } from '../utils';
+import { TIERS, ratingOf } from '../utils';
 import { clubColorOf, crestOf, inkFor } from '../clubs';
 import { lookOf } from '../character';
 import { CardStyle } from '../cardStyle';
 import Avatar from './Avatar';
 import Player3DImage from './Player3DImage';
 
-export type CardMember = Pick<Member, 'id' | 'name' | 'number' | 'tier' | 'goals' | 'avatar' | 'club' | 'clubName' | 'clubLogo' | 'clubColor' | 'stats' | 'character'>;
+export type CardMember = Pick<Member, 'id' | 'name' | 'number' | 'tier' | 'goals' | 'assists' | 'avatar' | 'club' | 'clubName' | 'clubLogo' | 'clubColor' | 'character'>;
 
 interface Props {
   member: CardMember;
@@ -15,28 +15,24 @@ interface Props {
   variant?: CardStyle;
 }
 
-const SHORT: Record<(typeof STAT_KEYS)[number], string> = { pac: 'TỐC', sho: 'SÚT', pas: 'CHU', dri: 'RÊ', def: 'THỦ', phy: 'LỰC' };
-
-/** Player card (shield): the photo, or a customised player figure in the club's kit. Themed by the favourite club's colour. */
+/** Player card (shield): the photo (Ultimate) or a customised 3D player in the club's kit (Nhân vật). Themed by the favourite club's colour. */
 const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
   const color = clubColorOf(member);
   const club = crestOf(member);
   const rating = ratingOf(member);
-  const stats = statsOf(member);
-  const lastName = member.name.trim().split(/\s+/).pop() || '';
+  const last = member.name.trim().split(/\s+/).pop() || '';
   const style = { '--cc': color, '--ci': inkFor(color) } as React.CSSProperties;
-  const label = `${member.name}, rating ${rating}, tier ${TIERS[member.tier].label}, ${member.goals} bàn, ${matches} trận`;
+  const label = `${member.name}, rating ${rating}, tier ${TIERS[member.tier].label}, ${member.goals} bàn, ${member.assists || 0} kiến tạo, ${matches} trận`;
 
   return (
     <div className={`sc-ucard${variant === 'character' ? ' char' : ''}`} style={style} role="img" aria-label={label}>
       <div className="sc-ucard-in">
-        <div className="sc-ucard-mark" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <span key={i}>{(club?.name || lastName).toUpperCase().slice(0, 8)}</span>)}</div>
+        <div className="sc-ucard-mark" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <span key={i}>{(club?.name || last).toUpperCase().slice(0, 8)}</span>)}</div>
         <div className="sc-ucard-head">
           <div className="sc-ucard-id">
             <b title={TIERS[member.tier].name}>{TIERS[member.tier].label}</b>
-            <span title="Rating">{rating}</span>
-            {club ? <img src={club.crest} alt="" referrerPolicy="no-referrer" /> : <i className="bx bx-shield-quarter" aria-hidden="true"></i>}
-            <em>{member.number ?? '--'}</em>
+            {member.number !== null && <em>{member.number}</em>}
+            {club ? <img className="sc-ucard-crest" src={club.crest} alt="" referrerPolicy="no-referrer" /> : <span className="sc-ucard-crest empty" aria-hidden="true" />}
           </div>
           {variant === 'character'
             ? <div className="sc-ucard-fig"><Player3DImage look={lookOf(member)} color={color} crest={club?.crest} number={member.number} /></div>
@@ -44,7 +40,9 @@ const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
         </div>
         <div className="sc-ucard-name">{member.name}</div>
         <div className="sc-ucard-stats">
-          {STAT_KEYS.map((k) => <div key={k} title={STAT_LABELS[k]}><b>{stats[k]}</b><span>{SHORT[k]}</span></div>)}
+          <div><b>{member.goals}</b><span>BÀN</span></div>
+          <div><b>{member.assists || 0}</b><span>KIẾN TẠO</span></div>
+          <div><b>{matches}</b><span>TRẬN</span></div>
         </div>
       </div>
     </div>

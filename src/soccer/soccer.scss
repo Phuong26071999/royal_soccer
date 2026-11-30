@@ -833,7 +833,7 @@ $shield: polygon(0 5%, 8% 3.5%, 20% 1%, 33% 0, 40% 2%, 50% .5%, 60% 2%, 67% 0, 8
 .sc-ucard-stats { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2cqw 1cqw; padding-top: 3cqw;
     div { display: flex; align-items: baseline; justify-content: center; gap: 1cqw; min-width: 0; white-space: nowrap; }
     b { font-family: $display; font-weight: 800; font-size: 7.6cqw; color: #fff; font-variant-numeric: tabular-nums; }
-    span { font-family: $display; font-weight: 600; font-size: 4.4cqw; letter-spacing: .02em; } }
+    span { font-family: $display; font-weight: 600; font-size: 3.6cqw; letter-spacing: .02em; } }
 
 .sc-lcard { --cc: var(--sc-pitch); container-type: inline-size; position: relative; width: min(100%, 22rem); aspect-ratio: 3 / 4.5; margin-inline: auto; }
 .sc-lcard-in { position: absolute; inset: 0; border-radius: 6cqw; overflow: hidden; color: #f6d77a;
@@ -862,13 +862,6 @@ $shield: polygon(0 5%, 8% 3.5%, 20% 1%, 33% 0, 40% 2%, 50% .5%, 60% 2%, 67% 0, 8
     button { padding: .5rem 1.4rem; border-radius: 99rem; font-size: 1.3rem; font-weight: 600; color: $soft; transition: background .2s, color .2s;
         &:hover { color: $text; } &.on { background: $accent; color: $accent-ink; } } }
 .sc-toolbar .sc-style-picker { margin-right: auto; }
-.sc-stats-edit { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2.2rem; }
-.sc-pos-seg { display: grid; grid-template-columns: repeat(5, 1fr); }
-.sc-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.2rem;
-    label { display: flex; flex-direction: column; gap: .5rem; color: $soft; font-size: 1.3rem; input { width: 100%; text-align: center; font-family: $display; font-weight: 700; font-size: 2rem; color: $text; } } }
-@media (max-width: 760px) { .sc-members.ultimate, .sc-members.character { grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 2rem 1.2rem; } .sc-pos-seg { grid-template-columns: repeat(3, 1fr); } }
-
-/* ---------- "Starting XI" poster ---------- */
 .sc-poster-dialog { display: flex; flex-direction: column; gap: 1.4rem; align-items: center; width: min(52rem, 100%); padding-bottom: 2rem; }
 .sc-poster-tools { display: flex; gap: 1.2rem; align-items: center; justify-content: space-between; flex-wrap: wrap; width: 100%; padding-right: 4.4rem; }
 .sc-poster-hint { font-size: 1.3rem; }
@@ -1554,3 +1547,64 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
     &:hover { background: rgba(255, 255, 255, .22); } }
 .sc-char-preview-btn { margin-top: 1rem; width: 100%; justify-content: center; }
 .sc-char-preview .sc-fig-3d { display: block; width: 100%; height: auto; }
+
+/* shirt number: big gold numerals, the second thing you read on the card after the tier */
+.sc-ucard-id em { margin-top: 1.4cqw; padding: 0; background: none; box-shadow: none; border-radius: 0; color: #f6d77a; font-weight: 800; font-size: 15cqw; line-height: .9; opacity: 1; text-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .45); font-variant-numeric: tabular-nums; }
+
+/* Legacy card v2 (after the Collectibol sheet): dark outer frame, lit inner panel, big faded crest, portrait standing in front,
+   giant number bottom-left and name bottom-right over the portrait, slim dark footer with tier and club crest */
+.sc-lcard-in { background: color-mix(in srgb, var(--cc) 30%, #000); box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .45), inset 0 0 0 .3cqw rgba(255, 255, 255, .18); }
+.sc-lcard-art { inset: 3cqw 3cqw 17cqw 3cqw; border-radius: 4.4cqw 4.4cqw 1.2cqw 1.2cqw; overflow: hidden; --club-size: 150%; place-items: end center;
+    background: radial-gradient(90% 60% at 50% 35%, color-mix(in srgb, var(--cc) 88%, #fff) 0%, var(--cc) 55%, color-mix(in srgb, var(--cc) 60%, #000) 100%);
+    .sc-club-bg { opacity: .42; top: 44%; filter: saturate(1.15); }
+    .sc-avatar { position: absolute; left: 0; right: 0; bottom: 0; top: 4%; margin: auto; width: 100% !important; height: 96% !important; border-radius: 0 !important; clip-path: none !important; box-shadow: none !important; object-fit: cover; object-position: center top; font-size: 22cqw !important;
+        -webkit-mask-image: radial-gradient(ellipse 62% 78% at 50% 42%, #000 58%, transparent 100%); mask-image: radial-gradient(ellipse 62% 78% at 50% 42%, #000 58%, transparent 100%); } }
+.sc-lcard-no { z-index: 2; left: 7cqw; bottom: 19cqw; font-size: 34cqw; text-shadow: 0 1cqw 2cqw rgba(0, 0, 0, .45); }
+.sc-lcard-name { z-index: 2; right: 7cqw; bottom: 20cqw; text-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .55); }
+.sc-lcard-foot { background: rgba(8, 6, 14, .88); padding: 3cqw 6cqw;
+    b { font-size: 12cqw; }
+    img { width: 8cqw; height: 8cqw; object-fit: contain; } }
+
+/* Ultimate card: tier is pinned to the top-left, number and crest stack under it (same spot on every card) */
+.sc-ucard-head { align-items: flex-start; }
+.sc-ucard-id { justify-content: flex-start; padding-top: 3cqw; }
+
+/* Ultimate card: club crest closes the left column, bottom-left, left-aligned with the tier letter and the number */
+.sc-ucard-id { align-self: stretch; align-items: center; margin-left: -12.2cqw; width: 36.6cqw; padding-left: 0; padding-bottom: 2cqw; }
+.sc-ucard-id img.sc-ucard-crest { position: relative; z-index: 3; margin-top: auto; translate: 0 4cqw; width: 32cqw; height: 32cqw; object-fit: contain; align-self: center; filter: drop-shadow(0 .8cqw 1.6cqw rgba(0, 0, 0, .45)); }
+
+/* shirt numbers on the cards use Poppins */
+.sc-ucard-id em, .sc-lcard-no { font-family: "Poppins", $display; font-weight: 700; letter-spacing: -.02em; }
+.sc-ucard-id em { font-size: 15cqw; }
+
+/* Ultimate card: tier letter and shirt number share one shadow, a hard offset plus a soft drop */
+.sc-ucard-id b, .sc-ucard-id em { text-shadow: .6cqw .7cqw 0 rgba(0, 0, 0, .55), 0 1.4cqw 2.6cqw rgba(0, 0, 0, .45); }
+/* Ultimate card: the number floats midway between the tier letter and the crest (auto margins share the free space) */
+.sc-ucard-id em { margin-top: auto; translate: 0 2cqw; }
+
+/* no club: an invisible slot of the crest's size keeps the number exactly where it sits on cards that have a crest */
+.sc-ucard-id span.sc-ucard-crest.empty { display: block; flex: none; margin-top: auto; translate: 0 4cqw; width: 32cqw; height: 32cqw; visibility: hidden; }
+
+/* per-match goals and assists */
+.sc-mstats-list { list-style: none; display: grid; gap: .6rem; }
+.sc-mstats-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: $r-sm; background: $surface-2; }
+.sc-mstats-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sc-mstats-cell { display: inline-flex; align-items: center; gap: .6rem; color: $soft;
+    b { min-width: 2rem; text-align: center; font-family: $display; font-size: 2rem; color: $text; font-variant-numeric: tabular-nums; }
+    button { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: .1rem solid $line; background: $surface; color: $text; font-size: 1.8rem; cursor: pointer; &:disabled { opacity: .35; cursor: default; } } }
+.sc-stat-note { display: block; font-size: 1.2rem; color: $soft; }
+@media (max-width: 520px) { .sc-mstats-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-mstats-cell { grid-column: 2; } }
+.sc-mstats-dialog { width: min(52rem, 100%); display: grid; gap: 1.2rem; h2 { font-family: $display; font-weight: 800; font-size: 2.8rem; text-transform: uppercase; } .sc-mstats-list { max-height: 56dvh; overflow: auto; padding-right: .2rem; } .sc-btn { justify-self: stretch; min-height: 4.8rem; } }
+.sc-reset-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem; margin-top: 2rem; padding: 1.4rem 1.6rem; border: .1rem dashed $line; border-radius: $r-sm; p { flex: 1 1 24rem; font-size: 1.3rem; } }
+.sc-ledger-perf { display: inline-flex; gap: .8rem; margin-right: 1.2rem; flex-shrink: 0; > span { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .8rem; border-radius: 99rem; background: rgba(var(--sc-accent-rgb), .14); color: $accent; font-family: $display; font-weight: 700; font-size: 1.6rem; i { font-size: 1.6rem; } } }
+
+/* member dialog: tabs instead of one long scroll */
+.sc-dtabs { position: sticky; top: 0; z-index: 2; display: flex; gap: .6rem; padding: .6rem 0 1.2rem; margin-bottom: .6rem; background: $surface; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; }
+    button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: .6rem; min-height: 4.2rem; padding: 0 1.4rem; border-radius: 99rem; border: .1rem solid $line; background: transparent; color: $soft; font-family: $display; font-weight: 700; font-size: 1.6rem; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
+        &.on { background: $accent; border-color: transparent; color: $accent-ink; } } }
+.sc-dpane[hidden] { display: none; }
+.sc-detail-grid.one { grid-template-columns: 1fr; }
+
+/* member dialog keeps one height whichever tab is open (the body scrolls inside) */
+.sc-dialog.detail { height: min(calc(100dvh - 3rem), 72rem); }
+@media (max-width: 760px) { .sc-members.ultimate, .sc-members.character { grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 2rem 1.2rem; } }

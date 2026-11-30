@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Match, SoccerState, Venue } from '../types';
-import { formatMatchDate, formatMoney, matchCostTotal, matchShare, participantsOf, randomId, videosOfMatch } from '../utils';
+import { formatMatchDate, formatMoney, matchCostTotal, matchShare, matchStatOf, participantsOf, randomId, videosOfMatch } from '../utils';
 import Avatar from './Avatar';
 import MoneyInput from './MoneyInput';
 import { allVenues, isPreset, roadmapOf } from '../venues';
@@ -21,6 +21,8 @@ interface Props {
   onRemoveVenue: (venueId: string) => void;
   /** Opens the Video tab (from the video icon of a match). */
   onOpenVideos?: () => void;
+  /** Opens the Chia đội tab for this match. */
+  onOpenSplit?: (matchId: string) => void;
 }
 
 const TEAM_NAMES = ['Đội 1', 'Đội 2', 'Đội 3', 'Đội 4'];
@@ -201,15 +203,92 @@ const MatchEditDialog = ({ match, onClose, onSave }: { match: Match; onClose: ()
   );
 };
 
-const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, featured }: {
+/** Rows of goals/assists per player; editable ones get +/- steppers. `ids` are the players listed. */
+const StatsList = ({ match, state, ids, editable, onUpdate }: {
+  match: Match; state: SoccerState; ids: string[]; editable: boolean; onUpdate: (m: Match) => void;
+}) => {
+  const byId = new Map(state.members.map((m) => [m.id, m]));
+  const set = (id: string, key: 'g' | 'a', delta: number) => {
+    const cur = matchStatOf(match, id);
+    const next = { ...cur, [key]: Math.max(0, Math.min(99, cur[key] + delta)) };
+    const stats = { ...(match.stats || {}) };
+    if (next.g || next.a) stats[id] = next; else delete stats[id];
+    const { stats: _old, ...rest } = match;
+    onUpdate(Object.keys(stats).length ? { ...rest, stats } : rest);
+  };
+  return (
+    <ul className="sc-mstats-list">
+      {ids.map((id) => {
+        const m = byId.get(id);
+        if (!m) return null;
+        const s = matchStatOf(match, id);
+        return (
+          <li key={id}>
+            <Avatar member={m} size={30} />
+            <span className="sc-mstats-name">{m.name}</span>
+            {([['g', 'Bàn thắng', 'bx-football'], ['a', 'Kiến tạo', 'bx-send']] as const).map(([key, label, icon]) => (
+              <span key={key} className="sc-mstats-cell" title={label}>
+                <i className={`bx ${icon}`} aria-hidden="true"></i>
+                {editable && <button type="button" aria-label={`Bớt ${label.toLowerCase()} của ${m.name}`} disabled={s[key] === 0} onClick={() => set(id, key, -1)}>-</button>}
+                <b>{s[key]}</b>
+                {editable && <button type="button" aria-label={`Thêm ${label.toLowerCase()} cho ${m.name}`} onClick={() => set(id, key, 1)}>+</button>}
+              </span>
+            ))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+/** Read-only summary of who scored and assisted in a match (shown to everyone once something is entered). */
+const StatsPanel = ({ match, state, onUpdate }: { match: Match; state: SoccerState; onUpdate: (m: Match) => void }) => {
+  const entered = Object.keys(match.stats || {}).filter((id) => state.members.some((m) => m.id === id));
+  if (!entered.length) return null;
+  const goals = entered.reduce((n, id) => n + matchStatOf(match, id).g, 0);
+  const assists = entered.reduce((n, id) => n + matchStatOf(match, id).a, 0);
+  return (
+    <details className="sc-attend sc-mstats" open>
+      <summary><i className="bx bx-football" aria-hidden="true"></i> Thành tích của trận <span className="sc-attend-sum">{goals} bàn · {assists} kiến tạo</span></summary>
+      <div className="sc-attend-body"><StatsList match={match} state={state} ids={entered} editable={false} onUpdate={onUpdate} /></div>
+    </details>
+  );
+};
+
+/** "Ghi thành tích": add goals and assists for every player of the match. */
+const StatsDialog = ({ match, state, onUpdate, onClose }: { match: Match; state: SoccerState; onUpdate: (m: Match) => void; onClose: () => void }) => {
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const playing = participantsOf(match);
+  const ids = (playing.length ? state.members.filter((m) => playing.includes(m.id)) : state.members).map((m) => m.id);
+  const goals = ids.reduce((n, id) => n + matchStatOf(match, id).g, 0);
+  const assists = ids.reduce((n, id) => n + matchStatOf(match, id).a, 0);
+  return (
+    <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sc-dialog sc-mstats-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-mstats-title">
+        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <h2 id="sc-mstats-title"><i className="bx bx-football" aria-hidden="true"></i> Ghi thành tích</h2>
+        <p className="sc-muted">{formatMatchDate(match.date)} · {goals} bàn · {assists} kiến tạo{playing.length ? '' : ' · chưa điểm danh nên hiện cả đội'}</p>
+        <StatsList match={match} state={state} ids={ids} editable onUpdate={onUpdate} />
+        <button type="button" className="sc-btn" onClick={onClose}>Xong</button>
+      </div>
+    </div>
+  );
+};
+
+const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, onOpenSplit, featured }: {
   match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
-  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void;
+  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void; onOpenSplit?: (matchId: string) => void;
 }) => {
   const matchVideos = videosOfMatch(state.videos, match);
   const clipCount = matchVideos.reduce((n, v) => n + v.links.length, 0);
   const hasClips = matchVideos.length > 0;
   const [editing, setEditing] = useState(false);
   const [mvpOpen, setMvpOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [remind, setRemind] = useState<{ status: 'idle' | 'sending' | 'ok' | 'error'; text?: string }>({ status: 'idle' });
   const venue = allVenues(state).find((v) => v.id === match.venueId);
   const roadmapVenue = venue || allVenues(state).find((v) => v.name === match.location);
@@ -303,6 +382,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           ))}
         </div>
       )}
+      <StatsPanel match={match} state={state} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (
         <div className="sc-match-actions">
@@ -312,6 +392,12 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
             </button>
           )}
           {remind.text && <small className={remind.status === 'ok' ? 'sc-remind-ok' : 'sc-error'} role="status">{remind.text}</small>}
+          {onOpenSplit && isUpcoming(match) && (
+            <button type="button" className="sc-btn small" onClick={() => onOpenSplit(match.id)}>
+              <i className="bx bx-shuffle" aria-hidden="true"></i>{match.teams.length ? 'Chia lại đội' : 'Chia đội'}
+            </button>
+          )}
+          <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>
           <button type="button" className="sc-btn ghost small" onClick={() => setEditing(true)}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa trận</button>
           {match.teams.length > 0 && <button type="button" className="sc-btn ghost small" onClick={() => onUpdate({ ...match, teams: [] })}>Xóa đội hình</button>}
           <button type="button" className="sc-link-danger" onClick={() => window.confirm('Xóa trận này?') && onRemove(match.id)}>
@@ -319,6 +405,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           </button>
         </div>
       )}
+      {statsOpen && <StatsDialog match={match} state={state} onUpdate={onUpdate} onClose={() => setStatsOpen(false)} />}
       {mvpOpen && <MvpDialog match={match} state={state} onClose={() => setMvpOpen(false)}
         onPick={(id) => { const { mvp: _old, ...rest } = match; onUpdate(id ? { ...rest, mvp: id } : rest); setMvpOpen(false); }} />}
       {editing && <MatchEditDialog match={match} onClose={() => setEditing(false)} onSave={(next) => { onUpdate(next); setEditing(false); }} />}
@@ -334,7 +421,7 @@ const withVenue = (match: Match, v: Venue): Match => {
   return { ...rest, location: v.name, ...(v.address ? { address: v.address } : {}), ...(v.mapUrl ? { mapUrl: v.mapUrl } : {}), venueId: v.id };
 };
 
-const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos }: Props) => {
+const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos, onOpenSplit }: Props) => {
   const [form, setForm] = useState({ date: '', venue: '', note: '' });
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming');
   const [chooserFor, setChooserFor] = useState('');
@@ -373,7 +460,7 @@ const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, on
     setVenueDialog(null);
   };
 
-  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onPickVenue: (m: Match) => setChooserFor(m.id) };
+  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onOpenSplit, onPickVenue: (m: Match) => setChooserFor(m.id) };
   const showMatch = (id: string) => {
     const el = document.getElementById(`match-${id}`);
     if (!el) return;

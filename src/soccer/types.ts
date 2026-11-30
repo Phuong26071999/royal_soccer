@@ -5,8 +5,9 @@ export interface Member {
   number: number | null;
   /** 1 (D) to 5 (S). */
   tier: number;
+  /** Goals before per-match stats existed (a base); the total adds the goals entered per match, see totalsOf. */
   goals: number;
-  /** Assists (kiến tạo); missing on older saves = 0. */
+  /** Assists base, same idea as goals; missing on older saves = 0. */
   assists?: number;
   /** https image URL or an uploaded photo (/api/soccer-avatar?...); initials when empty. */
   avatar: string;
@@ -19,8 +20,6 @@ export interface Member {
   clubColor?: string;
   /** Avatar frame: circle (default), rounded, square or hex. */
   avatarShape?: string;
-  /** Six card attributes 1-99; when absent they are estimated from the rating. */
-  stats?: PlayerStats;
   /** Look of the player figure on the "Nhân vật" card; absent = a stable automatic look. */
   character?: CharacterLook;
 }
@@ -40,10 +39,6 @@ export interface CharacterLook {
   glasses: number;
   /** Tattoo: 0 none, 1-5 (see character.ts). The kit colour and badge come from the favourite club. */
   tattoo: number;
-}
-
-export interface PlayerStats {
-  pac: number; sho: number; pas: number; dri: number; def: number; phy: number;
 }
 
 export interface Expense {
@@ -88,6 +83,8 @@ export interface Match {
   teams: string[][];
   /** Members who actually played. When absent, everyone placed in a team counts. */
   attendees?: string[];
+  /** Goals (g) and assists (a) per member id in this match; members not listed scored/assisted nothing. */
+  stats?: Record<string, { g: number; a: number }>;
   /** Member id of the man of the match (MVP). */
   mvp?: string;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */

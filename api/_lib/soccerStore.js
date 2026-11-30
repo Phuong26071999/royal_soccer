@@ -98,6 +98,19 @@ function matchAttendees(v, i, knownId) {
   return [...new Set(v.map((x, k) => knownId(x, `matches[${i}].attendees[${k}]`)))];
 }
 
+/** Goals/assists per member for one match: {memberId: {g, a}}; all-zero entries are dropped. */
+function matchStats(v, i, knownId) {
+  if (!isObj(v) || Object.keys(v).length > LIMITS.members) fail(`matches[${i}].stats is invalid`);
+  const out = {};
+  for (const [key, s] of Object.entries(v)) {
+    if (!isObj(s)) fail(`matches[${i}].stats.${key} is invalid`);
+    const g = s.g === undefined || s.g === null ? 0 : int(s.g, 0, 99, `matches[${i}].stats.${key}.g`);
+    const a = s.a === undefined || s.a === null ? 0 : int(s.a, 0, 99, `matches[${i}].stats.${key}.a`);
+    if (g || a) out[knownId(key, `matches[${i}].stats.${key}`)] = { g, a };
+  }
+  return out;
+}
+
 function matchCosts(v, i) {
   if (!Array.isArray(v) || v.length > LIMITS.costs) fail(`matches[${i}].costs is invalid`);
   return v.map((c, k) => {
@@ -128,18 +141,6 @@ function avatarUrl(v, field) {
   const s = str(v, 400, field, { optional: true });
   if (s && !/^https:\/\//i.test(s) && !UPLOADED_AVATAR.test(s)) fail(`${field} must be an https URL or an uploaded photo`);
   return s;
-}
-
-/** Six card attributes 1-99, or undefined when absent/invalid (the page then estimates them). */
-function cardStats(v) {
-  if (!isObj(v)) return undefined;
-  const out = {};
-  for (const key of ['pac', 'sho', 'pas', 'dri', 'def', 'phy']) {
-    const n = v[key];
-    if (!Number.isInteger(n) || n < 1 || n > 99) return undefined;
-    out[key] = n;
-  }
-  return out;
 }
 
 /** The customised player figure (skin, hair, face, tattoo); anything invalid drops the whole thing (= automatic look). */
@@ -243,7 +244,6 @@ function validateState(input) {
       clubName: typeof m.clubName === 'string' ? m.clubName.trim().slice(0, 40) : '',
       clubLogo: avatarUrl(m.clubLogo, `members[${i}].clubLogo`),
       avatarShape: ['circle', 'rounded', 'square', 'hex'].includes(m.avatarShape) ? m.avatarShape : '',
-      stats: cardStats(m.stats),
       character: characterLook(m.character),
       clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
     };
@@ -286,6 +286,7 @@ function validateState(input) {
       }),
       ...(m.attendees === undefined ? {} : { attendees: matchAttendees(m.attendees, i, knownId) }),
       ...(m.costs === undefined ? {} : { costs: matchCosts(m.costs, i) }),
+      ...(m.stats === undefined ? {} : { stats: matchStats(m.stats, i, knownId) }),
       ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
     };
   });

@@ -17,8 +17,12 @@ const DARK = '#1c1410';
 /** Tattoo ink: blue-black, readable on every skin tone. */
 const INK = '#1f2f66';
 
+/** The flat fallback only draws the 17 classic styles: footballer styles map to the closest one. */
+const FLAT_HAIR = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 12, 11, 15, 0, 14, 5, 3, 4, 9, 8, 2, 14, 1, 6, 14, 12, 4, 4, 9, 11, 3, 1, 4, 4, 7, 13];
+
 /** Hair that sits behind the head (long hair, afro). */
-const hairBack = (style: number, c: string) => {
+const hairBack = (style0: number, c: string) => {
+  const style = FLAT_HAIR[style0] ?? 0;
   if (style === 4) return <path d="M41 44 Q38 20 60 20 Q82 20 79 44 L82 84 Q70 79 60 82 Q50 79 38 84 Z" fill={c} />;
   if (style === 6) return <circle cx="60" cy="38" r="26" fill={c} />;
   if (style === 9) return <path d="M70 34 Q98 36 91 84 Q90 58 72 48 Z" fill={c} />;
@@ -26,7 +30,8 @@ const hairBack = (style: number, c: string) => {
 };
 
 /** Hair that sits on top of the head. */
-const hairFront = (style: number, c: string) => {
+const hairFront = (style0: number, c: string) => {
+  const style = FLAT_HAIR[style0] ?? 0;
   switch (style) {
     case 0: return <path d="M42 47 Q39 25 60 24 Q81 25 78 47 Q75 36 60 35 Q45 36 42 47 Z" fill={c} />;
     case 1: return <path d="M43 45 Q43 29 60 28.5 Q77 29 77 45 Q73 35 60 34.5 Q47 35 43 45 Z" fill={c} opacity=".9" />;
@@ -171,19 +176,6 @@ const face = (kind: number, hairColor: string) => {
     );
   }
 };
-
-/** Eyes/brows/mouth (and the face tattoo) of a face, in the 120x200 figure's coordinates; also painted onto the 3D head. */
-export const FaceArt = ({ kind, hairColor, tattoo }: { kind: number; hairColor: string; tattoo: number }) => (
-  <>
-    {face(kind, hairColor)}
-    {tattoo === 5 && (
-      <>
-        <path d="M70.5 53.5 Q68.6 57 70.5 58.4 Q72.4 57 70.5 53.5 Z" fill={INK} opacity=".9" />
-        <path d="M45 43 L48.5 45.5 L45.5 47.5 L49 50" fill="none" stroke={INK} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" opacity=".85" />
-      </>
-    )}
-  </>
-);
 
 /** A front-facing football player drawn in SVG: skin, hair, face, tattoo, kit in the team colour and the team badge. */
 const CharacterFigure = ({ look, color, crest, number, className }: Props) => {

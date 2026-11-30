@@ -2,8 +2,9 @@ import React from 'react';
 import { Member } from '../types';
 import { TIERS, ratingOf } from '../utils';
 import { clubColorOf, crestOf, inkFor } from '../clubs';
-import { lookOf } from '../character';
+import { lookOf, stageOf } from '../character';
 import { CardStyle } from '../cardStyle';
+import { backdropUrl } from '../characterBackdrop';
 import Avatar from './Avatar';
 import Player3DImage from './Player3DImage';
 
@@ -17,6 +18,7 @@ interface Props {
 
 /** Player card (shield): the photo (Ultimate) or a customised 3D player in the club's kit (Nhân vật). Themed by the favourite club's colour. */
 const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
+  const bg = variant === 'character' ? backdropUrl(stageOf(lookOf(member)).env, 480, 720) : '';
   const color = clubColorOf(member);
   const club = crestOf(member);
   const rating = ratingOf(member);
@@ -25,8 +27,8 @@ const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
   const label = `${member.name}, rating ${rating}, tier ${TIERS[member.tier].label}, ${member.goals} bàn, ${member.assists || 0} kiến tạo, ${matches} trận`;
 
   return (
-    <div className={`sc-ucard${variant === 'character' ? ' char' : ''}`} style={style} role="img" aria-label={label}>
-      <div className="sc-ucard-in">
+    <div className={`sc-ucard${variant === 'character' ? ' char' : ''}${bg ? ' has-bg' : ''}`} style={style} role="img" aria-label={label}>
+      <div className="sc-ucard-in" style={bg ? { backgroundImage: `url(${bg})` } : undefined}>
         <div className="sc-ucard-mark" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <span key={i}>{(club?.name || last).toUpperCase().slice(0, 8)}</span>)}</div>
         <div className="sc-ucard-head">
           <div className="sc-ucard-id">

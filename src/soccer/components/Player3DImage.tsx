@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CharacterLook } from '../types';
 import { crestSrcFor, snapshotOf } from '../character3dClient';
+import { useStudioPrefs } from '../characterPrefs';
+import { stageOf } from '../character';
 import CharacterFigure from './CharacterFigure';
 
 interface Props {
@@ -16,10 +18,12 @@ interface Props {
 const Player3DImage = ({ look, color, crest, number, className }: Props) => {
   const [shot, setShot] = useState<{ key: string; url: string } | null>(null);
   const crestSrc = crestSrcFor(crest);
-  const key = JSON.stringify([look, color, crestSrc || '', number]);
+  const [prefs] = useStudioPrefs();
+  const platform = stageOf(look).platform;
+  const key = JSON.stringify([look, color, crestSrc || '', number, prefs.pose, platform]);
   useEffect(() => {
     let alive = true;
-    snapshotOf({ look, color, crestSrc, number }).then((url) => { if (alive && url) setShot({ key, url }); });
+    snapshotOf({ look, color, crestSrc, number }, { pose: prefs.pose, platform }).then((url) => { if (alive && url) setShot({ key, url }); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

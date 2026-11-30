@@ -120,4 +120,4 @@ async function usage({ store = redisStore(), now = Date.now() } = {}) {
   }
 }
 
-module.exports = { reserve, settle, block, usage, redisStore, memoryStore, vnDate, usedKey, BLOCK_KEY };
+module.exports = { reserve, settle, block, usage, redisStore, memoryStore, vnDate, BLOCK_KEY };

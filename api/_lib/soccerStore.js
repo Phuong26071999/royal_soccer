@@ -148,8 +148,14 @@ function characterLook(v) {
   if (!isObj(v)) return undefined;
   const hex = (x) => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x);
   const idx = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
-  if (!hex(v.skin) || !hex(v.hairColor) || !idx(v.hair, 13) || !idx(v.face, 11)) return undefined;
-  return { skin: v.skin.toLowerCase(), hairColor: v.hairColor.toLowerCase(), hair: v.hair, face: v.face, eyeColor: hex(v.eyeColor) ? v.eyeColor.toLowerCase() : '#5a3416', glasses: idx(v.glasses, 3) ? v.glasses : 0, tattoo: idx(v.tattoo, 5) ? v.tattoo : 0 };
+  const opt = (x) => (hex(x) ? x.toLowerCase() : ''); // optional kit colour: '' = derived from the club colour
+  if (!hex(v.skin) || !hex(v.hairColor) || !idx(v.hair, 42) || !idx(v.face, 13)) return undefined;
+  return { skin: v.skin.toLowerCase(), hairColor: v.hairColor.toLowerCase(), hair: v.hair, face: v.face, eyeColor: hex(v.eyeColor) ? v.eyeColor.toLowerCase() : '#5a3416', glasses: idx(v.glasses, 3) ? v.glasses : 0, tattoo: idx(v.tattoo, 5) ? v.tattoo : 0,
+    jersey: idx(v.jersey, 8) ? v.jersey : 8, collar: idx(v.collar, 2) ? v.collar : 0, sleeve: idx(v.sleeve, 2) ? v.sleeve : 1,
+    primary: opt(v.primary), secondary: opt(v.secondary), accent: opt(v.accent), shorts: opt(v.shorts), socks: opt(v.socks), boots: opt(v.boots),
+    armband: idx(v.armband, 3) ? v.armband : 0, wristband: opt(v.wristband), gloves: idx(v.gloves, 2) ? v.gloves : 0,
+    platform: ['led', 'grass', 'plain'].includes(v.platform) ? v.platform : 'led',
+    env: ['stadium', 'studio', 'pitch', 'night', 'locker', 'none'].includes(v.env) ? v.env : 'stadium' };
 }
 
 /** Shirt number 0-99, or null when not set. */

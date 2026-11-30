@@ -68,7 +68,7 @@ export const teamPower = (team: Member[]) => team.reduce((sum, m) => sum + m.tie
  * Crops an image file to a centred square and shrinks it to a small JPEG
  * data URL, so profile photos stay a few KB no matter what the phone shoots.
  */
-export const MAX_GIF_BYTES = 400 * 1024;
+const MAX_GIF_BYTES = 400 * 1024;
 
 export function resizePhoto(file: File, size = 256, quality = 0.82): Promise<string> {
   return new Promise((resolve, reject) => {

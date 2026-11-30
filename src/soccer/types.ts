@@ -27,16 +27,37 @@ export interface Member {
 export interface CharacterLook {
   /** #rrggbb */
   skin: string;
-  /** Hairstyle 0-13 (see character.ts). */
+  /** Hairstyle 0-42 (see character.ts). */
   hair: number;
   /** #rrggbb */
   hairColor: string;
-  /** Face 0-11. */
+  /** Face 0-13. */
   face: number;
   /** Eye (iris) colour #rrggbb; absent on older saves. */
   eyeColor: string;
   /** Glasses: 0 none, 1 round, 2 rectangular, 3 sunglasses. */
   glasses: number;
+  /** Jersey design 0-8 (see JERSEY_STYLES in character.ts); absent = 8 (modern). */
+  jersey?: number;
+  /** Kit colours #rrggbb; '' / absent = derived from the club colour. */
+  primary?: string;
+  secondary?: string;
+  accent?: string;
+  /** Collar 0 V, 1 round, 2 polo; absent = 0. */
+  collar?: number;
+  /** Sleeve trim 0 none, 1 band, 2 double band; absent = 1. */
+  sleeve?: number;
+  /** Shorts, socks and boots colours; '' / absent = derived. */
+  shorts?: string;
+  socks?: string;
+  boots?: string;
+  /** Accessories: captain armband 0/1, wristband colour ('' = none), gloves 0 none, 1 goalkeeper, 2 football. */
+  armband?: number;
+  wristband?: string;
+  gloves?: number;
+  /** Stage of the 3D player, saved per member: base (led | grass | plain) and background (stadium | studio | pitch | night | locker | none). Absent = led / stadium. */
+  platform?: string;
+  env?: string;
   /** Tattoo: 0 none, 1-5 (see character.ts). The kit colour and badge come from the favourite club. */
   tattoo: number;
 }

@@ -311,6 +311,16 @@ async function aiReply(body, opts = {}) {
 }
 
 module.exports = {
-  aiReply, askGemini, parseResponse, classify, liveTopic, isEnabled, needsLiveInfo, needsPrivateData, sanitizeReply,
-  billsPerQuery, vnTimeLabel, config, CANNED, SYSTEM_PROMPT, SEARCH_PROMPT, DEFAULT_MODEL, DEFAULT_SEARCH_MODEL,
+  aiReply,
+  askGemini,
+  parseResponse,
+  classify,
+  liveTopic,
+  needsLiveInfo,
+  sanitizeReply,
+  billsPerQuery,
+  config,
+  CANNED,
+  SYSTEM_PROMPT,
+  SEARCH_PROMPT,
 };

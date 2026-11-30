@@ -39,7 +39,7 @@ export interface Game {
   events: string[];
 }
 
-export const STYLES = 5;
+const STYLES = 5;
 
 export type Mode = 'easy' | 'normal' | 'hard';
 export interface ModeCfg { label: string; hint: string; startW: number; perfectPx: number; base: number; perFloor: number; max: number; mult: number; widen: number }
@@ -104,7 +104,7 @@ export function unstableFloor(floors: Floor[]): number {
 }
 
 /** Lean in -1..1: how far the load centre is from the middle of the base, relative to the base half-width. */
-export function leanOf(floors: Floor[]): number {
+function leanOf(floors: Floor[]): number {
   if (floors.length < 2) return 0;
   let worst = 0;
   for (let i = 0; i < floors.length - 1; i++) {

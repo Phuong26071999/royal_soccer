@@ -97,4 +97,4 @@ function assertJsonRequest(req, maxBytes) {
   if (Number(req.headers['content-length']) > maxBytes) throw new RequestError(413, 'payload_too_large');
 }
 
-module.exports = { RequestError, send, firstHeader, getClientIp, isAllowedOrigin, readBody, assertJsonRequest };
+module.exports = { RequestError, send, getClientIp, isAllowedOrigin, readBody, assertJsonRequest };

@@ -123,7 +123,6 @@
 :root[data-sc-theme="gold"] .sc-ucard-stats b { color: #f5e6b8; }
 :root[data-sc-theme="gold"] .sc-member-card:hover .sc-ucard,
 :root[data-sc-theme="gold"] .sc-member-card:focus-visible .sc-ucard { transform: translateY(-.4rem) scale(1.02); filter: drop-shadow(0 1rem 1.6rem rgba(212, 175, 55, .3)); }
-:root[data-sc-theme="gold"] .sc-lcard-in { box-shadow: 0 1.4rem 3rem rgba(0, 0, 0, .5), inset 0 0 0 .3rem rgba(212, 175, 55, .6); }
 
 /* shared by the two sport themes: cards ease in; interactions stay within 150-250ms */
 @keyframes sc-rise { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }

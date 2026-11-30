@@ -50,7 +50,7 @@ function stored(): ThemeId {
 }
 
 /** Sets <html data-sc-theme> (the CSS variables switch on it) and the browser UI colour. */
-export function applyTheme(id: ThemeId) {
+function applyTheme(id: ThemeId) {
   document.documentElement.setAttribute('data-sc-theme', id);
   const color = THEMES.find((t) => t.id === id)!.color;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');

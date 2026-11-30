@@ -9,7 +9,7 @@ interface Props {
 interface Hit { id: string; title: string }
 
 const thumb = (id: string) => `https://media.giphy.com/media/${id}/100w.gif`;
-export const gifUrl = (id: string) => `https://media.giphy.com/media/${id}/200w.gif`;
+const gifUrl = (id: string) => `https://media.giphy.com/media/${id}/200w.gif`;
 
 /** Search box + result grid over /api/giphy (the key stays on the server). Empty query shows trending GIFs. */
 const GifSearch = ({ onPick, onClose }: Props) => {

@@ -28,7 +28,7 @@ export const CLUBS: Club[] = [
   { id: 'psg', name: 'Paris Saint-Germain', crest: crest(524), color: '#004170' },
 ];
 
-export const clubOf = (id?: string): Club | undefined => CLUBS.find((c) => c.id === id);
+const clubOf = (id?: string): Club | undefined => CLUBS.find((c) => c.id === id);
 
 export const CUSTOM_CLUB = 'custom';
 

@@ -12,19 +12,6 @@
 const BOT_NAME = 'David';
 const DEFAULT_WEBSITE = ''; // Set a real address in options.websiteUrl
 
-const botPersonality = Object.freeze({
-  name: 'Bot David Truong',
-  style: 'Bạn bè, tự nhiên, vui vẻ vừa đủ; tiếng Việt gần gũi, không cứng nhắc.',
-  rules: [
-    'Xưng mình, gọi người nói chuyện là bạn; không tự nhận là người thật.',
-    'Câu trả lời 1-3 câu, ngắn gọn, đúng trọng tâm.',
-    'Không giả vờ biết lịch hẹn, số lượng khách, trạng thái hay dữ liệu thời gian thực.',
-    'Không công khai số điện thoại hoặc thông tin khách hàng trong nhóm.',
-    'Không trả lời tin nhắn không tag bot (việc lọc tag nằm ở webhook).',
-    'Không hứa đã tạo, sửa, xóa lịch hẹn nếu chưa có API thực hiện.',
-  ],
-});
-
 function normalize(value = '') {
   return String(value)
     .normalize('NFD')
@@ -756,8 +743,6 @@ const rules = [
   },
 ];
 
-const supportedIntents = rules.map(({ id }) => id);
-
 /**
  * Returns a reply or null. Does not verify mentions; the webhook MUST do that.
  *
@@ -819,4 +804,4 @@ function getBotReply(text, options = {}) {
 }
 
 
-module.exports = { botPersonality, stripBotMention, matchBotReply, getBotReply, helpText, calculate, supportedIntents };
+module.exports = { stripBotMention, matchBotReply, getBotReply, helpText, calculate };

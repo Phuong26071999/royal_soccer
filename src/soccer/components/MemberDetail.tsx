@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
 import { CharacterLook, Member, SoccerState } from '../types';
-import { EYE_COLORS, FACES, GLASSES, HAIR_COLORS, HAIR_STYLES, SKIN_TONES, TATTOOS, lookOf, normalizeHex } from '../character';
-import Player3DImage from './Player3DImage';
+import { lookOf } from '../character';
+import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
-import PlayerCard from './PlayerCard';
-import { useCardStyle } from '../cardStyle';
 
 interface Props {
   member: Member;
@@ -46,16 +44,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [clubName, setClubName] = useState(member.clubName || '');
   const [clubLogo, setClubLogo] = useState(member.clubLogo || '');
   const [clubColor, setClubColor] = useState(member.clubColor || '');
-  const [cardStyle] = useCardStyle();
   const [look, setLook] = useState<CharacterLook>(() => lookOf(member));
   const [view3d, setView3d] = useState(false);
   const view3dRef = useRef(false);
   view3dRef.current = view3d;
-  const [hexText, setHexText] = useState(look.hairColor);
-  // A swatch or the colour picker changes the colour: keep the text box in step (unless the typed code already equals it).
-  useEffect(() => {
-    setHexText((t) => (normalizeHex(t) === look.hairColor ? t : look.hairColor));
-  }, [look.hairColor]);
   const [shape, setShape] = useState(member.avatarShape || 'circle');
   // One text box per attribute; empty = estimated from the rating.
   const [logoError, setLogoError] = useState('');
@@ -263,11 +255,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             )}
           </div>
         </div>
-        <div className="sc-dialog-body">
-        {nameError && <small className="sc-error" role="alert">{nameError}</small>}
-        {numberError && <small className="sc-error" role="alert">{numberError}</small>}
-        {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
-
         <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
           {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
@@ -275,18 +262,12 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             </button>
           ))}
         </div>
+        <div className="sc-dialog-body">
+        {nameError && <small className="sc-error" role="alert">{nameError}</small>}
+        {numberError && <small className="sc-error" role="alert">{numberError}</small>}
+        {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
         <div className="sc-dpane" hidden={tab !== 'card'}>
-        <div className="sc-preview">
-          <PlayerCard variant={cardStyle} member={{ ...preview, number: draftNumber, tier, goals: goals + fromMatches.goals, assists: assists + fromMatches.assists, clubName, clubLogo, clubColor, character: look }} matches={matchesPlayed} />
-          <div className="sc-preview-info">
-            <span className="sc-label">Rating</span>
-            <b className="sc-preview-score">{ratingOf({ tier, goals: goals + fromMatches.goals })}</b>
-            <button type="button" className="sc-btn small" onClick={() => setView3d(true)}><i className="bx bx-cube-alt" aria-hidden="true"></i>Xem nhân vật 3D</button>
-            <p className="sc-muted">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
-          </div>
-        </div>
-
         <div className="sc-tier-picker">
           <span className="sc-label">Tier (năng lực)</span>
           {isAdmin ? (
@@ -301,8 +282,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           ) : (
             <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span></div>
           )}
+        <p className="sc-muted sc-tier-note">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
         </div>
-
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>
@@ -353,77 +334,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             <span className="sc-label">Nhân vật cầu thủ</span>
             <div className="sc-char-edit-body">
               <div className="sc-char-preview-col">
-                <div className="sc-char-preview">
-                  <Player3DImage look={look} color={clubColorOf({ club, clubColor })} crest={crestOf({ club, clubName, clubLogo })?.crest} number={draftNumber} />
-                </div>
-                <button type="button" className="sc-btn small sc-char-preview-btn" onClick={() => setView3d(true)}><i className="bx bx-cube-alt" aria-hidden="true"></i>Xem 3D</button>
+                <CharacterViewer inline look={look} color={clubColorOf({ club, clubColor })} crestSrc={crestSrcFor(crestOf({ club, clubName, clubLogo })?.crest)} number={draftNumber} name={name.trim() || member.name} />
+                <button type="button" className="sc-btn small sc-char-preview-btn" onClick={() => setView3d(true)}><i className="bx bx-fullscreen" aria-hidden="true"></i>Toàn màn hình</button>
               </div>
-              <div className="sc-char-fields">
-                <div className="sc-char-row">
-                  <small>Màu da</small>
-                  <div className="sc-swatches" role="radiogroup" aria-label="Màu da">
-                    {SKIN_TONES.map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={look.skin === c} aria-label={`Màu da ${c}`} className={look.skin === c ? 'on' : ''} style={{ background: c }} onClick={() => setLook((l) => ({ ...l, skin: c }))} />
-                    ))}
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Kiểu tóc</small>
-                  <div className="sc-chips-pick" role="radiogroup" aria-label="Kiểu tóc">
-                    {HAIR_STYLES.map((s, i) => (
-                      <button key={s} type="button" role="radio" aria-checked={look.hair === i} className={look.hair === i ? 'on' : ''} onClick={() => setLook((l) => ({ ...l, hair: i }))}>{s}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Màu tóc</small>
-                  <div className="sc-swatches" role="radiogroup" aria-label="Màu tóc">
-                    {HAIR_COLORS.map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={look.hairColor === c} aria-label={`Màu tóc ${c}`} className={look.hairColor === c ? 'on' : ''} style={{ background: c }} onClick={() => setLook((l) => ({ ...l, hairColor: c }))} />
-                    ))}
-                  </div>
-                  <div className="sc-hex-row">
-                    <input type="color" aria-label="Chọn màu tóc bất kỳ" value={look.hairColor} onChange={(e) => setLook((l) => ({ ...l, hairColor: e.target.value.toLowerCase() }))} />
-                    <input className={`sc-hex-input${hexText && !normalizeHex(hexText) ? ' bad' : ''}`} aria-label="Mã màu tóc (hex RGB)" placeholder="#RRGGBB" maxLength={7} spellCheck={false} value={hexText}
-                      onChange={(e) => { const v = e.target.value; setHexText(v); const hex = normalizeHex(v); if (hex) setLook((l) => ({ ...l, hairColor: hex })); }}
-                      onBlur={() => setHexText(look.hairColor)} />
-                    <small className="sc-muted">Mã màu RGB đầy đủ, ví dụ #ff6a00</small>
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Màu mắt</small>
-                  <div className="sc-swatches" role="radiogroup" aria-label="Màu mắt">
-                    {EYE_COLORS.map((c) => (
-                      <button key={c} type="button" role="radio" aria-checked={look.eyeColor === c} aria-label={`Màu mắt ${c}`} className={look.eyeColor === c ? 'on' : ''} style={{ background: c }} onClick={() => setLook((l) => ({ ...l, eyeColor: c }))} />
-                    ))}
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Biểu cảm</small>
-                  <div className="sc-chips-pick" role="radiogroup" aria-label="Biểu cảm">
-                    {FACES.map((s, i) => (
-                      <button key={s} type="button" role="radio" aria-checked={look.face === i} className={look.face === i ? 'on' : ''} onClick={() => setLook((l) => ({ ...l, face: i }))}>{s}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Kính</small>
-                  <div className="sc-chips-pick" role="radiogroup" aria-label="Kính">
-                    {GLASSES.map((s, i) => (
-                      <button key={s} type="button" role="radio" aria-checked={look.glasses === i} className={look.glasses === i ? 'on' : ''} onClick={() => setLook((l) => ({ ...l, glasses: i }))}>{s}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="sc-char-row">
-                  <small>Hình xăm</small>
-                  <div className="sc-chips-pick" role="radiogroup" aria-label="Hình xăm">
-                    {TATTOOS.map((s, i) => (
-                      <button key={s} type="button" role="radio" aria-checked={look.tattoo === i} className={look.tattoo === i ? 'on' : ''} onClick={() => setLook((l) => ({ ...l, tattoo: i }))}>{s}</button>
-                    ))}
-                  </div>
-                </div>
-                <p className="sc-muted">Màu áo và logo trên ngực lấy theo "Đội bóng yêu thích" ở trên. Chọn kiểu thẻ "Nhân vật" ở danh sách thành viên để thấy nhân vật trên thẻ.</p>
-              </div>
+              <CharacterStudioPanel look={look} setLook={setLook} clubColor={clubColorOf({ club, clubColor })} crestSrc={crestSrcFor(crestOf({ club, clubName, clubLogo })?.crest)} number={draftNumber} memberId={member.id} />
             </div>
           </div>
         )}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
 import { Member, SoccerState } from '../types';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchTotals, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -30,6 +30,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [link, setLink] = useState(member.avatar.startsWith('https://') ? member.avatar : '');
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
+  const fromMatches = matchTotals(state.matches, member.id);
   const [goals, setGoals] = useState(member.goals);
   const [assists, setAssists] = useState(member.assists || 0);
   const [avatar, setAvatar] = useState(member.avatar);
@@ -222,10 +223,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
         <div className="sc-preview">
-          <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals, assists, clubName, clubLogo, clubColor }} matches={matchesPlayed} />
+          <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals: goals + fromMatches.goals, assists: assists + fromMatches.assists, clubName, clubLogo, clubColor }} matches={matchesPlayed} />
           <div className="sc-preview-info">
             <span className="sc-label">Rating</span>
-            <b className="sc-preview-score">{ratingOf({ tier, goals })}</b>
+            <b className="sc-preview-score">{ratingOf({ tier, goals: goals + fromMatches.goals })}</b>
             <p className="sc-muted">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
           </div>
         </div>
@@ -294,7 +295,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         <div className="sc-detail-grid">
           <div className="sc-stat">
             <small>Bàn thắng</small>
-            <b className="sc-goals"><i key={goals} className="bx bx-football" aria-hidden="true"></i>{goals}</b>
+            <b className="sc-goals"><i key={goals} className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
+            <span className="sc-stat-note">{fromMatches.goals} theo trận{isAdmin ? ` + ${goals} trước đây` : ''}</span>
             {isAdmin && (
               <span className="sc-stepper">
                 <button type="button" onClick={() => setGoals((g) => Math.max(0, g - 1))} aria-label="Bớt 1 bàn" disabled={goals === 0}>-</button>
@@ -304,7 +306,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           </div>
           <div className="sc-stat">
             <small>Kiến tạo</small>
-            <b className="sc-goals"><i key={assists} className="bx bx-transfer-alt" aria-hidden="true"></i>{assists}</b>
+            <b className="sc-goals"><i key={assists} className="bx bx-transfer-alt" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
+            <span className="sc-stat-note">{fromMatches.assists} theo trận{isAdmin ? ` + ${assists} trước đây` : ''}</span>
             {isAdmin && (
               <span className="sc-stepper">
                 <button type="button" onClick={() => setAssists((a) => Math.max(0, a - 1))} aria-label="Bớt 1 kiến tạo" disabled={assists === 0}>-</button>

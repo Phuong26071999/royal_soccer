@@ -1538,3 +1538,13 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 
 /* no club: an invisible slot of the crest's size keeps the number exactly where it sits on cards that have a crest */
 .sc-ucard-id span.sc-ucard-crest.empty { display: block; flex: none; margin-top: auto; translate: 0 4cqw; width: 32cqw; height: 32cqw; visibility: hidden; }
+
+/* per-match goals and assists */
+.sc-mstats-list { list-style: none; display: grid; gap: .6rem; }
+.sc-mstats-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: $r-sm; background: $surface-2; }
+.sc-mstats-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sc-mstats-cell { display: inline-flex; align-items: center; gap: .6rem; color: $soft;
+    b { min-width: 2rem; text-align: center; font-family: $display; font-size: 2rem; color: $text; font-variant-numeric: tabular-nums; }
+    button { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: .1rem solid $line; background: $surface; color: $text; font-size: 1.8rem; cursor: pointer; &:disabled { opacity: .35; cursor: default; } } }
+.sc-stat-note { display: block; font-size: 1.2rem; color: $soft; }
+@media (max-width: 520px) { .sc-mstats-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-mstats-cell { grid-column: 2; } }

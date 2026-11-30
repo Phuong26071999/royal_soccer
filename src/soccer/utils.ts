@@ -194,6 +194,27 @@ export function participantsOf(match: Match): string[] {
   return Array.from(new Set(match.teams.flat()));
 }
 
+/** Goals and assists a member scored in one match. */
+export const matchStatOf = (match: Match, memberId: string) => (match.stats && match.stats[memberId]) || { g: 0, a: 0 };
+
+/** What the matches add up to for one member. */
+export function matchTotals(matches: Match[], memberId: string) {
+  let goals = 0;
+  let assists = 0;
+  for (const m of matches) {
+    const s = matchStatOf(m, memberId);
+    goals += s.g;
+    assists += s.a;
+  }
+  return { goals, assists };
+}
+
+/** Career total shown everywhere: the member's base (older, hand-entered) plus every match. */
+export function totalsOf(state: { matches: Match[] }, member: Member) {
+  const t = matchTotals(state.matches, member.id);
+  return { goals: member.goals + t.goals, assists: (member.assists || 0) + t.assists };
+}
+
 export const matchCostTotal = (match: Match) => (match.costs || []).reduce((sum, c) => sum + c.amount, 0);
 
 /** What each attendee pays for a match: total cost split evenly (rounded to the nearest đồng). */

@@ -277,6 +277,7 @@ const SoccerPage = () => {
         ...m,
         teams: m.teams.map((t) => t.filter((id) => id !== memberId)),
         mvp: m.mvp === memberId ? undefined : m.mvp,
+        ...(m.stats ? { stats: Object.fromEntries(Object.entries(m.stats).filter(([id]) => id !== memberId)) } : {}),
         ...(m.attendees
           ? { attendees: m.attendees.filter((id) => id !== memberId) }
           : {}),

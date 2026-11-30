@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Match, SoccerState, Venue } from '../types';
-import { formatMatchDate, formatMoney, matchCostTotal, matchShare, participantsOf, randomId, videosOfMatch } from '../utils';
+import { formatMatchDate, formatMoney, matchCostTotal, matchShare, matchStatOf, participantsOf, randomId, videosOfMatch } from '../utils';
 import Avatar from './Avatar';
 import MoneyInput from './MoneyInput';
 import { allVenues, isPreset, roadmapOf } from '../venues';
@@ -201,6 +201,53 @@ const MatchEditDialog = ({ match, onClose, onSave }: { match: Match; onClose: ()
   );
 };
 
+/** Goals and assists of each player in one match; the member cards add these up. */
+const StatsPanel = ({ match, state, isAdmin, onUpdate }: {
+  match: Match; state: SoccerState; isAdmin: boolean; onUpdate: (m: Match) => void;
+}) => {
+  const byId = new Map(state.members.map((m) => [m.id, m]));
+  const ids = Array.from(new Set([...participantsOf(match), ...Object.keys(match.stats || {})])).filter((id) => byId.has(id));
+  const rows = isAdmin ? ids : ids.filter((id) => matchStatOf(match, id).g || matchStatOf(match, id).a);
+  if (!rows.length) return null;
+  const goals = ids.reduce((n, id) => n + matchStatOf(match, id).g, 0);
+  const assists = ids.reduce((n, id) => n + matchStatOf(match, id).a, 0);
+  const set = (id: string, key: 'g' | 'a', delta: number) => {
+    const cur = matchStatOf(match, id);
+    const next = { ...cur, [key]: Math.max(0, Math.min(99, cur[key] + delta)) };
+    const stats = { ...(match.stats || {}) };
+    if (next.g || next.a) stats[id] = next; else delete stats[id];
+    const { stats: _old, ...rest } = match;
+    onUpdate(Object.keys(stats).length ? { ...rest, stats } : rest);
+  };
+  return (
+    <details className="sc-attend sc-mstats">
+      <summary><i className="bx bx-football" aria-hidden="true"></i> Bàn thắng &amp; kiến tạo <span className="sc-attend-sum">{goals} bàn · {assists} kiến tạo</span></summary>
+      <div className="sc-attend-body">
+        <ul className="sc-mstats-list">
+          {rows.map((id) => {
+            const m = byId.get(id)!;
+            const s = matchStatOf(match, id);
+            return (
+              <li key={id}>
+                <Avatar member={m} size={30} />
+                <span className="sc-mstats-name">{m.name}</span>
+                {([['g', 'Bàn', 'bx-football'], ['a', 'Kiến tạo', 'bx-transfer-alt']] as const).map(([key, label, icon]) => (
+                  <span key={key} className="sc-mstats-cell" title={label}>
+                    <i className={`bx ${icon}`} aria-hidden="true"></i>
+                    {isAdmin && <button type="button" aria-label={`Bớt ${label.toLowerCase()} của ${m.name}`} disabled={s[key] === 0} onClick={() => set(id, key, -1)}>-</button>}
+                    <b>{s[key]}</b>
+                    {isAdmin && <button type="button" aria-label={`Thêm ${label.toLowerCase()} cho ${m.name}`} onClick={() => set(id, key, 1)}>+</button>}
+                  </span>
+                ))}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </details>
+  );
+};
+
 const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, featured }: {
   match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
   onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void;
@@ -303,6 +350,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           ))}
         </div>
       )}
+      <StatsPanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (
         <div className="sc-match-actions">

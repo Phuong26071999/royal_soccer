@@ -21,6 +21,25 @@ export interface Member {
   avatarShape?: string;
   /** Six card attributes 1-99; when absent they are estimated from the rating. */
   stats?: PlayerStats;
+  /** Look of the player figure on the "Nhân vật" card; absent = a stable automatic look. */
+  character?: CharacterLook;
+}
+
+export interface CharacterLook {
+  /** #rrggbb */
+  skin: string;
+  /** Hairstyle 0-13 (see character.ts). */
+  hair: number;
+  /** #rrggbb */
+  hairColor: string;
+  /** Face 0-11. */
+  face: number;
+  /** Eye (iris) colour #rrggbb; absent on older saves. */
+  eyeColor: string;
+  /** Glasses: 0 none, 1 round, 2 rectangular, 3 sunglasses. */
+  glasses: number;
+  /** Tattoo: 0 none, 1-5 (see character.ts). The kit colour and badge come from the favourite club. */
+  tattoo: number;
 }
 
 export interface PlayerStats {

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Member, SoccerState } from '../types';
-import { TIERS, currentFund, monthKey, participantsOf, ratingOf, slugify, uniqueId } from '../utils';
-import Avatar, { ClubBackdrop } from './Avatar';
+import { TIERS, currentFund, monthKey, participantsOf, slugify, uniqueId } from '../utils';
+import Avatar from './Avatar';
 import PlayerCard from './PlayerCard';
 import CardStylePicker from './CardStylePicker';
 import { useCardStyle } from '../cardStyle';
@@ -98,30 +98,11 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd }: Props) => {
           const paid = paidNow.has(m.id);
           const matches = state.matches.filter((x) => participantsOf(x).includes(m.id)).length;
           const label = `${m.name}${m.number !== null ? `, số áo ${m.number}` : ''}, tier ${TIERS[m.tier].label}, ${m.goals} bàn, ${paid ? 'đã đóng quỹ' : 'chưa đóng quỹ'}`;
-          if (cardStyle !== 'compact') {
-            return (
-              <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(m)} aria-label={label}>
-                <PlayerCard member={m} matches={matches} variant={cardStyle} />
-                <span className={`sc-paid-flag${paid ? ' yes' : ''}`}>
-                  <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>{paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
-                </span>
-              </button>
-            );
-          }
           return (
-            <button key={m.id} type="button" className="sc-member" onClick={() => onOpen(m)} aria-label={label}>
-              <span className="sc-card-top">
-                <span className={`sc-rating t${m.tier}`}><b>{TIERS[m.tier].label}</b><small>{TIERS[m.tier].name} · {ratingOf(m)}</small></span>
-                <span className={`sc-shirt${m.number === null ? ' empty' : ''}`} title="Số áo">{m.number ?? '--'}</span>
-              </span>
-              <span className="sc-card-avatar"><ClubBackdrop club={m.club} logo={m.clubLogo} /><Avatar member={m} size={72} /></span>
-              <span className="sc-card-name">{m.name}</span>
-              <span className="sc-card-stats">
-                <span title="Số bàn thắng"><i className="bx bx-football" aria-hidden="true"></i><b>{m.goals}</b> bàn</span>
-                <span className={`sc-paid${paid ? ' yes' : ''}`}>
-                  <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>
-                  {paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
-                </span>
+            <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(m)} aria-label={label}>
+              <PlayerCard member={m} matches={matches} variant={cardStyle} />
+              <span className={`sc-paid-flag${paid ? ' yes' : ''}`}>
+                <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>{paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
               </span>
             </button>
           );

@@ -142,6 +142,15 @@ function cardStats(v) {
   return out;
 }
 
+/** The customised player figure (skin, hair, face, tattoo); anything invalid drops the whole thing (= automatic look). */
+function characterLook(v) {
+  if (!isObj(v)) return undefined;
+  const hex = (x) => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x);
+  const idx = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
+  if (!hex(v.skin) || !hex(v.hairColor) || !idx(v.hair, 13) || !idx(v.face, 11)) return undefined;
+  return { skin: v.skin.toLowerCase(), hairColor: v.hairColor.toLowerCase(), hair: v.hair, face: v.face, eyeColor: hex(v.eyeColor) ? v.eyeColor.toLowerCase() : '#5a3416', glasses: idx(v.glasses, 3) ? v.glasses : 0, tattoo: idx(v.tattoo, 5) ? v.tattoo : 0 };
+}
+
 /** Shirt number 0-99, or null when not set. */
 function shirtNumber(v, field) {
   if (v === undefined || v === null || v === '') return null;
@@ -235,6 +244,7 @@ function validateState(input) {
       clubLogo: avatarUrl(m.clubLogo, `members[${i}].clubLogo`),
       avatarShape: ['circle', 'rounded', 'square', 'hex'].includes(m.avatarShape) ? m.avatarShape : '',
       stats: cardStats(m.stats),
+      character: characterLook(m.character),
       clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
     };
   });

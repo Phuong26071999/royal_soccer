@@ -1548,3 +1548,4 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
     button { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: .1rem solid $line; background: $surface; color: $text; font-size: 1.8rem; cursor: pointer; &:disabled { opacity: .35; cursor: default; } } }
 .sc-stat-note { display: block; font-size: 1.2rem; color: $soft; }
 @media (max-width: 520px) { .sc-mstats-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-mstats-cell { grid-column: 2; } }
+.sc-mstats-dialog { width: min(52rem, 100%); display: grid; gap: 1.2rem; h2 { font-family: $display; font-weight: 800; font-size: 2.8rem; text-transform: uppercase; } .sc-mstats-list { max-height: 56dvh; overflow: auto; padding-right: .2rem; } .sc-btn { justify-self: stretch; min-height: 4.8rem; } }

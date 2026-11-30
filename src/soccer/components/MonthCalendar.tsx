@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { Match } from '../types';
+import { Match, VideoItem } from '../types';
+import { videosOfMatch } from '../utils';
 
 interface Props {
   matches: Match[];
+  /** Days with a match that has clips get a video icon. */
+  videos?: VideoItem[];
   /** Fired for a day with no match (admins use it to prefill the new-match form). */
   onPickEmptyDay?: (day: string) => void;
   onPickMatch: (id: string) => void;
@@ -15,7 +18,7 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 const MAX_CHIPS = 2;
 
 /** Month grid (Monday first): today ringed, match days highlighted with kick-off time and pitch, played days dimmed with the score. */
-const MonthCalendar = ({ matches, onPickEmptyDay, onPickMatch }: Props) => {
+const MonthCalendar = ({ matches, videos = [], onPickEmptyDay, onPickMatch }: Props) => {
   const now = new Date();
   const [cursor, setCursor] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
   const [dir, setDir] = useState<'next' | 'prev' | 'none'>('none');
@@ -71,7 +74,8 @@ const MonthCalendar = ({ matches, onPickEmptyDay, onPickMatch }: Props) => {
           const out = d.getMonth() !== month;
           const past = key < today;
           const cls = ['sc-md', out && 'out', key === today && 'today', list.length && 'has', past && 'past', (i % 7) > 4 && 'weekend'].filter(Boolean).join(' ');
-          const label = `${d.getDate()}/${d.getMonth() + 1}${list.length ? `, ${list.length} trận: ${list.map((m) => `${m.date.slice(11, 16)} ${m.location}`).join('; ')}` : ''}`;
+          const withVideo = list.some((m) => videosOfMatch(videos, m).length > 0);
+          const label = `${d.getDate()}/${d.getMonth() + 1}${list.length ? `, ${list.length} trận: ${list.map((m) => `${m.date.slice(11, 16)} ${m.location}`).join('; ')}` : ''}${withVideo ? ', có video' : ''}`;
           return (
             <button key={key} type="button" role="gridcell" className={cls} aria-label={label} title={list.length ? label : undefined}
               style={{ '--d': Math.floor(i / 7) } as React.CSSProperties}
@@ -80,6 +84,7 @@ const MonthCalendar = ({ matches, onPickEmptyDay, onPickMatch }: Props) => {
               <span className="sc-md-top">
                 <span className="sc-md-num">{d.getDate()}</span>
                 {key === today && <em className="sc-md-tag">Hôm nay</em>}
+                {withVideo && <i className="bx bx-video sc-md-vid" aria-hidden="true"></i>}
                 {list.length > 0 && <i className="bx bx-football sc-md-ball" aria-hidden="true"></i>}
               </span>
               {list.slice(0, MAX_CHIPS).map((m) => {

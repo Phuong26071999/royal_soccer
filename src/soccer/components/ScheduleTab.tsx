@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Match, SoccerState, Venue } from '../types';
-import { formatMatchDate, formatMoney, matchCostTotal, matchShare, participantsOf, randomId } from '../utils';
+import { formatMatchDate, formatMoney, matchCostTotal, matchShare, participantsOf, randomId, videosOfMatch } from '../utils';
 import Avatar from './Avatar';
 import MoneyInput from './MoneyInput';
 import { allVenues, isPreset, roadmapOf } from '../venues';
@@ -205,8 +205,9 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
   match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
   onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void;
 }) => {
-  const clipCount = state.videos.filter((v) => v.matchId === match.id).reduce((n, v) => n + v.links.length, 0);
-  const hasClips = state.videos.some((v) => v.matchId === match.id);
+  const matchVideos = videosOfMatch(state.videos, match);
+  const clipCount = matchVideos.reduce((n, v) => n + v.links.length, 0);
+  const hasClips = matchVideos.length > 0;
   const [editing, setEditing] = useState(false);
   const [mvpOpen, setMvpOpen] = useState(false);
   const [remind, setRemind] = useState<{ status: 'idle' | 'sending' | 'ok' | 'error'; text?: string }>({ status: 'idle' });
@@ -242,7 +243,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           {match.note && <p className="sc-muted">{match.note}</p>}
           {hasClips && (
             <button type="button" className="sc-match-video" onClick={onOpenVideos} title="Xem video của trận này" aria-label={`Trận này có ${clipCount} video, mở tab Video`}>
-              <i className="bx bxl-youtube" aria-hidden="true"></i>{clipCount} video
+              <i className="bx bx-video" aria-hidden="true"></i>{clipCount} video
             </button>
           )}
         </div>
@@ -410,7 +411,7 @@ const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, on
 
       {view === 'upcoming' && (
         <>
-          <MonthCalendar matches={state.matches} onPickMatch={showMatch}
+          <MonthCalendar matches={state.matches} videos={state.videos} onPickMatch={showMatch}
             onPickEmptyDay={isAdmin ? (day) => { setForm((f) => ({ ...f, date: `${day}T19:00` })); setError(''); document.querySelector('.sc-match-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } : undefined} />
           {isAdmin && (
             <form className="sc-panel sc-match-form" onSubmit={submit} noValidate>

@@ -1,4 +1,4 @@
-import { Fund, Match, Member, PlayerStats, SoccerState } from './types';
+import { Fund, Match, Member, PlayerStats, SoccerState, VideoItem } from './types';
 
 export const TIERS: Record<number, { label: string; name: string }> = {
   5: { label: 'S', name: 'Xuất sắc' },
@@ -194,6 +194,15 @@ export function shortName(name: string): string {
 }
 
 /** Ids of everyone who played a match: the explicit attendee list, else everyone placed in a team. */
+/**
+ * Clip entries of a match: those linked to it, plus older entries without a link that were saved for the same day
+ * (so they show up on the schedule too).
+ */
+export function videosOfMatch(videos: VideoItem[], match: Match): VideoItem[] {
+  const day = match.date.slice(0, 10);
+  return videos.filter((v) => (v.matchId ? v.matchId === match.id : v.date === day));
+}
+
 export function participantsOf(match: Match): string[] {
   if (match.attendees) return match.attendees;
   return Array.from(new Set(match.teams.flat()));

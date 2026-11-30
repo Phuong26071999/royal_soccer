@@ -224,7 +224,7 @@ const StatsList = ({ match, state, ids, editable, onUpdate }: {
           <li key={id}>
             <Avatar member={m} size={30} />
             <span className="sc-mstats-name">{m.name}</span>
-            {([['g', 'Bàn thắng', 'bx-football'], ['a', 'Kiến tạo', 'bx-transfer-alt']] as const).map(([key, label, icon]) => (
+            {([['g', 'Bàn thắng', 'bx-football'], ['a', 'Kiến tạo', 'bx-send']] as const).map(([key, label, icon]) => (
               <span key={key} className="sc-mstats-cell" title={label}>
                 <i className={`bx ${icon}`} aria-hidden="true"></i>
                 {editable && <button type="button" aria-label={`Bớt ${label.toLowerCase()} của ${m.name}`} disabled={s[key] === 0} onClick={() => set(id, key, -1)}>-</button>}

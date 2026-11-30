@@ -301,7 +301,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           </div>
           <div className="sc-stat">
             <small>Kiến tạo</small>
-            <b className="sc-goals"><i className="bx bx-transfer-alt" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
+            <b className="sc-goals"><i className="bx bx-send" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
             <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
           </div>
           <div className="sc-stat">

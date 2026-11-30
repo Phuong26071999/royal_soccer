@@ -21,7 +21,7 @@ type SortKey = 'number' | 'name' | 'tier' | 'goals';
 
 const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<SortKey>('number');
+  const [sort, setSort] = useState<SortKey>('tier');
   const [newName, setNewName] = useState('');
   const [cardStyle] = useCardStyle();
   const paidNow = new Set((currentFund(state)?.payments[monthKey()]) || []);

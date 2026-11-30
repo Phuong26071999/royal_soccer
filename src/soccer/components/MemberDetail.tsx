@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
 import { Member, SoccerState } from '../types';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchTotals, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -386,6 +386,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           {ledger.history.length ? (
             <ol className="sc-ledger-list">
               {ledger.history.map(({ match, share }) => {
+                const stat = matchStatOf(match, member.id);
                 const d = new Date(match.date);
                 const when = Number.isNaN(d.getTime()) ? match.date
                   : `${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
@@ -393,6 +394,12 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
                   <li key={match.id}>
                     <i className="bx bx-football" aria-hidden="true"></i>
                     <span className="sc-grow"><b>{when}</b><small>{match.location}</small></span>
+                    {(stat.g > 0 || stat.a > 0) && (
+                      <span className="sc-ledger-perf" aria-label={`${stat.g} bàn, ${stat.a} kiến tạo`}>
+                        {stat.g > 0 && <span title="Bàn thắng"><i className="bx bx-football" aria-hidden="true"></i>{stat.g}</span>}
+                        {stat.a > 0 && <span title="Kiến tạo"><i className="bx bx-send" aria-hidden="true"></i>{stat.a}</span>}
+                      </span>
+                    )}
                     <span className={share ? 'cost' : 'sc-muted'}>{share ? `-${formatMoney(share)}` : 'Chưa tính phí'}</span>
                   </li>
                 );

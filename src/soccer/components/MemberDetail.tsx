@@ -21,6 +21,8 @@ interface Props {
   onClose: () => void;
 }
 
+type DetailTab = 'card' | 'photo' | 'stats' | 'fund';
+
 const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onTogglePaid, onRemove, onClose }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -30,6 +32,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [link, setLink] = useState(member.avatar.startsWith('https://') ? member.avatar : '');
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
+  const [tab, setTab] = useState<DetailTab>('card');
   const fromMatches = matchTotals(state.matches, member.id);
   // goals/assists are not edited here: they come from the match history (plus any older hand-entered base)
   const goals = member.goals;
@@ -179,6 +182,34 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
     }
   };
 
+  const MatchPerfList = () => (
+    <div className="sc-ledger">
+      <h3>Từng trận đã đá</h3>
+      {ledger.history.length ? (
+        <ol className="sc-ledger-list">
+          {ledger.history.map(({ match }) => {
+            const stat = matchStatOf(match, member.id);
+            const d = new Date(match.date);
+            const when = Number.isNaN(d.getTime()) ? match.date
+              : `${d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })} · ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+            return (
+              <li key={match.id}>
+                <i className="bx bx-football" aria-hidden="true"></i>
+                <span className="sc-grow"><b>{when}</b><small>{match.location}</small></span>
+                <span className="sc-ledger-perf" aria-label={`${stat.g} bàn, ${stat.a} kiến tạo`}>
+                  <span title="Bàn thắng"><i className="bx bx-football" aria-hidden="true"></i>{stat.g}</span>
+                  <span title="Kiến tạo"><i className="bx bx-send" aria-hidden="true"></i>{stat.a}</span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <p className="sc-muted">Chưa tham gia buổi đá nào. Điểm danh ở tab Lịch đá để lưu lịch sử.</p>
+      )}
+    </div>
+  );
+
   return (
     <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && requestClose()}>
       <div className="sc-dialog detail" role="dialog" aria-modal="true" aria-labelledby="sc-detail-name" tabIndex={-1} ref={dialogRef}>
@@ -223,6 +254,15 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         {numberError && <small className="sc-error" role="alert">{numberError}</small>}
         {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
+        <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
+          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
+              <i className={`bx ${icon}`} aria-hidden="true"></i>{label}
+            </button>
+          ))}
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'card'}>
         <div className="sc-preview">
           <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals: goals + fromMatches.goals, assists: assists + fromMatches.assists, clubName, clubLogo, clubColor }} matches={matchesPlayed} />
           <div className="sc-preview-info">
@@ -293,28 +333,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           )}
         </div>
 
-        <div className="sc-detail-grid">
-          <div className="sc-stat">
-            <small>Bàn thắng</small>
-            <b className="sc-goals"><i className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
-            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
-          </div>
-          <div className="sc-stat">
-            <small>Kiến tạo</small>
-            <b className="sc-goals"><i className="bx bx-send" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
-            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
-          </div>
-          <div className="sc-stat">
-            <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>
-            <b className={!activeFund ? '' : paidThisMonth ? 'ok' : 'warn'}>{!activeFund ? '--' : paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
-            <span>{activeFund ? `${formatMoney(activeFund.fee)} · ${activeFund.name}` : 'Chưa có quỹ đang mở'}</span>
-          </div>
-          <div className="sc-stat">
-            <small>Số trận đã đá</small>
-            <b>{matchesPlayed}</b>
-          </div>
         </div>
 
+        <div className="sc-dpane" hidden={tab !== 'photo'}>
         {isAdmin && (
           <div className="sc-admin-fields">
             <div className="sc-span-2 sc-photo-field">
@@ -351,6 +372,40 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
                 onPick={(url) => { setLink(url); setAvatar(url); setPhotoError(''); setGifFor(''); }} />}
               {photoError && <small className="sc-error" role="alert">{photoError}</small>}
             </div>
+          </div>
+        )}
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'stats'}>
+        <div className="sc-detail-grid">
+          <div className="sc-stat">
+            <small>Bàn thắng</small>
+            <b className="sc-goals"><i className="bx bx-football" aria-hidden="true"></i>{goals + fromMatches.goals}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
+          </div>
+          <div className="sc-stat">
+            <small>Kiến tạo</small>
+            <b className="sc-goals"><i className="bx bx-send" aria-hidden="true"></i>{assists + fromMatches.assists}</b>
+            <span className="sc-stat-note">Tính theo lịch sử đã đấu</span>
+          </div>
+          <div className="sc-stat">
+            <small>Số trận đã đá</small>
+            <b>{matchesPlayed}</b>
+          </div>
+        </div>
+          <MatchPerfList />
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'fund'}>
+        <div className="sc-detail-grid one">
+          <div className="sc-stat">
+            <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>
+            <b className={!activeFund ? '' : paidThisMonth ? 'ok' : 'warn'}>{!activeFund ? '--' : paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
+            <span>{activeFund ? `${formatMoney(activeFund.fee)} · ${activeFund.name}` : 'Chưa có quỹ đang mở'}</span>
+          </div>
+        </div>
+        {isAdmin && (
+          <div className="sc-admin-fields">
             {!activeFund ? (
               <p className="sc-muted sc-span-2"><i className="bx bx-wallet" aria-hidden="true"></i> Chưa có quỹ nào đang mở. Tạo quỹ ở tab Quỹ để ghi nhận đóng quỹ.</p>
             ) : fundUnlocked ? (
@@ -429,6 +484,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             <i className="bx bx-trash" aria-hidden="true"></i> Xóa thành viên
           </button>
         )}
+        </div>
         </div>
 
         {isAdmin && (

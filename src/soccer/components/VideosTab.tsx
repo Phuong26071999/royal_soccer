@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SoccerState, VideoItem } from '../types';
-import { randomId, youtubeId } from '../utils';
+import { Match, SoccerState, VideoItem } from '../types';
+import { formatMatchDate, randomId, youtubeId } from '../utils';
 import { allVenues } from '../venues';
 
 const MAX_LINKS = 20;
@@ -12,6 +12,15 @@ const today = () => {
 const dayLabel = (date: string) => {
   const d = new Date(`${date}T00:00:00`);
   return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+const matchLabel = (m: Match) => `${formatMatchDate(m.date)} · ${m.location}`;
+/** What a clip entry shows: the live data of its match, or its own saved title/date/venue when it has none. */
+const describe = (v: VideoItem, matches: Match[]) => {
+  const m = v.matchId ? matches.find((x) => x.id === v.matchId) : undefined;
+  return m
+    ? { title: formatMatchDate(m.date), day: m.date.slice(0, 10), venue: m.location, address: m.address || '', score: m.score, linked: true }
+    : { title: v.title, day: v.date, venue: v.venueName || '', address: '', score: '', linked: false };
 };
 
 /** Checks a pasted link; returns an error message, or '' when it can be added to `links`. */
@@ -64,6 +73,13 @@ const LinkAdder = ({ links, onAdd }: { links: string[]; onAdd: (url: string) => 
 const VideoDialog = ({ item, state, onClose, onSave }: { item?: VideoItem; state: SoccerState; onClose: () => void; onSave: (v: VideoItem) => void }) => {
   const idRef = useRef(item ? item.id : randomId());
   const venues = allVenues(state);
+  // One clip entry per match: matches that already have one are not offered again.
+  const taken = new Set(state.videos.filter((v) => v.matchId && (!item || v.id !== item.id)).map((v) => v.matchId));
+  const pickable = [...state.matches].filter((m) => !taken.has(m.id) || (item && item.matchId === m.id)).sort((a, b) => b.date.localeCompare(a.date));
+  const [matchId, setMatchId] = useState(item && item.matchId && state.matches.some((m) => m.id === item.matchId) ? item.matchId : '');
+  const chosen = state.matches.find((m) => m.id === matchId);
+  // Typing the title/date/venue by hand is only for old entries without a match, or when there is no match left to pick.
+  const manual = !chosen && (Boolean(item) || pickable.length === 0);
   const [title, setTitle] = useState(item ? item.title : '');
   const [date, setDate] = useState(item ? item.date : today());
   const [venueId, setVenueId] = useState(item && item.venueId ? item.venueId : '');
@@ -81,6 +97,19 @@ const VideoDialog = ({ item, state, onClose, onSave }: { item?: VideoItem; state
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (chosen) {
+      onSave({
+        id: idRef.current,
+        matchId: chosen.id,
+        title: `Trận ${formatMatchDate(chosen.date)} · ${chosen.location}`.slice(0, 120),
+        date: chosen.date.slice(0, 10),
+        ...(chosen.venueId ? { venueId: chosen.venueId } : {}),
+        venueName: chosen.location.slice(0, 120),
+        links,
+      });
+      return;
+    }
+    if (!manual) { setError('Chọn trận.'); return; }
     if (!title.trim()) { setError('Nhập tiêu đề.'); return; }
     if (!date) { setError('Chọn ngày.'); return; }
     const venue = venues.find((v) => v.id === venueId);
@@ -99,24 +128,38 @@ const VideoDialog = ({ item, state, onClose, onSave }: { item?: VideoItem; state
       <form className="sc-dialog small sc-video-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-video-title" onSubmit={submit} noValidate>
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <h2 id="sc-video-title">{item ? 'Sửa video' : 'Thêm video buổi đá'}</h2>
-        <label className="sc-field">
-          <span>Tiêu đề</span>
-          <input autoFocus value={title} maxLength={120} placeholder="Highlight buổi đá 16/11" aria-label="Tiêu đề" onChange={(e) => { setTitle(e.target.value); setError(''); }} />
-        </label>
-        <div className="sc-video-grid2">
+        {pickable.length > 0 && (
           <label className="sc-field">
-            <span>Ngày</span>
-            <input type="date" value={date} aria-label="Ngày" onChange={(e) => { setDate(e.target.value); setError(''); }} />
-          </label>
-          <label className="sc-field">
-            <span>Sân đá</span>
-            <select value={venueId} aria-label="Sân đá" onChange={(e) => setVenueId(e.target.value)}>
-              <option value="">— Chưa chọn —</option>
-              {venues.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              {orphan && <option value={orphan.venueId}>{orphan.venueName || 'Sân đã xóa'}</option>}
+            <span>Trận</span>
+            <select autoFocus value={matchId} aria-label="Trận" onChange={(e) => { setMatchId(e.target.value); setError(''); }}>
+              <option value="">{item ? '— Không gắn trận —' : '— Chọn trận —'}</option>
+              {pickable.map((m) => <option key={m.id} value={m.id}>{matchLabel(m)}</option>)}
             </select>
           </label>
-        </div>
+        )}
+        {chosen && <p className="sc-muted sc-video-picked"><i className="bx bx-map" aria-hidden="true"></i>{chosen.location}{chosen.score ? ` · tỉ số ${chosen.score}` : ''}</p>}
+        {manual && (
+          <>
+            <label className="sc-field">
+              <span>Tiêu đề</span>
+              <input value={title} maxLength={120} placeholder="Highlight buổi đá 16/11" aria-label="Tiêu đề" onChange={(e) => { setTitle(e.target.value); setError(''); }} />
+            </label>
+            <div className="sc-video-grid2">
+              <label className="sc-field">
+                <span>Ngày</span>
+                <input type="date" value={date} aria-label="Ngày" onChange={(e) => { setDate(e.target.value); setError(''); }} />
+              </label>
+              <label className="sc-field">
+                <span>Sân đá</span>
+                <select value={venueId} aria-label="Sân đá" onChange={(e) => setVenueId(e.target.value)}>
+                  <option value="">— Chưa chọn —</option>
+                  {venues.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  {orphan && <option value={orphan.venueId}>{orphan.venueName || 'Sân đã xóa'}</option>}
+                </select>
+              </label>
+            </div>
+          </>
+        )}
 
         <div className="sc-field">
           <span>Link YouTube ({links.length}/{MAX_LINKS})</span>
@@ -158,8 +201,9 @@ const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
   const [dialog, setDialog] = useState<{ item?: VideoItem } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<VideoItem | null>(null);
 
-  const sorted = [...state.videos].sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
-  const days = Array.from(new Set(sorted.map((v) => v.date)));
+  const shown = state.videos.map((v) => ({ v, d: describe(v, state.matches) }));
+  const sorted = shown.sort((a, b) => b.d.day.localeCompare(a.d.day) || a.d.title.localeCompare(b.d.title));
+  const days = Array.from(new Set(sorted.map((x) => x.d.day)));
 
   useEffect(() => {
     if (!confirmDelete) return undefined;
@@ -182,12 +226,12 @@ const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
         <div key={day} className="sc-vid-day">
           <h3 className="sc-vid-day-head"><i className="bx bx-calendar" aria-hidden="true"></i>{dayLabel(day)}</h3>
           <div className="sc-vid-list">
-            {sorted.filter((v) => v.date === day).map((v) => (
+            {sorted.filter((x) => x.d.day === day).map(({ v, d }) => (
               <article key={v.id} className="sc-vid-card">
                 <header>
                   <div className="sc-vid-card-title">
-                    <h4>{v.title}</h4>
-                    {v.venueName && <p className="sc-muted"><i className="bx bx-map" aria-hidden="true"></i>{v.venueName}</p>}
+                    <h4>{d.title}{d.score ? <span className="sc-vid-score">{d.score}</span> : null}</h4>
+                    {d.venue && <p className="sc-muted"><i className="bx bx-map" aria-hidden="true"></i>{d.venue}{d.address ? ` · ${d.address}` : ''}</p>}
                   </div>
                   {canEdit && (
                     <div className="sc-row-gap">
@@ -200,7 +244,7 @@ const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
                   <ul className="sc-vid-links">
                     {v.links.map((url, i) => (
                       <li key={url}>
-                        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Mở video ${i + 1} của ${v.title}`}>
+                        <a href={url} target="_blank" rel="noopener noreferrer" aria-label={`Mở video ${i + 1} của ${d.title}`}>
                           <Thumb url={url} />
                           <span className="sc-vid-meta"><b>Video {i + 1}</b><small>{url.replace(/^https:\/\/(www\.)?/, '').slice(0, 34)}</small></span>
                         </a>

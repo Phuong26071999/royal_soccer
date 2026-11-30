@@ -86,6 +86,7 @@ function parseVideo(v, i) {
     id: id(v.id, `${at}.id`),
     title: str(v.title, 120, `${at}.title`),
     date,
+    ...(v.matchId ? { matchId: id(v.matchId, `${at}.matchId`) } : {}),
     ...(v.venueId ? { venueId: id(v.venueId, `${at}.venueId`) } : {}),
     ...(v.venueName ? { venueName: str(v.venueName, 120, `${at}.venueName`, { optional: true }) } : {}),
     links: v.links.map((l, k) => youtubeUrl(l, `${at}.links[${k}]`)),
@@ -227,6 +228,7 @@ function validateState(input) {
       number: shirtNumber(m.number, `members[${i}].number`),
       tier: int(m.tier, 1, 5, `members[${i}].tier`),
       goals: int(m.goals, 0, 9999, `members[${i}].goals`),
+      assists: m.assists === undefined || m.assists === null ? 0 : int(m.assists, 0, 9999, `members[${i}].assists`),
       avatar: avatarUrl(m.avatar, `members[${i}].avatar`),
       club: typeof m.club === 'string' && /^[a-z0-9-]{1,30}$/.test(m.club) ? m.club : '',
       clubName: typeof m.clubName === 'string' ? m.clubName.trim().slice(0, 40) : '',
@@ -274,6 +276,7 @@ function validateState(input) {
       }),
       ...(m.attendees === undefined ? {} : { attendees: matchAttendees(m.attendees, i, knownId) }),
       ...(m.costs === undefined ? {} : { costs: matchCosts(m.costs, i) }),
+      ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
     };
   });
 

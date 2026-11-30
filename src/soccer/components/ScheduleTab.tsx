@@ -19,6 +19,8 @@ interface Props {
   onAddVenue: (venue: Venue) => void;
   onUpdateVenue: (venue: Venue) => void;
   onRemoveVenue: (venueId: string) => void;
+  /** Opens the Video tab (from the video icon of a match). */
+  onOpenVideos?: () => void;
 }
 
 const TEAM_NAMES = ['Đội 1', 'Đội 2', 'Đội 3', 'Đội 4'];
@@ -129,6 +131,37 @@ const AttendancePanel = ({ match, state, isAdmin, onUpdate }: {
   );
 };
 
+/** Pick the man of the match: the players of that match (everyone when nobody is marked yet). */
+const MvpDialog = ({ match, state, onClose, onPick }: { match: Match; state: SoccerState; onClose: () => void; onPick: (id: string) => void }) => {
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const playing = participantsOf(match);
+  const candidates = playing.length ? state.members.filter((m) => playing.includes(m.id)) : state.members;
+  return (
+    <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sc-dialog sc-mvp-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-mvp-title">
+        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <h2 id="sc-mvp-title"><i className="bx bxs-crown" aria-hidden="true"></i> Chọn MVP của trận</h2>
+        <p className="sc-muted">{formatMatchDate(match.date)}</p>
+        <div className="sc-roster">
+          {candidates.map((m, idx) => (
+            <button key={m.id} type="button" className={`sc-tile${match.mvp === m.id ? ' on' : ''}`} style={{ '--i': idx } as React.CSSProperties}
+              aria-pressed={match.mvp === m.id} onClick={() => onPick(m.id)}>
+              {m.number !== null && <small className="sc-tile-no">{m.number}</small>}
+              <span className="sc-tile-av"><Avatar member={m} size={52} /><i className="bx bx-check" aria-hidden="true"></i></span>
+              <span className="sc-tile-name">{m.name}</span>
+            </button>
+          ))}
+        </div>
+        {match.mvp && <button type="button" className="sc-btn ghost small" onClick={() => onPick('')}><i className="bx bx-x" aria-hidden="true"></i>Bỏ chọn MVP</button>}
+      </div>
+    </div>
+  );
+};
+
 /** Edit the date/time and note of a match (the pitch is changed with "Đổi sân"). */
 const MatchEditDialog = ({ match, onClose, onSave }: { match: Match; onClose: () => void; onSave: (m: Match) => void }) => {
   const [date, setDate] = useState(match.date);
@@ -168,11 +201,14 @@ const MatchEditDialog = ({ match, onClose, onSave }: { match: Match; onClose: ()
   );
 };
 
-const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, featured }: {
+const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, featured }: {
   match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
-  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void;
+  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void;
 }) => {
+  const clipCount = state.videos.filter((v) => v.matchId === match.id).reduce((n, v) => n + v.links.length, 0);
+  const hasClips = state.videos.some((v) => v.matchId === match.id);
   const [editing, setEditing] = useState(false);
+  const [mvpOpen, setMvpOpen] = useState(false);
   const [remind, setRemind] = useState<{ status: 'idle' | 'sending' | 'ok' | 'error'; text?: string }>({ status: 'idle' });
   const venue = allVenues(state).find((v) => v.id === match.venueId);
   const roadmapVenue = venue || allVenues(state).find((v) => v.name === match.location);
@@ -180,6 +216,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
   const mapUrl = match.mapUrl || (venue && venue.mapUrl) || '';
   const [score, setScore] = useState(match.score);
   const byId = new Map(state.members.map((m) => [m.id, m]));
+  const mvp = match.mvp ? byId.get(match.mvp) : undefined;
   const remindNow = async () => {
     setRemind({ status: 'sending' });
     try {
@@ -203,6 +240,11 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
           {featured && <span className="sc-chip ok">Trận sắp tới</span>}
           <h3>{formatMatchDate(match.date)}</h3>
           {match.note && <p className="sc-muted">{match.note}</p>}
+          {hasClips && (
+            <button type="button" className="sc-match-video" onClick={onOpenVideos} title="Xem video của trận này" aria-label={`Trận này có ${clipCount} video, mở tab Video`}>
+              <i className="bx bxl-youtube" aria-hidden="true"></i>{clipCount} video
+            </button>
+          )}
         </div>
         <div className="sc-score">
           {isAdmin ? (
@@ -230,6 +272,22 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
         </div>
         {isAdmin && <button type="button" className="sc-btn ghost small" onClick={() => onPickVenue(match)}><i className="bx bx-transfer-alt" aria-hidden="true"></i>Đổi sân</button>}
       </div>
+      {(mvp || isAdmin) && (
+        <div className={`sc-match-mvp${mvp ? ' has' : ''}`}>
+          <i className="bx bxs-crown" aria-hidden="true"></i>
+          {mvp ? (
+            <>
+              <Avatar member={mvp} size={34} />
+              <span className="sc-mvp-text"><small>MVP của trận</small><b>{mvp.name}</b></span>
+            </>
+          ) : <span className="sc-muted">Chưa chọn MVP</span>}
+          {isAdmin && (
+            <button type="button" className="sc-btn ghost small" onClick={() => setMvpOpen(true)}>
+              <i className="bx bx-star" aria-hidden="true"></i>{mvp ? 'Đổi MVP' : 'Chọn MVP'}
+            </button>
+          )}
+        </div>
+      )}
       {match.teams.length > 0 && (
         <div className={`sc-match-teams n${match.teams.length}`}>
           {match.teams.map((team, i) => (
@@ -260,6 +318,8 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, fea
           </button>
         </div>
       )}
+      {mvpOpen && <MvpDialog match={match} state={state} onClose={() => setMvpOpen(false)}
+        onPick={(id) => { const { mvp: _old, ...rest } = match; onUpdate(id ? { ...rest, mvp: id } : rest); setMvpOpen(false); }} />}
       {editing && <MatchEditDialog match={match} onClose={() => setEditing(false)} onSave={(next) => { onUpdate(next); setEditing(false); }} />}
     </article>
   );
@@ -273,7 +333,7 @@ const withVenue = (match: Match, v: Venue): Match => {
   return { ...rest, location: v.name, ...(v.address ? { address: v.address } : {}), ...(v.mapUrl ? { mapUrl: v.mapUrl } : {}), venueId: v.id };
 };
 
-const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue }: Props) => {
+const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos }: Props) => {
   const [form, setForm] = useState({ date: '', venue: '', note: '' });
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming');
   const [chooserFor, setChooserFor] = useState('');
@@ -312,7 +372,7 @@ const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, on
     setVenueDialog(null);
   };
 
-  const cardProps = { state, isAdmin, onUpdate, onRemove, onPickVenue: (m: Match) => setChooserFor(m.id) };
+  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onPickVenue: (m: Match) => setChooserFor(m.id) };
   const showMatch = (id: string) => {
     const el = document.getElementById(`match-${id}`);
     if (!el) return;

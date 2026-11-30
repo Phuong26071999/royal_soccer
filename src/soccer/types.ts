@@ -6,6 +6,8 @@ export interface Member {
   /** 1 (D) to 5 (S). */
   tier: number;
   goals: number;
+  /** Assists (kiến tạo); missing on older saves = 0. */
+  assists?: number;
   /** https image URL or an uploaded photo (/api/soccer-avatar?...); initials when empty. */
   avatar: string;
   /** Favourite football club id (see clubs.ts); its crest shows faded behind the avatar. */
@@ -67,6 +69,8 @@ export interface Match {
   teams: string[][];
   /** Members who actually played. When absent, everyone placed in a team counts. */
   attendees?: string[];
+  /** Member id of the man of the match (MVP). */
+  mvp?: string;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */
   costs?: MatchCost[];
 }
@@ -106,6 +110,8 @@ export interface VideoItem {
   title: string;
   /** YYYY-MM-DD */
   date: string;
+  /** The match these clips belong to. Its date and pitch are shown live; title/date/venue are only a fallback copy. */
+  matchId?: string;
   /** Venue it was played at (id of a preset or custom venue) and its name at the time. */
   venueId?: string;
   venueName?: string;

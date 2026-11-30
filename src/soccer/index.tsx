@@ -274,6 +274,7 @@ const SoccerPage = () => {
       matches: s.matches.map((m) => ({
         ...m,
         teams: m.teams.map((t) => t.filter((id) => id !== memberId)),
+        mvp: m.mvp === memberId ? undefined : m.mvp,
         ...(m.attendees
           ? { attendees: m.attendees.filter((id) => id !== memberId) }
           : {}),
@@ -443,6 +444,7 @@ const SoccerPage = () => {
         {tab === "schedule" && (
           <ScheduleTab
             state={data}
+            onOpenVideos={() => setTab("videos")}
             isAdmin={canEdit}
             onAdd={(m) => {
               update((s) => ({ ...s, matches: [...s.matches, m] }));

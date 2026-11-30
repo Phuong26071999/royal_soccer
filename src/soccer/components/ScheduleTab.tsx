@@ -21,6 +21,8 @@ interface Props {
   onRemoveVenue: (venueId: string) => void;
   /** Opens the Video tab (from the video icon of a match). */
   onOpenVideos?: () => void;
+  /** Opens the Chia đội tab for this match. */
+  onOpenSplit?: (matchId: string) => void;
 }
 
 const TEAM_NAMES = ['Đội 1', 'Đội 2', 'Đội 3', 'Đội 4'];
@@ -277,9 +279,9 @@ const StatsDialog = ({ match, state, onUpdate, onClose }: { match: Match; state:
   );
 };
 
-const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, featured }: {
+const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, onOpenSplit, featured }: {
   match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
-  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void;
+  onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void; onOpenSplit?: (matchId: string) => void;
 }) => {
   const matchVideos = videosOfMatch(state.videos, match);
   const clipCount = matchVideos.reduce((n, v) => n + v.links.length, 0);
@@ -390,6 +392,11 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
             </button>
           )}
           {remind.text && <small className={remind.status === 'ok' ? 'sc-remind-ok' : 'sc-error'} role="status">{remind.text}</small>}
+          {onOpenSplit && isUpcoming(match) && (
+            <button type="button" className="sc-btn small" onClick={() => onOpenSplit(match.id)}>
+              <i className="bx bx-shuffle" aria-hidden="true"></i>{match.teams.length ? 'Chia lại đội' : 'Chia đội'}
+            </button>
+          )}
           <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>
           <button type="button" className="sc-btn ghost small" onClick={() => setEditing(true)}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa trận</button>
           {match.teams.length > 0 && <button type="button" className="sc-btn ghost small" onClick={() => onUpdate({ ...match, teams: [] })}>Xóa đội hình</button>}
@@ -414,7 +421,7 @@ const withVenue = (match: Match, v: Venue): Match => {
   return { ...rest, location: v.name, ...(v.address ? { address: v.address } : {}), ...(v.mapUrl ? { mapUrl: v.mapUrl } : {}), venueId: v.id };
 };
 
-const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos }: Props) => {
+const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos, onOpenSplit }: Props) => {
   const [form, setForm] = useState({ date: '', venue: '', note: '' });
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming');
   const [chooserFor, setChooserFor] = useState('');
@@ -453,7 +460,7 @@ const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, on
     setVenueDialog(null);
   };
 
-  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onPickVenue: (m: Match) => setChooserFor(m.id) };
+  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onOpenSplit, onPickVenue: (m: Match) => setChooserFor(m.id) };
   const showMatch = (id: string) => {
     const el = document.getElementById(`match-${id}`);
     if (!el) return;

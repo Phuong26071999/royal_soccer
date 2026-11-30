@@ -19,6 +19,8 @@ import "@fontsource/barlow/600";
 import "@fontsource/barlow-condensed/600";
 import "@fontsource/barlow-condensed/700";
 import "@fontsource/barlow-condensed/800";
+import "@fontsource/poppins/600";
+import "@fontsource/poppins/700";
 import "./soccer.scss";
 import "./theme.scss";
 import "./theme-picker.scss";

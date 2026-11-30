@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
 import { Member, SoccerState } from '../types';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, defaultStats, STAT_KEYS, STAT_LABELS, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -40,7 +40,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [cardStyle] = useCardStyle();
   const [shape, setShape] = useState(member.avatarShape || 'circle');
   // One text box per attribute; empty = estimated from the rating.
-  const [statDraft, setStatDraft] = useState<Record<string, string>>(() => Object.fromEntries(STAT_KEYS.map((k) => [k, member.stats ? String(member.stats[k]) : ''])));
   const [logoError, setLogoError] = useState('');
   const [logoBusy, setLogoBusy] = useState(false);
   const logoFileRef = useRef<HTMLInputElement>(null);
@@ -58,14 +57,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const draftNumber = number.trim() === '' ? null : Number(number);
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
-  const auto = defaultStats(ratingOf({ tier, goals }));
-  const typedStats = STAT_KEYS.some((k) => statDraft[k].trim() !== '');
-  const draftStats = typedStats
-    ? (Object.fromEntries(STAT_KEYS.map((k) => [k, Math.max(1, Math.min(99, parseInt(statDraft[k], 10) || auto[k]))])) as unknown as NonNullable<Member['stats']>)
-    : undefined;
-  const statsChanged = JSON.stringify(draftStats || null) !== JSON.stringify(member.stats || null);
   const dirty = name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
-    || goals !== member.goals || assists !== (member.assists || 0) || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || statsChanged || club !== (member.club || '')
+    || goals !== member.goals || assists !== (member.assists || 0) || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
   const dirtyRef = useRef(dirty);
@@ -161,7 +154,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, name: trimmed, number: draftNumber, tier, goals, assists, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', stats: draftStats, avatarShape: shape });
+      onChange({ ...member, name: trimmed, number: draftNumber, tier, goals, assists, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -229,7 +222,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
         <div className="sc-preview">
-          <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals, clubName, clubLogo, clubColor, stats: draftStats }} matches={matchesPlayed} />
+          <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals, assists, clubName, clubLogo, clubColor }} matches={matchesPlayed} />
           <div className="sc-preview-info">
             <span className="sc-label">Rating</span>
             <b className="sc-preview-score">{ratingOf({ tier, goals })}</b>
@@ -253,20 +246,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           )}
         </div>
 
-        {isAdmin && (
-          <div className="sc-stats-edit">
-            <span className="sc-label">Chỉ số thẻ</span>
-            <div className="sc-stat-grid">
-              {STAT_KEYS.map((k) => (
-                <label key={k}><span>{STAT_LABELS[k]}</span>
-                  <input inputMode="numeric" maxLength={2} value={statDraft[k]} placeholder={String(auto[k])}
-                    onChange={(e) => setStatDraft({ ...statDraft, [k]: e.target.value.replace(/[^0-9]/g, '') })} /></label>
-              ))}
-            </div>
-            <p className="sc-muted">Để trống thì tự ước tính từ rating. Điền một ô là các ô trống còn lại lấy theo ước tính.</p>
-            {typedStats && <button type="button" className="sc-btn ghost small" onClick={() => setStatDraft(Object.fromEntries(STAT_KEYS.map((k) => [k, ''])))}>Dùng chỉ số tự ước tính</button>}
-          </div>
-        )}
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>

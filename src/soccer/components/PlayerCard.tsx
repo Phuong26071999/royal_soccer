@@ -37,7 +37,7 @@ const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
             <div className="sc-ucard-id">
               <b title={TIERS[member.tier].name}>{TIERS[member.tier].label}</b>
               {member.number !== null && <em>{member.number}</em>}
-              {club && <img className="sc-ucard-crest" src={club.crest} alt="" referrerPolicy="no-referrer" />}
+              {club ? <img className="sc-ucard-crest" src={club.crest} alt="" referrerPolicy="no-referrer" /> : <span className="sc-ucard-crest empty" aria-hidden="true" />}
             </div>
             <div className="sc-ucard-photo"><Avatar member={member} size={112} /></div>
           </div>

@@ -1535,3 +1535,6 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 .sc-ucard-id b, .sc-ucard-id em { text-shadow: .6cqw .7cqw 0 rgba(0, 0, 0, .55), 0 1.4cqw 2.6cqw rgba(0, 0, 0, .45); }
 /* Ultimate card: the number floats midway between the tier letter and the crest (auto margins share the free space) */
 .sc-ucard-id em { margin-top: auto; translate: 0 2cqw; }
+
+/* no club: an invisible slot of the crest's size keeps the number exactly where it sits on cards that have a crest */
+.sc-ucard-id span.sc-ucard-crest.empty { display: block; flex: none; margin-top: auto; translate: 0 4cqw; width: 32cqw; height: 32cqw; visibility: hidden; }

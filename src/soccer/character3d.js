@@ -582,6 +582,19 @@ function createFootballCharacter() {
   const neckTat = mesh(own(new THREE.CylinderGeometry(1.84, 1.84, 0.8, 24, 1, true)), own(new THREE.MeshStandardMaterial({ map: own(inkPatternTexture(2)), transparent: true, roughness: 0.6 })), 0, SHOULDER_Y + 1.8 - (HIP_Y + 0.4), 0);
   upper.add(neckTat);
 
+  /* winner's cup: stands on the ground beside the figure (shown only when asked) */
+  const gold = own(new THREE.MeshPhysicalMaterial({ color: '#f5c542', roughness: 0.24, metalness: 0.85, clearcoat: 0.5, clearcoatRoughness: 0.2 }));
+  const cupGeo = own(new THREE.LatheGeometry([[0, 0], [3.4, 0], [3.4, 1.4], [1.1, 2.0], [0.9, 5.6], [1.7, 6.4], [3.6, 7.8], [4.4, 13.0], [3.9, 14.0], [0, 14.0]].map(([r, y]) => new THREE.Vector2(r, y)), 40));
+  const trophy = group('Trophy', 11.5, 0, 1.5);
+  trophy.add(mesh(cupGeo, gold, 0, 0, 0));
+  [-1, 1].forEach((k) => {
+    const handle = mesh(own(new THREE.TorusGeometry(2.1, 0.45, 10, 24, Math.PI)), gold, k * 4.6, 10.2, 0);
+    handle.rotation.set(0, 0, k > 0 ? -Math.PI / 2 : Math.PI / 2);
+    trophy.add(handle);
+  });
+  trophy.visible = false;
+  root.add(trophy);
+
   /* football */
   const ballTex = own(ballTexture());
   const ball = mesh(own(new THREE.SphereGeometry(3.3, 48, 32)), own(new THREE.MeshPhysicalMaterial({ map: ballTex, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.28 })), 0, 3.3, 9.6, 'Football');
@@ -705,6 +718,7 @@ function createFootballCharacter() {
   let clock = 0;
 
   function setPose(name) { if (POSES[name]) state.pose = name; }
+  function setTrophyVisible(v) { trophy.visible = v; }
 
   function apply(p) {
     arms[0].arm.rotation.set(p.aL, 0, -p.aLz); arms[1].arm.rotation.set(p.aR, 0, p.aRz);
@@ -741,7 +755,7 @@ function createFootballCharacter() {
     state.hairMats.forEach((m) => m.dispose());
   }
 
-  return { group: root, configure, setBallVisible, setPose, tick, seek, dispose, get pose() { return state.pose; } };
+  return { group: root, configure, setBallVisible, setTrophyVisible, setPose, tick, seek, dispose, get pose() { return state.pose; } };
 }
 
 /* ---------- scene helpers ---------- */
@@ -800,7 +814,7 @@ function makeScene(env) {
   scene.add(ground);
   const spot = contactShadow();
   scene.add(spot.mesh);
-  return { scene, dispose: () => { ground.geometry.dispose(); ground.material.dispose(); spot.dispose(); } };
+  return { scene, ground, spot, dispose: () => { ground.geometry.dispose(); ground.material.dispose(); spot.dispose(); } };
 }
 
 /** A small gold crown (the Royal Soccer emblem) for the front of the platform. */
@@ -923,22 +937,26 @@ const FOCUS = {
  * platform: '' (none) | 'led' | 'grass' | 'plain' puts the figure on the same base as the 3D viewer.
  * focus: undefined = whole figure, or 'head' | 'torso' | 'legs' | 'socks' | 'boots'. time = seconds into the pose animation.
  */
-export async function renderStill(opts, { width = 300, height = 520, yaw = 0.35, pose = 'idle', focus, ball = true, time = 0, platform = '' } = {}) {
+export async function renderStill(opts, { width = 300, height = 520, yaw = 0.35, pose = 'idle', focus, ball = true, time = 0, platform = '', dist = 0, trophy = false, shadow = true } = {}) {
   const st = getStudio();
+  const crest = await loadImage(opts.crestSrc);
+  // everything below is synchronous up to the render, so concurrent pictures can never mix their settings
   if ((st.platformKind || '') !== platform) {
     if (st.platform) { st.sc.scene.remove(st.platform.group); st.platform.dispose(); st.platform = null; }
     if (platform) { st.platform = buildPlatform(platform); st.sc.scene.add(st.platform.group); }
     st.platformKind = platform;
   }
-  const crest = await loadImage(opts.crestSrc);
+  st.sc.ground.visible = shadow;
+  st.sc.spot.mesh.visible = shadow;
   st.character.configure({ look: opts.look, color: opts.color, crest, number: opts.number, name: opts.name });
   st.character.setBallVisible(ball);
+  st.character.setTrophyVisible(trophy);
   st.character.setPose(pose);
   st.character.seek(time);
   st.character.tick(0.016, true);
   st.character.group.rotation.y = yaw;
   st.renderer.setSize(width, height, false);
-  const cam = makeCamera(width / height, platform ? 6.3 : 5.4);
+  const cam = makeCamera(width / height, dist || (platform ? 6.3 : 5.4));
   const f = FOCUS[focus];
   if (f) { cam.position.set(...f.pos); cam.lookAt(...f.look); }
   st.renderer.render(st.sc.scene, cam);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 export type CardStyle = 'ultimate' | 'character';
 export const CARD_STYLES: { id: CardStyle; label: string }[] = [
   { id: 'ultimate', label: 'Ultimate' },
-  { id: 'character', label: 'Nhân vật' },
+  { id: 'character', label: 'Lego' },
 ];
 
 const KEY = 'sc-card-style';

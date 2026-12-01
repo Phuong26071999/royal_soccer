@@ -1705,3 +1705,37 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 /* the gold frame follows the stage: the same corner curve outside and inside (rem: the card itself is the container) */
 .sc-ucard.has-bg { border-radius: 1.9rem; padding: .5rem;
     .sc-ucard-in { border-radius: 1.4rem; } }
+/* Lego card: tier + number on the left (with a gap), the club crest on the right */
+.sc-ucard.has-bg .sc-ucard-id { right: 4.5cqw; flex-direction: row; align-items: center; gap: 3.5cqw;
+    img.sc-ucard-crest, span.sc-ucard-crest.empty { margin: 0 0 0 auto; width: 16cqw; height: 16cqw; } }
+/* Lego card: tier above the number in one centred column (left), crest on the right */
+.sc-ucard.has-bg .sc-ucard-id { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 3cqw; row-gap: .5cqw; align-items: center; justify-items: center;
+    b { grid-column: 1; grid-row: 1; line-height: 1; } em { grid-column: 1; grid-row: 2; line-height: 1; margin: 0; }
+    img.sc-ucard-crest, span.sc-ucard-crest.empty { grid-column: 2; grid-row: 1 / span 2; justify-self: end; align-self: start; margin: 0; } }
+/* Lego card: no shirt number in the frame */
+.sc-ucard.has-bg .sc-ucard-id em { display: none; }
+/* Lego card: tier and crest sit in small raised boxes so they stand out from the stage */
+.sc-ucard.has-bg .sc-ucard-id {
+    b, img.sc-ucard-crest { box-sizing: border-box; background: rgba(4, 12, 8, .62); border-radius: 2.4cqw; box-shadow: inset 0 0 0 .4cqw rgba(246, 215, 122, .5), 0 .8cqw 2cqw rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+    b { display: grid; place-items: center; min-width: 14cqw; height: 14cqw; padding: 0 2.4cqw; font-size: 9.5cqw; text-shadow: none; }
+    img.sc-ucard-crest { width: 15cqw; height: 15cqw; padding: 1.6cqw; filter: none; } }
+
+/* podium: the Lego player of each top scorer stands on the step */
+.sc-figure { margin-bottom: -1rem; }
+.sc-pod-lego { display: block; height: 20rem; width: auto; max-width: 100%; object-fit: contain; filter: none; }
+.sc-podium-slot.p1 .sc-pod-lego { height: 24rem; }
+@media (max-width: 760px) { .sc-pod-lego { height: 14rem; } .sc-podium-slot.p1 .sc-pod-lego { height: 17rem; } }
+
+/* podium Lego: a still render (the winner has the cup beside them); the placeholder keeps the space while it loads */
+.sc-figure { min-width: 11rem; min-height: 20rem; display: grid; place-items: end center; position: relative; }
+.sc-podium-slot.p1 .sc-figure { min-height: 24rem; }
+.sc-pod-lego, .sc-figure .sc-fig-loading { height: 20rem; width: auto; }
+.sc-podium-slot.p1 .sc-pod-lego, .sc-podium-slot.p1 .sc-figure .sc-fig-loading { height: 24rem; }
+.sc-figure .sc-fig-loading { width: 11rem; }
+@keyframes sc-shimmer { to { background-position: -220% 0; } }
+@media (max-width: 760px) { .sc-figure { min-width: 8rem; min-height: 14rem; } .sc-podium-slot.p1 .sc-figure { min-height: 17rem; } .sc-pod-lego, .sc-figure .sc-fig-loading { height: 14rem; } .sc-podium-slot.p1 .sc-pod-lego, .sc-podium-slot.p1 .sc-figure .sc-fig-loading { height: 17rem; } .sc-figure .sc-fig-loading { width: 8rem; } }
+.sc-fig-loading { position: relative; display: grid; place-items: center; width: 100%; height: 100%; color: $accent; font-size: 2.4rem; opacity: .85;
+    &::before { content: ''; position: absolute; width: 46%; height: 64%; border-radius: 45% 45% 1.4rem 1.4rem; background: linear-gradient(110deg, rgba(255, 255, 255, .04) 30%, rgba(255, 255, 255, .16) 50%, rgba(255, 255, 255, .04) 70%) 0 0 / 220% 100%; animation: sc-shimmer 1.4s linear infinite; }
+    i { position: relative; } }
+.sc-figure { margin-bottom: -1.4rem; }
+@media (prefers-reduced-motion: reduce) { .sc-fig-loading::before { animation: none; } }

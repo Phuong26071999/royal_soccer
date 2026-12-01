@@ -57,6 +57,8 @@ export interface CharacterLook {
   gloves?: number;
   /** Stage of the 3D player, saved per member: base (led | grass | plain) and background (stadium | studio | pitch | night | locker | none). Absent = led / stadium. */
   platform?: string;
+  /** Pose of the 3D player (id in POSES, character.ts); absent = ballControl. */
+  pose?: string;
   env?: string;
   /** Tattoo: 0 none, 1-5 (see character.ts). The kit colour and badge come from the favourite club. */
   tattoo: number;

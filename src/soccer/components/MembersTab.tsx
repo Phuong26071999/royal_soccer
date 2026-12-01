@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Member, SoccerState } from '../types';
 import { TIERS, currentFund, monthKey, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
-import Avatar from './Avatar';
 import PlayerCard from './PlayerCard';
 import CardStylePicker from './CardStylePicker';
 import { useCardStyle } from '../cardStyle';
-import PodiumFigure from './PodiumFigure';
+import Player3DImage from './Player3DImage';
+import { clubColorOf, crestOf } from '../clubs';
+import { PODIUM_POSES, lookOf } from '../character';
 import TeamPhoto from './TeamPhoto';
 
 interface Props {
@@ -65,8 +66,7 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
               return (
                 <div key={m.id} role="listitem" className={`sc-podium-slot p${i + 1}`}>
                   <div className="sc-figure">
-                    <span className="sc-head"><Avatar member={m} size={64} /></span>
-                    <PodiumFigure rank={(i + 1) as 1 | 2 | 3} />
+                    <Player3DImage className="sc-pod-lego" look={lookOf(m)} color={clubColorOf(m)} crest={crestOf(m)?.crest} number={m.number} pose={PODIUM_POSES[i]} bare trophy={i === 0} />
                   </div>
                   <div className="sc-step">
                     <span className="sc-medal">{i + 1}</span>

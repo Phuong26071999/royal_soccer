@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CharacterLook } from '../types';
 import { PlayerOpts, ThumbKind, thumbOf } from '../character3dClient';
 import { BACKDROPS, backdropUrl } from '../characterBackdrop';
-import { useStudioPrefs } from '../characterPrefs';
 import {
   ARMBANDS, ARMBAND_COLORS, BOOT_COLORS, COLLARS, EYE_COLORS, FACES, GLASSES, GLOVES, HAIR_CATALOG, HAIR_CATS, HAIR_COLORS, HAIR_PALETTE, HairCat, JERSEY_STYLES, PLATFORMS, stageOf, KIT_COLORS, POSES, SKIN_TONES,
   SLEEVE_TRIMS, TATTOOS, WRIST_COLORS, defaultLook, normalizeHex,
@@ -52,7 +51,7 @@ const ThumbCard = ({ kind, id, label, active, opts, patch, extra, tall, sub, sta
   const [url, setUrl] = useState<string | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
   const seen = useInView(ref);
-  const keyed = JSON.stringify([kind, id, patch, extra, opts.look.skin, opts.look.hairColor, opts.look.eyeColor, opts.look.primary, opts.look.secondary, opts.look.accent, opts.look.collar, opts.look.hair, opts.look.face, opts.look.jersey, opts.color, opts.crestSrc, opts.number, kind === 'pose' ? opts.look : '']);
+  const keyed = JSON.stringify([kind, id, patch, extra, opts.look.skin, opts.look.hairColor, opts.look.eyeColor, opts.look.primary, opts.look.secondary, opts.look.accent, opts.look.collar, opts.look.hair, opts.look.face, opts.look.jersey, opts.color, opts.crestSrc, opts.number, kind === 'pose' ? { ...opts.look, pose: '', platform: '', env: '' } : '']);
   useEffect(() => {
     if (!seen) return undefined;
     let alive = true;
@@ -166,7 +165,6 @@ const HairPicker = ({ look, opts, onPick, onReset }: { look: CharacterLook; opts
 /** Customisation panel of the 3D player: category pills, sections with visual option cards, colour swatches, reset and randomise. */
 const CharacterStudioPanel = ({ look, setLook, clubColor, crestSrc, number, memberId }: Props) => {
   const [cat, setCat] = useState<CategoryId>('look');
-  const [prefs, setPrefs] = useStudioPrefs();
   const [hexText, setHexText] = useState(look.hairColor);
   useEffect(() => { setHexText((t) => (normalizeHex(t) === look.hairColor ? t : look.hairColor)); }, [look.hairColor]);
   const opts: PlayerOpts = { look, color: clubColor, crestSrc, number };
@@ -308,7 +306,7 @@ const CharacterStudioPanel = ({ look, setLook, clubColor, crestSrc, number, memb
         {cat === 'pose' && (
           <Section title="Tư thế" icon="bx-run">
             <div className="sc-th-grid pose" role="radiogroup" aria-label="Tư thế">
-              {POSES.map((p) => <ThumbCard key={p.id} kind="pose" id={p.id} label={p.label} tall active={prefs.pose === p.id} opts={opts} extra={{ pose: p.id, time: p.time }} onPick={() => setPrefs({ pose: p.id })} />)}
+              {POSES.map((p) => <ThumbCard key={p.id} kind="pose" id={p.id} label={p.label} tall active={stageOf(look).pose === p.id} opts={opts} extra={{ pose: p.id, time: p.time }} onPick={() => set('pose', p.id)} />)}
             </div>
             <p className="sc-muted sc-studio-note">Các hoạt cảnh chạy nhẹ trong khung xem, dùng nút Tạm dừng để giữ nguyên.</p>
           </Section>

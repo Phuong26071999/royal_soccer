@@ -57,6 +57,8 @@ export const POSES = [
   { id: 'captain', label: 'Đội trưởng', time: 0 },
   { id: 'keeper', label: 'Thủ môn', time: 0.2 },
 ];
+/** Poses used on the podium (not offered in the studio). */
+export const PODIUM_POSES = ['idle', 'idle', 'idle'] as const;
 export const JERSEY_STYLES = ['Trơn', 'Sọc dọc', 'Sọc ngang', 'Sọc chéo', 'Chuyển màu', 'Họa tiết', 'Nửa áo', 'Cổ điển', 'Hiện đại'];
 export const COLLARS = ['Cổ V', 'Cổ tròn', 'Cổ polo'];
 export const SLEEVE_TRIMS = ['Không viền', 'Viền tay', 'Viền đôi'];
@@ -105,7 +107,8 @@ export function defaultLook(id: string): CharacterLook {
 export const PLATFORMS = ['led', 'grass', 'plain'] as const;
 export const ENVS = ['stadium', 'studio', 'pitch', 'night', 'locker', 'none'] as const;
 /** The base and background of a player (each member keeps their own). */
-export const stageOf = (look: { platform?: string; env?: string }): { platform: (typeof PLATFORMS)[number]; env: (typeof ENVS)[number] } => ({
+export const stageOf = (look: { platform?: string; env?: string; pose?: string }): { platform: (typeof PLATFORMS)[number]; env: (typeof ENVS)[number]; pose: string } => ({
+  pose: POSES.some((p) => p.id === look.pose) ? (look.pose as string) : 'ballControl',
   platform: (PLATFORMS as readonly string[]).includes(look.platform || '') ? (look.platform as (typeof PLATFORMS)[number]) : 'led',
   env: (ENVS as readonly string[]).includes(look.env || '') ? (look.env as (typeof ENVS)[number]) : 'stadium',
 });

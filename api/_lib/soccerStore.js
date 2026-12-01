@@ -154,6 +154,7 @@ function characterLook(v) {
     jersey: idx(v.jersey, 8) ? v.jersey : 8, collar: idx(v.collar, 2) ? v.collar : 0, sleeve: idx(v.sleeve, 2) ? v.sleeve : 1,
     primary: opt(v.primary), secondary: opt(v.secondary), accent: opt(v.accent), shorts: opt(v.shorts), socks: opt(v.socks), boots: opt(v.boots),
     armband: idx(v.armband, 3) ? v.armband : 0, wristband: opt(v.wristband), gloves: idx(v.gloves, 2) ? v.gloves : 0,
+    pose: ['idle', 'ready', 'ballControl', 'hips', 'crossed', 'run', 'dribble', 'shoot', 'celebrate', 'captain', 'keeper'].includes(v.pose) ? v.pose : 'ballControl',
     platform: ['led', 'grass', 'plain'].includes(v.platform) ? v.platform : 'led',
     env: ['stadium', 'studio', 'pitch', 'night', 'locker', 'none'].includes(v.env) ? v.env : 'stadium' };
 }
@@ -225,6 +226,39 @@ function parseFund(f, i, knownId) {
   };
 }
 
+/** One member, validated (shared by the full state save and the per-member update). */
+function parseMember(m, i) {
+  if (!isObj(m)) fail(`members[${i}] is invalid`);
+  const memberId = id(m.id, `members[${i}].id`);
+  // Older saves may still carry a "role" field; it is no longer used and is dropped here.
+  return {
+    id: memberId,
+    name: str(m.name, 60, `members[${i}].name`),
+    number: shirtNumber(m.number, `members[${i}].number`),
+    tier: int(m.tier, 1, 5, `members[${i}].tier`),
+    goals: int(m.goals, 0, 9999, `members[${i}].goals`),
+    assists: m.assists === undefined || m.assists === null ? 0 : int(m.assists, 0, 9999, `members[${i}].assists`),
+    avatar: avatarUrl(m.avatar, `members[${i}].avatar`),
+    club: typeof m.club === 'string' && /^[a-z0-9-]{1,30}$/.test(m.club) ? m.club : '',
+    clubName: typeof m.clubName === 'string' ? m.clubName.trim().slice(0, 40) : '',
+    clubLogo: avatarUrl(m.clubLogo, `members[${i}].clubLogo`),
+    avatarShape: ['circle', 'rounded', 'square', 'hex'].includes(m.avatarShape) ? m.avatarShape : '',
+    character: characterLook(m.character),
+    clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
+  };
+}
+
+/** Fields the per-member update may change (never the id). */
+const MEMBER_FIELDS = ['name', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
+
+/** Applies a partial change to one member and returns the validated member. Throws ValidationError for bad values. */
+function applyMemberPatch(existing, patch) {
+  if (!isObj(patch)) fail('patch must be an object');
+  const next = { ...existing };
+  for (const key of MEMBER_FIELDS) if (Object.prototype.hasOwnProperty.call(patch, key)) next[key] = patch[key];
+  return parseMember(next, 0);
+}
+
 /** Returns a clean copy of the client's state or throws ValidationError. */
 function validateState(input) {
   if (!isObj(input)) fail('state must be an object');
@@ -233,26 +267,10 @@ function validateState(input) {
   if (!Array.isArray(members) || members.length > LIMITS.members) fail('members must be an array');
   const memberIds = new Set();
   const cleanMembers = members.map((m, i) => {
-    if (!isObj(m)) fail(`members[${i}] is invalid`);
-    const memberId = id(m.id, `members[${i}].id`);
-    if (memberIds.has(memberId)) fail(`members[${i}].id is duplicated`);
-    memberIds.add(memberId);
-    // Older saves may still carry a "role" field; it is no longer used and is dropped here.
-    return {
-      id: memberId,
-      name: str(m.name, 60, `members[${i}].name`),
-      number: shirtNumber(m.number, `members[${i}].number`),
-      tier: int(m.tier, 1, 5, `members[${i}].tier`),
-      goals: int(m.goals, 0, 9999, `members[${i}].goals`),
-      assists: m.assists === undefined || m.assists === null ? 0 : int(m.assists, 0, 9999, `members[${i}].assists`),
-      avatar: avatarUrl(m.avatar, `members[${i}].avatar`),
-      club: typeof m.club === 'string' && /^[a-z0-9-]{1,30}$/.test(m.club) ? m.club : '',
-      clubName: typeof m.clubName === 'string' ? m.clubName.trim().slice(0, 40) : '',
-      clubLogo: avatarUrl(m.clubLogo, `members[${i}].clubLogo`),
-      avatarShape: ['circle', 'rounded', 'square', 'hex'].includes(m.avatarShape) ? m.avatarShape : '',
-      character: characterLook(m.character),
-      clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
-    };
+    const clean = parseMember(m, i);
+    if (memberIds.has(clean.id)) fail(`members[${i}].id is duplicated`);
+    memberIds.add(clean.id);
+    return clean;
   });
   const knownId = (v, field) => {
     const s = id(v, field);
@@ -393,6 +411,6 @@ async function saveState(state, env = process.env) {
 }
 
 module.exports = {
-  ValidationError, validateState, loadState, saveState, getBackend,
+  ValidationError, validateState, applyMemberPatch, loadState, saveState, getBackend,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
 };

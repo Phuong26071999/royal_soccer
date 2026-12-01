@@ -35,10 +35,10 @@ if (typeof window !== 'undefined' && !(conn && (conn.saveData || /(^|-)2g$/.test
 const cache = new Map<string, string>();
 let queue: Promise<unknown> = Promise.resolve();
 
-const keyOf = (o: PlayerOpts, x: StillExtra) => JSON.stringify([o.look, o.color, o.crestSrc || '', o.number, x.pose || '', x.platform || '']);
+const keyOf = (o: PlayerOpts, x: StillExtra) => JSON.stringify([o.look, o.color, o.crestSrc || '', o.number, x.pose || '', x.platform || '', x.trophy ? 1 : 0, x.ball === false ? 0 : 1, x.straight ? 1 : 0]);
 
 /** Optional pose and base (platform) of a card picture: the same ones the 3D viewer shows. */
-export interface StillExtra { pose?: string; platform?: string }
+export interface StillExtra { pose?: string; platform?: string; trophy?: boolean; /** false = no football (default true) */ ball?: boolean; /** true = facing the camera, no ground shadow (podium) */ straight?: boolean }
 
 /** Still image of the 3D player (cached). Renders one after another on a shared WebGL context. null when 3D is unavailable. */
 export function snapshotOf(opts: PlayerOpts, extra: StillExtra = {}): Promise<string | null> {
@@ -49,7 +49,7 @@ export function snapshotOf(opts: PlayerOpts, extra: StillExtra = {}): Promise<st
     const again = cache.get(key);
     if (again) return again;
     const lib = await loadCharacter3d();
-    const url: string = await lib.snapshot({ ...opts, name: undefined }, { pose: extra.pose || 'idle', platform: extra.platform || '', focus: undefined, ...(extra.platform ? { width: 400, height: 400 } : {}) });
+    const url: string = await lib.snapshot({ ...opts, name: undefined }, { pose: extra.pose || 'idle', platform: extra.platform || '', focus: undefined, trophy: Boolean(extra.trophy), ball: extra.ball !== false, shadow: !extra.straight, ...(extra.straight ? { yaw: 0 } : {}), ...(extra.platform ? { width: 400, height: 400 } : extra.trophy ? { width: 420, height: 520 } : {}) });
     cache.set(key, url);
     return url;
   });
@@ -71,7 +71,7 @@ function relevant(kind: ThumbKind, o: PlayerOpts, patch: Partial<CharacterLook>)
     case 'shorts': return [l.shorts, l.primary || o.color, l.accent];
     case 'socks': return [l.socks, l.primary || o.color, l.secondary];
     case 'boots': return [l.boots, l.secondary, l.primary || o.color];
-    default: return [l, o.color, o.crestSrc, o.number];
+    default: { const { pose, platform, env, ...body } = l; void pose; void platform; void env; return [body, o.color, o.crestSrc, o.number]; } // the stage never changes a pose picture
   }
 }
 

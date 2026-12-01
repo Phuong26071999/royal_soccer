@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PlayerOpts, loadCharacter3d } from '../character3dClient';
 import { backdropUrl } from '../characterBackdrop';
-import { useStudioPrefs } from '../characterPrefs';
 import { stageOf } from '../character';
 
 interface Controller {
@@ -45,14 +44,11 @@ const CharacterViewer = ({ inline = false, onClose, ...opts }: Props) => {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [spinning, setSpinning] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [prefs] = useStudioPrefs();
   const st = stageOf(opts.look);
   const stageRef = useRef(st);
   stageRef.current = st;
   const optsRef = useRef<PlayerOpts>(opts);
   optsRef.current = opts;
-  const prefsRef = useRef(prefs);
-  prefsRef.current = prefs;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -64,7 +60,7 @@ const CharacterViewer = ({ inline = false, onClose, ...opts }: Props) => {
     if (!canvas) return undefined;
     const reduced = reducedMotion();
     loadCharacter3d()
-      .then((lib) => lib.createViewer(canvas, optsRef.current, { pose: prefsRef.current.pose, spin: !inline, reducedMotion: reduced }))
+      .then((lib) => lib.createViewer(canvas, optsRef.current, { pose: stageRef.current.pose, spin: !inline, reducedMotion: reduced }))
       .then((v: Controller) => {
         if (!alive) { v.dispose(); return; }
         handle = v;
@@ -101,7 +97,7 @@ const CharacterViewer = ({ inline = false, onClose, ...opts }: Props) => {
   }, [key, status]);
 
   // pose and platform come from the shared studio preferences
-  useEffect(() => { if (ctl.current) ctl.current.setPose(prefs.pose); }, [prefs.pose, status]);
+  useEffect(() => { if (ctl.current) ctl.current.setPose(st.pose); }, [st.pose, status]);
   useEffect(() => { if (ctl.current) ctl.current.setPlatform(st.platform); }, [st.platform, status]);
 
   const act = (fn: (c: Controller) => void) => () => { if (ctl.current) fn(ctl.current); };

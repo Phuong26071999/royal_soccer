@@ -194,6 +194,16 @@ function parseFund(f, i, knownId) {
     if (!Array.isArray(ids)) fail(`${at}.payments.${month} must be an array`);
     payments[month] = [...new Set(ids.map((v, k) => knownId(v, `${at}.payments.${month}[${k}]`)))];
   });
+  // members who said they paid and wait for the admin to confirm (set by the Zalo bot): month -> ids
+  const pending = {};
+  const isKnown = (v) => { try { knownId(v, 'pending'); return true; } catch (e) { return false; } };
+  if (isObj(f.pending)) {
+    Object.entries(f.pending).slice(0, LIMITS.months).forEach(([month, ids]) => {
+      if (!/^d{4}-(0[1-9]|1[0-2])$/.test(month) || !Array.isArray(ids)) return;
+      const list = [...new Set(ids.filter((v) => typeof v === 'string' && isKnown(v)))].filter((v) => !payments[month] || !payments[month].includes(v));
+      if (list.length) pending[month] = list;
+    });
+  }
   if (!Array.isArray(f.expenses) || f.expenses.length > LIMITS.expenses) fail(`${at}.expenses is invalid`);
   const expenses = f.expenses.map((e, k) => {
     if (!isObj(e)) fail(`${at}.expenses[${k}] is invalid`);
@@ -223,6 +233,7 @@ function parseFund(f, i, knownId) {
     ...(closedAt ? { closedAt } : {}),
     fee: int(f.fee, 0, 100000000, `${at}.fee`),
     payments,
+    ...(Object.keys(pending).length ? { pending } : {}),
     expenses,
   };
 }

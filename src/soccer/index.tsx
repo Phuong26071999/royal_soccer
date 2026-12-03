@@ -38,6 +38,15 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ];
 // The PIN lives in memory only: a reload (or closing the tab) locks the fund again.
 
+/** Removes one member from a fund's waiting list of a month (and drops empty months / the whole map). */
+function withoutPending(pending: Fund["pending"], month: string, memberId: string): Fund["pending"] {
+  if (!pending || !pending[month]) return pending;
+  const left = pending[month].filter((id) => id !== memberId);
+  const next = { ...pending };
+  if (left.length) next[month] = left; else delete next[month];
+  return Object.keys(next).length ? next : undefined;
+}
+
 const SoccerPage = () => {
   const [theme, setTheme] = useTheme();
   const [data, setData] = useState<SoccerState | null>(null);
@@ -229,8 +238,18 @@ const SoccerPage = () => {
         : [...ids, memberId];
       const payments = { ...f.payments, [month]: nextIds };
       if (!nextIds.length) delete payments[month];
-      return { ...f, payments };
+      return { ...f, payments, pending: withoutPending(f.pending, month, memberId) };
     });
+
+  /** Admin confirms a member who said they paid: they move from "waiting" to the paid list. */
+  const confirmPending = (fundId: string, memberId: string, month: string) =>
+    updateOneFund(fundId, (f) => {
+      const ids = f.payments[month] || [];
+      return { ...f, payments: { ...f.payments, [month]: ids.includes(memberId) ? ids : [...ids, memberId] }, pending: withoutPending(f.pending, month, memberId) };
+    });
+
+  const rejectPending = (fundId: string, memberId: string, month: string) =>
+    updateOneFund(fundId, (f) => ({ ...f, pending: withoutPending(f.pending, month, memberId) }));
 
   const today = () => {
     const d = new Date();
@@ -462,6 +481,8 @@ const SoccerPage = () => {
             onUnlock={() => setPinOpen(true)}
             onLock={lock}
             onTogglePaid={togglePaid}
+            onConfirmPending={confirmPending}
+            onRejectPending={rejectPending}
             onSetFee={(fundId, fee) => {
               updateOneFund(fundId, (f) => ({ ...f, fee }));
               notify("Đã cập nhật tiền quỹ.");

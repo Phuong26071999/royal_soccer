@@ -88,6 +88,8 @@ export interface Fund {
   fee: number;
   /** "YYYY-MM" -> ids of members who paid that month. */
   payments: Record<string, string[]>;
+  /** "YYYY-MM" -> ids of members who said they paid (via the Zalo bot) and wait for the admin to confirm. */
+  pending?: Record<string, string[]>;
   expenses: Expense[];
 }
 

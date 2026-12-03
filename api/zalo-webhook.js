@@ -23,7 +23,7 @@ const { hitLimit } = require('./_lib/rateLimit');
 const { sendText } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
-const { paidIntent, recordPaid } = require('./_lib/zaloFund');
+const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
@@ -40,10 +40,11 @@ function secretOk(req) {
 }
 
 /**
- * "@Bot 7 đã đóng quỹ": adds the member (by shirt number or name) to the paid list of this month in the open fund.
+ * "@Bot 7 đã đóng quỹ": a member (shirt number or exact name) is added as WAITING in the open fund; only the admin
+ * (Zalo name "Hoàng Phương", see zaloFund.js) can confirm, which moves them to the paid list ("@Bot xác nhận", "@Bot xác nhận 7").
  * Only accepted from the group chat the bot is set up for (ZALO_GROUP_CHAT_ID), and rate limited.
  */
-async function recordFundPayment(body, message, deps) {
+async function recordFundPayment(body, message, deps, confirming) {
   const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
   const chatId = str(message.chat && message.chat.id, 100);
   if (!group || chatId !== group) return 'Mình chỉ ghi nhận đóng quỹ trong nhóm chính thôi nha.';
@@ -53,7 +54,8 @@ async function recordFundPayment(body, message, deps) {
   if (!limit.allowed) return 'Mình vừa ghi nhận khá nhiều lượt rồi, đợi một lát rồi thử lại nha.';
   try {
     const state = await (deps.loadState || loadState)();
-    const out = recordPaid(state, body, { senderName: message.from && message.from.display_name, now: deps.now, websiteUrl: siteUrl() });
+    const opts = { admin: isAdminSender(message.from), now: deps.now, websiteUrl: siteUrl(), adminName: (process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT };
+    const out = (confirming ? confirmPending : recordPaid)(state, body, opts);
     if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     return out.reply;
   } catch (err) {
@@ -85,9 +87,18 @@ async function handleEvent(event, deps = {}) {
   const first = await dedupe(messageId);
   if (!first.allowed) return null;
 
+  // "@Bot id": the Zalo API has no member list, so each person can ask the bot for their own id
+  const { command } = parse(text);
+  if (['id', 'idcuatoi', 'idzalo', 'zaloid', 'toiid', 'myid'].includes(command)) {
+    const who = str(from.display_name, 80) || 'Bạn';
+    return { chatId, text: `🆔 ${who}
+Zalo ID: ${str(from.id, 100) || '(không có)'}` };
+  }
+
   // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
   const { body } = parse(text);
-  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps) };
+  if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
+  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
 
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
   return reply ? { chatId, text: reply } : null;

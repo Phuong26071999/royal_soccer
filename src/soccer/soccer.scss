@@ -1745,3 +1745,8 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
     i { position: relative; } }
 .sc-figure { margin-bottom: -1.4rem; }
 @media (prefers-reduced-motion: reduce) { .sc-fig-loading::before { animation: none; } }
+
+/* fund: members waiting for the admin to confirm (they said on Zalo that they paid) */
+.sc-waiting { box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .45); margin-bottom: 1.2rem;
+    h3 i { color: $accent; } .sc-muted { margin: 0 0 .8rem; font-size: 1.25rem; } }
+.sc-wait-tag { margin-left: .8rem; padding: .15rem .8rem; border-radius: 99rem; font-size: 1.1rem; font-weight: 600; color: $accent; background: rgba(var(--sc-accent-rgb), .14); white-space: nowrap; }

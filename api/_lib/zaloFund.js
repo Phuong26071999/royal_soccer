@@ -1,59 +1,93 @@
 'use strict';
 
 /**
- * "Đã đóng quỹ" from Zalo: when someone tags the bot with a shirt number or a member name plus "đã đóng quỹ"
- * ("@Bot David Truong 7 đã đóng quỹ", "@Bot Hùng, Nam đóng quỹ rồi", "@Bot tôi đã đóng quỹ"), that member is added
- * to the paid list of the current month in the open fund. Pure functions: the webhook loads and saves the state.
+ * "Đã đóng quỹ" from Zalo, with an admin check.
  *
- * Questions ("Hùng đóng quỹ chưa", "ai đã đóng quỹ?") are NOT matched: they keep their normal answers.
+ *  - Anyone in the group: "@Bot 7 đã đóng quỹ" / "@Bot Hùng đã đóng quỹ" (shirt number or exact member name).
+ *      no name/number            -> the bot asks for it
+ *      a name/number that is not in the member list -> the bot asks for the exact one
+ *      exact match               -> the member is added as WAITING (fund.pending[month]) until the admin confirms
+ *  - Only the admin (Zalo display name "Hoàng Phương", or the ids in ZALO_ADMIN_IDS) can confirm:
+ *      "@Bot xác nhận" (everyone waiting), "@Bot xác nhận 7", or simply "@Bot 7 đã đóng quỹ" -> added to the paid list.
+ *
+ * Pure functions: the webhook loads and saves the state. Questions ("Hùng đóng quỹ chưa", "ai đã đóng quỹ?")
+ * are never matched; they keep their normal answers.
  */
 
 const { norm, findMembers } = require('./zaloData');
 
 const MAX_PEOPLE = 10;
+const ADMIN_DEFAULT = 'Hoàng Phương';
+
+/** Words that say "paid", "please", "ok"…: they are not part of a name. */
+const STOP = new Set((
+  'toi minh em tui ban than da dong nop chuyen khoan quy tien roi xong vua nhe nha nhen a ah ak oi cho gui thang nam nay luon voi va la cua '
+  + 'anh chi mn moi nguoi ca nhom admin xin ok vang day do hom qua sang chieu k nghin ngan tr trieu d vnd vn bot david truong '
+  + 'xac nhan duyet confirm tat het all giup lam on cam sao the nao dung gi do cai ay kia nua cung'
+).split(' '));
+
+/** Is the sender the admin? ZALO_ADMIN_IDS (comma separated Zalo ids) wins when set, otherwise the display name. */
+function isAdminSender(from) {
+  const ids = (process.env.ZALO_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (ids.length) return ids.includes(String((from && from.id) || ''));
+  // accents, case and spaces are ignored: "Hoàng Phương", "Hoang Phuong" and "Hoangphuong" are the same name
+  const flat = (v) => norm(v).replace(/ /g, '');
+  return Boolean(from && flat(from.display_name) === flat(process.env.ZALO_ADMIN_NAME || ADMIN_DEFAULT));
+}
+
+const questionLike = (raw, input) => raw.includes('?') || /\b(chua|khong|ko|ai|nao|bao nhieu|may|sao|the nao)\b/.test(input);
 
 /** Statement "has paid" (not a question). `body` is the message without the bot mention. */
 function paidIntent(body) {
   const raw = String(body || '');
-  if (raw.includes('?')) return false;
   const input = norm(raw);
-  if (!input) return false;
-  if (/\b(chua|khong|ko|ai|nao|bao nhieu|may|sao|the nao|gi)\b/.test(input)) return false;
+  if (!input || questionLike(raw, input)) return false;
   return /\b(da|vua|xong)\s+(dong|nop|chuyen)\b/.test(input)
     || /\b(dong|nop|chuyen)\s+(tien\s+)?quy\b/.test(input)
     || /\b(dong|nop|chuyen khoan)\s+(roi|xong)\b/.test(input);
 }
 
-/** Shirt numbers mentioned in the text, ignoring months ("tháng 12") and amounts ("200k", "100.000đ"). */
-function numbersIn(input) {
-  const cleaned = input
+/** "xác nhận ..." / "duyệt ..." (the admin confirming what is waiting). */
+function confirmIntent(body) {
+  const raw = String(body || '');
+  const input = norm(raw);
+  return Boolean(input) && !raw.includes('?') && /\b(xac nhan|duyet|confirm)\b/.test(input);
+}
+
+/** Remove months and money amounts, so "tháng 12" or "200k" are never read as shirt numbers or names. */
+function cleaned(input) {
+  return input
     .replace(/\bthang\s+\d+(\s+nam\s+\d+)?/g, ' ')
     .replace(/\bnam\s+\d{4}\b/g, ' ')
     .replace(/\b\d+\s*(k|nghin|ngan|tr|trieu|d|dong|vnd)\b/g, ' ');
-  return [...cleaned.matchAll(/\b\d{1,2}\b/g)].map((m) => Number(m[0]));
 }
 
-const selfRef = (input) => /\b(toi|minh|em|tui|ban than)\b/.test(input);
+/** Shirt numbers mentioned in the text. */
+function numbersIn(input) {
+  return [...cleaned(input).matchAll(/\b\d{1,2}\b/g)].map((m) => Number(m[0]));
+}
 
-/** Who the message is about: { members, ambiguous?, selfUnknown? }. */
-function targetsOf(state, body, senderName) {
+/**
+ * What the message points at: { members, ambiguous, unknown: [words], hasName }.
+ * unknown = words/numbers that look like a name or number but match nobody in the member list.
+ */
+function targetsOf(state, body) {
   const input = norm(body);
   const byId = new Map();
-  for (const n of numbersIn(input)) {
+  const explained = new Set();
+  const nums = numbersIn(input);
+  for (const n of nums) {
     const m = state.members.find((x) => x.number === n);
-    if (m) byId.set(m.id, m);
+    if (m) { byId.set(m.id, m); explained.add(String(n)); }
   }
   const named = findMembers(state, input);
-  // Several members with the same given name and none picked by number: ask which one.
   const given = (m) => norm(m.name).split(' ').pop();
   const ambiguous = named.length > 1 && named.every((m) => given(m) === given(named[0])) && !named.some((m) => byId.has(m.id)) ? named : null;
   if (!ambiguous) named.forEach((m) => byId.set(m.id, m));
-  let selfUnknown = false;
-  if (!byId.size && !ambiguous && selfRef(input)) {
-    const me = senderName ? findMembers(state, norm(senderName)) : [];
-    if (me.length === 1) byId.set(me[0].id, me[0]); else selfUnknown = true;
-  }
-  return { members: [...byId.values()].slice(0, MAX_PEOPLE), ambiguous, selfUnknown };
+  (ambiguous || named).forEach((m) => norm(m.name).split(' ').forEach((w) => explained.add(w)));
+  const words = cleaned(input).split(' ').filter(Boolean);
+  const unknown = words.filter((w) => !STOP.has(w) && !explained.has(w) && (/^\d{1,2}$/.test(w) || w.length >= 2));
+  return { members: [...byId.values()].slice(0, MAX_PEOPLE), ambiguous, unknown: [...new Set(unknown)] };
 }
 
 const vnMonth = (now) => new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 7);
@@ -65,39 +99,97 @@ function currentFund(state) {
   return (state.funds || []).filter((f) => f.status === 'open').sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)))[0];
 }
 
+const replaceFund = (state, fund, patch) => ({ ...state, funds: state.funds.map((f) => (f.id === fund.id ? { ...f, ...patch } : f)) });
+const withoutId = (map, month, ids) => {
+  const left = ((map || {})[month] || []).filter((id) => !ids.includes(id));
+  const next = { ...(map || {}) };
+  if (left.length) next[month] = left; else delete next[month];
+  return next;
+};
+
+const ASK_INFO = 'Bạn hãy điền thông tin tên hoặc số áo để hoàn thành cập nhật đóng quỹ nha 🙏\nVí dụ: “@Bot David Truong 7 đã đóng quỹ” hoặc “@Bot David Truong Hùng đã đóng quỹ”.';
+const askExact = (unknown) => `Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào trong danh sách. Bạn nhập chính xác tên hoặc số áo (đúng như trên website) thì mình mới cập nhật được nha 🙏`;
+const askWhich = (list) => `Có ${list.length} bạn trùng tên: ${list.map(label).join(', ')}. Bạn nhập số áo hoặc họ tên đầy đủ giúp mình nha 🙏`;
+const NO_FUND = '💰 Hiện chưa có quỹ nào đang mở nên mình chưa ghi nhận được. Tạo quỹ trên website trước nha.';
+
 /**
- * Records the payments. Returns { reply, state } where state is the new saved state, or null when nothing changed
- * (already paid, unknown person, no open fund).
+ * A member says "đã đóng quỹ". Returns { reply, state } (state = new data to save, or null when nothing changes).
+ * Admin: the members go straight to the paid list. Everyone else: they are added as waiting for the admin.
  */
-function recordPaid(state, body, { senderName = '', now = Date.now(), websiteUrl = '' } = {}) {
+function recordPaid(state, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
   const fund = currentFund(state);
-  if (!fund) return { reply: '💰 Hiện chưa có quỹ nào đang mở nên mình chưa ghi nhận được. Tạo quỹ trên website trước nha.', state: null };
-  const { members, ambiguous, selfUnknown } = targetsOf(state, body, senderName);
-  if (ambiguous) {
-    return { reply: `Có ${ambiguous.length} bạn trùng tên: ${ambiguous.map(label).join(', ')}. Bạn ghi số áo hoặc họ tên đầy đủ giúp mình nha 🙏`, state: null };
-  }
-  if (selfUnknown) {
-    return { reply: `Mình chưa nhận ra bạn trong danh sách (tên Zalo “${senderName || '?'}” khác tên trên web). Bạn ghi số áo hoặc tên, ví dụ “@Bot 7 đã đóng quỹ” nha.`, state: null };
-  }
-  if (!members.length) {
-    return { reply: 'Mình chưa tìm thấy thành viên nào. Bạn ghi số áo hoặc tên trong danh sách, ví dụ “@Bot 7 đã đóng quỹ” hoặc “@Bot Hùng đã đóng quỹ” nha 🙏', state: null };
-  }
+  if (!fund) return { reply: NO_FUND, state: null };
+  const { members, ambiguous, unknown } = targetsOf(state, body);
+  if (ambiguous) return { reply: askWhich(ambiguous), state: null };
+  if (!members.length) return { reply: unknown.length ? askExact(unknown) : ASK_INFO, state: null };
+
   const month = vnMonth(now);
   const paid = new Set((fund.payments || {})[month] || []);
-  const added = members.filter((m) => !paid.has(m.id));
-  const already = members.filter((m) => paid.has(m.id));
+  const waiting = new Set((fund.pending || {})[month] || []);
   const lines = [];
-  if (added.length) {
-    lines.push(`✅ Đã ghi nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...added.map((m) => `• ${label(m)}`));
+  let next = null;
+
+  if (admin) {
+    const add = members.filter((m) => !paid.has(m.id));
+    const already = members.filter((m) => paid.has(m.id));
+    if (add.length) {
+      lines.push(`✅ Đã ghi nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
+      const ids = add.map((m) => m.id);
+      next = replaceFund(state, fund, { payments: { ...(fund.payments || {}), [month]: [...paid, ...ids] }, pending: withoutId(fund.pending, month, ids) });
+    }
+    if (already.length) lines.push(`ℹ️ ${add.length ? 'Đã có sẵn trong danh sách đã đóng' : `Đã có trong danh sách đã đóng ${monthText(month)}`}: ${already.map(label).join(', ')}`);
+  } else {
+    const add = members.filter((m) => !paid.has(m.id) && !waiting.has(m.id));
+    const already = members.filter((m) => paid.has(m.id));
+    const queued = members.filter((m) => waiting.has(m.id));
+    if (add.length) {
+      lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
+      next = replaceFund(state, fund, { pending: { ...(fund.pending || {}), [month]: [...waiting, ...add.map((m) => m.id)] } });
+    }
+    if (queued.length) lines.push(`ℹ️ Đang chờ admin xác nhận từ trước: ${queued.map(label).join(', ')}`);
+    if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng ${monthText(month)}: ${already.map(label).join(', ')}`);
   }
-  if (already.length) {
-    lines.push(`ℹ️ ${added.length ? 'Đã có sẵn trong danh sách đã đóng' : `Đã có trong danh sách đã đóng ${monthText(month)}`}: ${already.map(label).join(', ')}`);
-  }
-  if (added.length && websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
-  const next = added.length
-    ? { ...state, funds: state.funds.map((f) => (f.id === fund.id ? { ...f, payments: { ...(f.payments || {}), [month]: [...paid, ...added.map((m) => m.id)] } } : f)) }
-    : null;
+  if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào, bạn nhập chính xác tên hoặc số áo giúp mình nha.`);
+  if (next && websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
   return { reply: lines.join('\n'), state: next };
 }
 
-module.exports = { paidIntent, recordPaid, targetsOf, numbersIn };
+/**
+ * The admin confirms what is waiting: "xác nhận" (all), "xác nhận 7", "xác nhận Hùng".
+ * Anyone else is told that only the admin can.
+ */
+function confirmPending(state, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
+  if (!admin) return { reply: `Chỉ admin ${adminName} mới xác nhận đóng quỹ được nha 🙏`, state: null };
+  const fund = currentFund(state);
+  if (!fund) return { reply: NO_FUND, state: null };
+  const { members, ambiguous, unknown } = targetsOf(state, body);
+  if (ambiguous) return { reply: askWhich(ambiguous), state: null };
+  if (unknown.length && !members.length) return { reply: askExact(unknown), state: null };
+
+  const pendingMap = fund.pending || {};
+  const allPending = Object.entries(pendingMap).flatMap(([month, ids]) => ids.map((id) => ({ month, id })));
+  const picked = members.length
+    ? members.map((m) => ({ member: m, month: Object.keys(pendingMap).find((mo) => pendingMap[mo].includes(m.id)) || vnMonth(now) }))
+    : allPending.map(({ month, id }) => ({ member: state.members.find((m) => m.id === id), month })).filter((x) => x.member);
+  if (!picked.length) return { reply: 'Hiện không có yêu cầu đóng quỹ nào đang chờ xác nhận.', state: null };
+
+  const payments = { ...(fund.payments || {}) };
+  let pending = { ...pendingMap };
+  const done = [];
+  const already = [];
+  picked.forEach(({ member, month }) => {
+    const list = payments[month] || [];
+    if (list.includes(member.id)) already.push(member); else { payments[month] = [...list, member.id]; done.push({ member, month }); }
+    pending = withoutId(pending, month, [member.id]);
+  });
+  const lines = [];
+  if (done.length) {
+    lines.push(`✅ Đã xác nhận đóng quỹ (${fund.name}):`, ...done.map(({ member, month }) => `• ${label(member)} · ${monthText(month)}`));
+  }
+  if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng: ${already.map(label).join(', ')}`);
+  if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào.`);
+  if (done.length && websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
+  return { reply: lines.join('\n'), state: replaceFund(state, fund, { payments, pending }) };
+}
+
+module.exports = { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, ADMIN_DEFAULT };

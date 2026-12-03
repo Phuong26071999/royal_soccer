@@ -12,6 +12,9 @@ interface Props {
   onUnlock: () => void;
   onLock: () => void;
   onTogglePaid: (fundId: string, memberId: string, month: string) => void;
+  /** Admin confirms (or rejects) a member who said on Zalo that they paid. */
+  onConfirmPending: (fundId: string, memberId: string, month: string) => void;
+  onRejectPending: (fundId: string, memberId: string, month: string) => void;
   onSetFee: (fundId: string, fee: number) => void;
   onAddExpense: (fundId: string, expense: Expense) => void;
   onRemoveExpense: (fundId: string, expenseId: string) => void;
@@ -39,12 +42,14 @@ interface ViewProps {
   /** Can record payments and expenses (fund unlocked and the fund is still open). */
   canEdit: boolean;
   onTogglePaid: (memberId: string, month: string) => void;
+  onConfirmPending: (memberId: string, month: string) => void;
+  onRejectPending: (memberId: string, month: string) => void;
   onSetFee: (fee: number) => void;
   onAddExpense: (expense: Expense) => void;
   onRemoveExpense: (id: string) => void;
 }
 
-const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense }: ViewProps) => {
+const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onConfirmPending, onRejectPending, onSetFee, onAddExpense, onRemoveExpense }: ViewProps) => {
   const initialMonth = () => {
     if (fund.status === 'closed') {
       const last = Object.keys(fund.payments).sort().pop();
@@ -61,6 +66,8 @@ const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onA
   const paid = new Set(fund.payments[month] || []);
   const paidMembers = members.filter((m) => paid.has(m.id));
   const unpaidMembers = members.filter((m) => !paid.has(m.id));
+  const waitingIds = new Set((fund.pending || {})[month] || []);
+  const waitingMembers = unpaidMembers.filter((m) => waitingIds.has(m.id));
   // Totals assume the fund's fee applied to every recorded month.
   const { paidCount, totalIn, totalOut, balance } = fundTotals(fund);
   const monthExpenses = fund.expenses.filter((e) => e.date.startsWith(month));
@@ -114,13 +121,33 @@ const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onA
         <div className="sc-stat highlight"><small>Số dư quỹ</small><b>{formatMoney(balance)}</b></div>
       </div>
 
+      {waitingMembers.length > 0 && (
+        <div className="sc-panel sc-waiting">
+          <h3><i className="bx bx-time-five" aria-hidden="true"></i> Chờ xác nhận <small>{waitingMembers.length}</small></h3>
+          <p className="sc-muted">Các bạn này báo đã đóng quỹ qua Zalo. Admin xác nhận thì mới vào danh sách đã đóng.</p>
+          <ul className="sc-paylist">
+            {waitingMembers.map((m) => (
+              <li key={m.id}>
+                <Avatar member={m} size={30} /><span className="sc-grow">{m.name}</span>
+                {canEdit ? (
+                  <>
+                    <button type="button" className="sc-btn small" onClick={() => onConfirmPending(m.id, month)}><i className="bx bx-check" aria-hidden="true"></i>Xác nhận</button>
+                    <button type="button" className="sc-btn ghost small" onClick={() => onRejectPending(m.id, month)}>Từ chối</button>
+                  </>
+                ) : <span className="sc-wait-tag">Chờ admin xác nhận</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="sc-two">
         <div className="sc-panel">
           <h3>Chưa đóng <small>{unpaidMembers.length}</small></h3>
           <ul className="sc-paylist">
             {unpaidMembers.map((m) => (
               <li key={m.id}>
-                <Avatar member={m} size={30} /><span className="sc-grow">{m.name}</span>
+                <Avatar member={m} size={30} /><span className="sc-grow">{m.name}{waitingIds.has(m.id) && <span className="sc-wait-tag">chờ xác nhận</span>}</span>
                 {canEdit && <button type="button" className="sc-btn small" onClick={() => onTogglePaid(m.id, month)}>Đã đóng</button>}
               </li>
             ))}
@@ -276,7 +303,7 @@ const MonthBreakdown = ({ fund, memberCount }: { fund: Fund; memberCount: number
 /* ---------- tab ---------- */
 
 const FundTab = ({
-  state, isAdmin, lockState, onUnlock, onLock, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense,
+  state, isAdmin, lockState, onUnlock, onLock, onTogglePaid, onConfirmPending, onRejectPending, onSetFee, onAddExpense, onRemoveExpense,
   onCreateFund, onCloseFund, onReopenFund, onDeleteFund, onEditFund, onRemindFund,
 }: Props) => {
   const [view, setView] = useState<'open' | 'history'>('open');
@@ -360,6 +387,8 @@ const FundTab = ({
                   {expanded && (
                     <FundView fund={f} members={state.members} matches={state.matches} canEdit={isAdmin}
                       onTogglePaid={(memberId, month) => onTogglePaid(f.id, memberId, month)}
+                      onConfirmPending={(memberId, month) => onConfirmPending(f.id, memberId, month)}
+                      onRejectPending={(memberId, month) => onRejectPending(f.id, memberId, month)}
                       onSetFee={(fee) => onSetFee(f.id, fee)}
                       onAddExpense={(e) => onAddExpense(f.id, e)}
                       onRemoveExpense={(id) => onRemoveExpense(f.id, id)} />
@@ -402,7 +431,7 @@ const FundTab = ({
                   {open && (
                     <div className="sc-fund-detail">
                       <MonthBreakdown fund={f} memberCount={state.members.length} />
-                      <FundView fund={f} members={state.members} matches={state.matches} canEdit={false} onTogglePaid={() => undefined} onSetFee={() => undefined} onAddExpense={() => undefined} onRemoveExpense={() => undefined} />
+                      <FundView fund={f} members={state.members} matches={state.matches} canEdit={false} onTogglePaid={() => undefined} onConfirmPending={() => undefined} onRejectPending={() => undefined} onSetFee={() => undefined} onAddExpense={() => undefined} onRemoveExpense={() => undefined} />
                     </div>
                   )}
                   {isAdmin && (

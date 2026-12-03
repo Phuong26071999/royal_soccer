@@ -70,6 +70,8 @@ export interface Expense {
   date: string;
   note: string;
   amount: number;
+  /** Set when the expense was taken from a match's costs (stops it being deducted twice). */
+  matchId?: string;
 }
 
 export interface Fund {

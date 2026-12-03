@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Expense, Fund, Member, SoccerState } from '../types';
-import { formatMoney, fundTotals, monthKey, monthLabel, randomId } from '../utils';
+import { Expense, Fund, Match, Member, SoccerState } from '../types';
+import { formatMoney, fundTotals, matchCostTotal, monthKey, monthLabel, randomId } from '../utils';
 import Avatar from './Avatar';
 import MoneyInput from './MoneyInput';
 
@@ -35,6 +35,7 @@ const fmtDate = (value?: string) => (value ? value.split('-').reverse().join('/'
 interface ViewProps {
   fund: Fund;
   members: Member[];
+  matches: Match[];
   /** Can record payments and expenses (fund unlocked and the fund is still open). */
   canEdit: boolean;
   onTogglePaid: (memberId: string, month: string) => void;
@@ -43,7 +44,7 @@ interface ViewProps {
   onRemoveExpense: (id: string) => void;
 }
 
-const FundView = ({ fund, members, canEdit, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense }: ViewProps) => {
+const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense }: ViewProps) => {
   const initialMonth = () => {
     if (fund.status === 'closed') {
       const last = Object.keys(fund.payments).sort().pop();
@@ -63,6 +64,15 @@ const FundView = ({ fund, members, canEdit, onTogglePaid, onSetFee, onAddExpense
   // Totals assume the fund's fee applied to every recorded month.
   const { paidCount, totalIn, totalOut, balance } = fundTotals(fund);
   const monthExpenses = fund.expenses.filter((e) => e.date.startsWith(month));
+  // matches of this month that have costs and were not deducted from this fund yet
+  const taken = new Set(fund.expenses.map((e) => e.matchId));
+  const matchOptions = matches
+    .filter((m) => m.date.startsWith(month) && matchCostTotal(m) > 0 && !taken.has(m.id))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const takeMatch = (m: Match) => onAddExpense({
+    id: randomId(), matchId: m.id, date: m.date.slice(0, 10), amount: matchCostTotal(m),
+    note: `Trận ${fmtDate(m.date.slice(0, 10))}${m.location ? ` · ${m.location}` : ''}`.slice(0, 120),
+  });
   const percent = members.length ? Math.round((paidMembers.length / members.length) * 100) : 0;
 
   const submitExpense = (e: React.FormEvent) => {
@@ -146,6 +156,22 @@ const FundView = ({ fund, members, canEdit, onTogglePaid, onSetFee, onAddExpense
             ))}
           </ul>
         ) : <p className="sc-muted">Chưa có khoản chi nào trong tháng.</p>}
+
+        {canEdit && matchOptions.length > 0 && (
+          <div className="sc-match-costs">
+            <small>Chi phí từ lịch sử trận, bấm để trừ quỹ</small>
+            <ul>
+              {matchOptions.map((m) => (
+                <li key={m.id}>
+                  <span className="sc-muted">{fmtDate(m.date.slice(0, 10))}</span>
+                  <span className="sc-grow">{m.location || 'Trận đấu'}</span>
+                  <b>{formatMoney(matchCostTotal(m))}</b>
+                  <button type="button" className="sc-btn small" onClick={() => takeMatch(m)}>Trừ quỹ</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {canEdit && (
           <form className="sc-expense-form" onSubmit={submitExpense} noValidate>
@@ -332,7 +358,7 @@ const FundTab = ({
                     </div>
                   </div>
                   {expanded && (
-                    <FundView fund={f} members={state.members} canEdit={isAdmin}
+                    <FundView fund={f} members={state.members} matches={state.matches} canEdit={isAdmin}
                       onTogglePaid={(memberId, month) => onTogglePaid(f.id, memberId, month)}
                       onSetFee={(fee) => onSetFee(f.id, fee)}
                       onAddExpense={(e) => onAddExpense(f.id, e)}
@@ -376,7 +402,7 @@ const FundTab = ({
                   {open && (
                     <div className="sc-fund-detail">
                       <MonthBreakdown fund={f} memberCount={state.members.length} />
-                      <FundView fund={f} members={state.members} canEdit={false} onTogglePaid={() => undefined} onSetFee={() => undefined} onAddExpense={() => undefined} onRemoveExpense={() => undefined} />
+                      <FundView fund={f} members={state.members} matches={state.matches} canEdit={false} onTogglePaid={() => undefined} onSetFee={() => undefined} onAddExpense={() => undefined} onRemoveExpense={() => undefined} />
                     </div>
                   )}
                   {isAdmin && (

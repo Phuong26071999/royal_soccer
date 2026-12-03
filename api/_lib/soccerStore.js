@@ -188,6 +188,7 @@ function parseFund(f, i, knownId) {
       date,
       note: str(e.note, 120, `${at}.expenses[${k}].note`),
       amount: int(e.amount, 0, 1000000000, `${at}.expenses[${k}].amount`),
+      ...(e.matchId ? { matchId: id(e.matchId, `${at}.expenses[${k}].matchId`) } : {}),
     };
   });
   const startDate = str(f.startDate, 10, `${at}.startDate`);

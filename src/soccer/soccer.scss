@@ -1561,3 +1561,8 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 
 /* member dialog keeps one height whichever tab is open (the body scrolls inside) */
 .sc-dialog.detail { height: min(calc(100dvh - 3rem), 72rem); }
+
+.sc-match-costs { margin-top: 1.6rem; padding-top: 1.6rem; box-shadow: inset 0 .1rem 0 $line; }
+.sc-match-costs > small { display: block; margin-bottom: .8rem; color: $soft; }
+.sc-match-costs ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.sc-match-costs li { display: flex; align-items: center; gap: 1rem; }

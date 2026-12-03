@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SoccerApiError, fetchState, saveState, sendFundReminder, verifyPin } from "./api";
+import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin } from "./api";
 import { Fund, Member, SoccerState } from "./types";
 import { currentFund, randomId } from "./utils";
 import MembersTab from "./components/MembersTab";
@@ -61,6 +61,9 @@ const SoccerPage = () => {
   const versionRef = useRef(0);
   const savingRef = useRef(false);
   const dirtyRef = useRef(false);
+  // single-member updates run one after another, and never at the same moment as a full save
+  const memberBusyRef = useRef(0);
+  const memberChain = useRef<Promise<void>>(Promise.resolve());
   // Members, teams and schedule: anyone can edit. Fund: only after unlocking with the PIN.
   const canEdit = writable;
   const fundUnlocked = writable && fundPin && Boolean(pin);
@@ -114,6 +117,7 @@ const SoccerPage = () => {
     savingRef.current = true;
     setSaving(true);
     try {
+      while (memberBusyRef.current) await new Promise((ok) => window.setTimeout(ok, 60));
       do {
         dirtyRef.current = false;
         const saved = await saveState(
@@ -166,11 +170,47 @@ const SoccerPage = () => {
     if (fundUnlocked) update(mutate);
   };
 
-  const updateMember = (member: Member) =>
-    update((s) => ({
-      ...s,
-      members: s.members.map((m) => (m.id === member.id ? member : m)),
-    }));
+  /**
+   * Edits ONE member: the change shows right away, and only the fields that changed are sent to /api/soccer-member,
+   * so nothing else in the saved data is touched (no full save, no version conflicts with other edits).
+   */
+  const updateMember = (member: Member) => {
+    const current = dataRef.current;
+    if (!current || !canEdit) return;
+    const before = current.members.find((m) => m.id === member.id);
+    if (!before) return;
+    const patch: Record<string, unknown> = {};
+    const keys = new Set([...Object.keys(before), ...Object.keys(member)]);
+    keys.forEach((k) => {
+      if (k === "id") return;
+      const a = (before as unknown as Record<string, unknown>)[k];
+      const b = (member as unknown as Record<string, unknown>)[k];
+      if (JSON.stringify(a) !== JSON.stringify(b)) patch[k] = b === undefined ? null : b;
+    });
+    if (!Object.keys(patch).length) return;
+    const next = { ...current, members: current.members.map((m) => (m.id === member.id ? member : m)) };
+    dataRef.current = next;
+    setData(next);
+    memberBusyRef.current += 1;
+    memberChain.current = memberChain.current.then(async () => {
+      try {
+        while (savingRef.current) await new Promise((ok) => window.setTimeout(ok, 60));
+        const saved = await saveMember(member.id, patch as Partial<Member>);
+        versionRef.current = saved.version;
+        const now = dataRef.current;
+        if (now) {
+          const merged = { ...now, version: saved.version, members: now.members.map((m) => (m.id === saved.member.id ? saved.member : m)) };
+          dataRef.current = merged;
+          setData(merged);
+        }
+      } catch (err) {
+        notify(err instanceof Error ? `${err.message} Đang tải lại dữ liệu.` : "Lưu thất bại.", "error");
+        load();
+      } finally {
+        memberBusyRef.current -= 1;
+      }
+    });
+  };
 
   /** Applies a change to one fund (needs the PIN, like every fund change). */
   const updateOneFund = (fundId: string, change: (fund: Fund) => Fund) =>

@@ -89,4 +89,4 @@ function resetMemoryContext() {
   memory.clear();
 }
 
-module.exports = { loadContext, saveTurn, resetMemoryContext, MAX_MESSAGES };
+module.exports = { loadContext, saveTurn, resetMemoryContext };

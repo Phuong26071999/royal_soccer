@@ -215,4 +215,4 @@ async function sendFundReminder(fund, members, fetchImpl = globalThis.fetch) {
   }
 }
 
-module.exports = { sendPhoto, buildFundReminder, sendFundReminder, unpaidMembers, vnMonth, sendText, notifyMatchChanges, diffMatches, buildMessage, formatWhen, buildReminder, sendReminder, daysUntil };
+module.exports = { sendPhoto, buildFundReminder, sendFundReminder, unpaidMembers, vnMonth, sendText, notifyMatchChanges, diffMatches, buildMessage, buildReminder, sendReminder, daysUntil };

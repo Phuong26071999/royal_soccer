@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
-import { Member, SoccerState } from '../types';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, ratingOf, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
+import { CharacterLook, Member, SoccerState } from '../types';
+import { lookOf } from '../character';
+import CharacterStudioPanel from './CharacterStudioPanel';
+import CharacterViewer from './CharacterViewer';
+import { crestSrcFor } from '../character3dClient';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
-import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, crestOf } from '../clubs';
+import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
-import PlayerCard from './PlayerCard';
-import { useCardStyle } from '../cardStyle';
 
 interface Props {
   member: Member;
@@ -42,7 +44,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const [clubName, setClubName] = useState(member.clubName || '');
   const [clubLogo, setClubLogo] = useState(member.clubLogo || '');
   const [clubColor, setClubColor] = useState(member.clubColor || '');
-  const [cardStyle] = useCardStyle();
+  const [look, setLook] = useState<CharacterLook>(() => lookOf(member));
+  const [view3d, setView3d] = useState(false);
+  const view3dRef = useRef(false);
+  view3dRef.current = view3d;
   const [shape, setShape] = useState(member.avatarShape || 'circle');
   // One text box per attribute; empty = estimated from the rating.
   const [logoError, setLogoError] = useState('');
@@ -62,7 +67,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const draftNumber = number.trim() === '' ? null : Number(number);
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
-  const dirty = name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
+  const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
+  const dirty = lookChanged || name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
     || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
@@ -81,7 +87,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
 
   useEffect(() => {
     dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && requestClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !view3dRef.current && requestClose();
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -159,7 +165,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, name: trimmed, number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -249,11 +255,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             )}
           </div>
         </div>
-        <div className="sc-dialog-body">
-        {nameError && <small className="sc-error" role="alert">{nameError}</small>}
-        {numberError && <small className="sc-error" role="alert">{numberError}</small>}
-        {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
-
         <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
           {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
@@ -261,17 +262,12 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             </button>
           ))}
         </div>
+        <div className="sc-dialog-body">
+        {nameError && <small className="sc-error" role="alert">{nameError}</small>}
+        {numberError && <small className="sc-error" role="alert">{numberError}</small>}
+        {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
         <div className="sc-dpane" hidden={tab !== 'card'}>
-        <div className="sc-preview">
-          <PlayerCard variant={cardStyle === 'compact' ? 'ultimate' : cardStyle} member={{ ...preview, number: draftNumber, tier, goals: goals + fromMatches.goals, assists: assists + fromMatches.assists, clubName, clubLogo, clubColor }} matches={matchesPlayed} />
-          <div className="sc-preview-info">
-            <span className="sc-label">Rating</span>
-            <b className="sc-preview-score">{ratingOf({ tier, goals: goals + fromMatches.goals })}</b>
-            <p className="sc-muted">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
-          </div>
-        </div>
-
         <div className="sc-tier-picker">
           <span className="sc-label">Tier (năng lực)</span>
           {isAdmin ? (
@@ -286,8 +282,8 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           ) : (
             <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span></div>
           )}
+        <p className="sc-muted sc-tier-note">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
         </div>
-
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>
@@ -332,6 +328,19 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
             </div>
           )}
         </div>
+
+        {isAdmin && (
+          <div className="sc-char-edit">
+            <span className="sc-label">Nhân vật cầu thủ</span>
+            <div className="sc-char-edit-body">
+              <div className="sc-char-preview-col">
+                <CharacterViewer inline look={look} color={clubColorOf({ club, clubColor })} crestSrc={crestSrcFor(crestOf({ club, clubName, clubLogo })?.crest)} number={draftNumber} name={name.trim() || member.name} />
+                <button type="button" className="sc-btn small sc-char-preview-btn" onClick={() => setView3d(true)}><i className="bx bx-fullscreen" aria-hidden="true"></i>Toàn màn hình</button>
+              </div>
+              <CharacterStudioPanel look={look} setLook={setLook} clubColor={clubColorOf({ club, clubColor })} crestSrc={crestSrcFor(crestOf({ club, clubName, clubLogo })?.crest)} number={draftNumber} memberId={member.id} />
+            </div>
+          </div>
+        )}
 
         </div>
 
@@ -497,6 +506,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         )}
       </div>
 
+      {view3d && (
+        <CharacterViewer onClose={() => setView3d(false)} look={look} color={clubColorOf({ club, clubColor })}
+          crestSrc={crestSrcFor(crestOf({ club, clubName, clubLogo })?.crest)} number={draftNumber} name={name.trim() || member.name} />
+      )}
       {confirming && (
         <div className="sc-confirm-layer" onMouseDown={(e) => { e.stopPropagation(); e.target === e.currentTarget && setConfirming(false); }}>
           <div className="sc-confirm" role="alertdialog" aria-modal="true" aria-labelledby="sc-confirm-title">

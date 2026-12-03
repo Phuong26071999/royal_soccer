@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export type CardStyle = 'compact' | 'sticker' | 'ultimate' | 'legacy';
+export type CardStyle = 'ultimate' | 'character';
 export const CARD_STYLES: { id: CardStyle; label: string }[] = [
-  { id: 'compact', label: 'Gọn' },
-  { id: 'sticker', label: 'Sticker' },
   { id: 'ultimate', label: 'Ultimate' },
-  { id: 'legacy', label: 'Legacy' },
+  { id: 'character', label: 'Lego' },
 ];
 
 const KEY = 'sc-card-style';

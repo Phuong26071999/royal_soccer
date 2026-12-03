@@ -1,7 +1,7 @@
 import { SoccerState, Venue } from './types';
 
 /** Pitches the group usually plays at; picked in the "Tạo lịch đá" form. */
-export const VENUES: Venue[] = [
+const VENUES: Venue[] = [
   {
     id: 'hoang-kim',
     name: 'Sân Bóng Hoàng Kim',

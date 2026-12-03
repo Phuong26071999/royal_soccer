@@ -1,4 +1,4 @@
-import { SoccerState } from './types';
+import { Member, SoccerState } from './types';
 
 const ENDPOINT = '/api/soccer';
 
@@ -93,6 +93,26 @@ export async function saveState(state: SoccerState, version: number, pin: string
   const { members, funds, matches, venues, videos } = state;
   const data = await request<{ state: SoccerState }>('PUT', { version, state: { members, funds, matches, venues, videos } }, pin);
   return data.state;
+}
+
+/** Updates only ONE member (the changed fields): nothing else in the saved data is touched. Returns the saved member and the new data version. */
+export async function saveMember(id: string, patch: Partial<Member>): Promise<{ member: Member; version: number }> {
+  let response: Response;
+  try {
+    response = await fetch('/api/soccer-member', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ id, patch }),
+    });
+  } catch {
+    throw new SoccerApiError(0, 'network', 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.member) {
+    const code = data?.error?.code || 'unavailable';
+    throw new SoccerApiError(response.status, code, MESSAGES[code] || 'Không lưu được thành viên. Thử lại sau.');
+  }
+  return data as { member: Member; version: number };
 }
 
 /** Asks the server to post a reminder for this match to the Zalo group. */

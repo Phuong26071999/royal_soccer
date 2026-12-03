@@ -21,12 +21,14 @@ const crypto = require('crypto');
 const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
 const { sendText } = require('./_lib/zaloNotify');
-const { replyForMessage, isBotMentioned } = require('./_lib/zaloBot');
-const { loadState } = require('./_lib/soccerStore');
+const { replyForMessage, isBotMentioned, parse, siteUrl } = require('./_lib/zaloBot');
+const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { paidIntent, recordPaid } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
 const FLOOD = { limit: 30, windowSeconds: 60 };
+const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -35,6 +37,29 @@ function secretOk(req) {
   const expected = (process.env.ZALO_WEBHOOK_SECRET || '').trim();
   const given = String(req.headers['x-bot-api-secret-token'] || '').trim();
   return Boolean(expected && given && crypto.timingSafeEqual(sha(given), sha(expected)));
+}
+
+/**
+ * "@Bot 7 đã đóng quỹ": adds the member (by shirt number or name) to the paid list of this month in the open fund.
+ * Only accepted from the group chat the bot is set up for (ZALO_GROUP_CHAT_ID), and rate limited.
+ */
+async function recordFundPayment(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ ghi nhận đóng quỹ trong nhóm chính thôi nha.';
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi nhận được.';
+  const limit = await (deps.fundLimit || (() => hitLimit('zalo-fund', 'all', FUND_WRITES)))();
+  if (!limit.allowed) return 'Mình vừa ghi nhận khá nhiều lượt rồi, đợi một lát rồi thử lại nha.';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const out = recordPaid(state, body, { senderName: message.from && message.from.display_name, now: deps.now, websiteUrl: siteUrl() });
+    if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] could not record the fund payment');
+    return 'Mình chưa ghi nhận được lúc này, bạn thử lại sau hoặc cập nhật trên website nha.';
+  }
 }
 
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
@@ -59,6 +84,10 @@ async function handleEvent(event, deps = {}) {
   // Burn the dedupe slot before doing any work, so repeated deliveries cost nothing.
   const first = await dedupe(messageId);
   if (!first.allowed) return null;
+
+  // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
+  const { body } = parse(text);
+  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps) };
 
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
   return reply ? { chatId, text: reply } : null;

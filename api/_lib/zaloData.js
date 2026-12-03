@@ -475,4 +475,4 @@ function dataReply(raw, state, options = {}) {
   return null;
 }
 
-module.exports = { dataReply, countdown, share, fundTotals };
+module.exports = { dataReply, countdown, share, fundTotals, norm, findMembers };

@@ -279,3 +279,93 @@ describe('member and fund questions (data from the website state)', () => {
     expect(ask('ReactJS là gì')).toBeNull();
   });
 });
+
+describe('Zalo: "đã đóng quỹ" updates the paid list', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { paidIntent, recordPaid, numbersIn } = require('../../api/_lib/zaloFund');
+  const NOW = Date.parse('2026-12-03T03:00:00Z'); // 2026-12 in Vietnam
+  const state = () => ({
+    version: 4,
+    members: [
+      { id: 'hung', name: 'Nguyễn Văn Hùng', number: 7 },
+      { id: 'nam', name: 'Trần Nam', number: 10 },
+      { id: 'an1', name: 'Lê Bình', number: 3 },
+      { id: 'an2', name: 'Phạm Bình', number: 4 },
+    ],
+    matches: [], videos: [], venues: [],
+    funds: [
+      { id: 'old', name: 'Quỹ cũ', startDate: '2025-01-01', status: 'closed', fee: 100000, payments: {}, expenses: [] },
+      { id: 'f1', name: 'Quỹ 2026', startDate: '2026-01-01', status: 'open', fee: 100000, payments: { '2026-12': ['nam'] }, expenses: [] },
+    ],
+  });
+  const evt = (text, chatId = 'g1') => ({
+    event_name: 'message.text.received',
+    message: { message_id: 'p' + Math.random(), from: { id: 'u1', display_name: 'Hùng', is_bot: false }, chat: { id: chatId, chat_type: 'GROUP' }, text },
+  });
+  const run = async (text, over = {}) => {
+    process.env.ZALO_GROUP_CHAT_ID = 'g1';
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    const saved = [];
+    const out = await webhook.handleEvent(evt(text, over.chatId), {
+      dedupe: jest.fn().mockResolvedValue({ allowed: true }), loadState: async () => over.state || state(), saveState: async (s) => { saved.push(s); }, fundLimit: async () => ({ allowed: true }), now: NOW,
+    });
+    return { out, saved };
+  };
+
+  it('recognises statements but not questions', () => {
+    for (const t of ['7 đã đóng quỹ', 'Hùng đóng quỹ rồi', 'tôi đã nộp quỹ', '10 vừa chuyển quỹ', 'số 7 đóng quỹ tháng 12']) expect(paidIntent(t)).toBe(true);
+    for (const t of ['Hùng đóng quỹ chưa', 'ai đã đóng quỹ', 'ai đã đóng quỹ?', 'quỹ còn bao nhiêu', 'đóng quỹ bao nhiêu', 'help']) expect(paidIntent(t)).toBe(false);
+  });
+
+  it('ignores months and amounts when reading shirt numbers', () => {
+    expect(numbersIn('7 da dong quy thang 12 100k')).toEqual([7]);
+  });
+
+  it('adds the member (by number) to this month of the open fund and saves with a new version', async () => {
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ');
+    expect(out.text).toContain('Nguyễn Văn Hùng');
+    expect(out.text).toContain('tháng 12/2026');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].funds.find((f) => f.id === 'f1').payments['2026-12']).toEqual(['nam', 'hung']);
+    expect(saved[0].funds.find((f) => f.id === 'old').payments).toEqual({});
+    expect(saved[0].version).toBe(5);
+  });
+
+  it('works by name, several people at once, and "tôi" (the sender)', async () => {
+    const byName = await run('@Bot David Truong Hùng và 3 đã đóng quỹ');
+    expect(byName.saved[0].funds.find((f) => f.id === 'f1').payments['2026-12']).toEqual(['nam', 'an1', 'hung']);
+    const me = await run('@Bot David Truong tôi đã đóng quỹ rồi');
+    expect(me.saved[0].funds.find((f) => f.id === 'f1').payments['2026-12']).toContain('hung');
+  });
+
+  it('does not save twice for someone already on the list', async () => {
+    const { out, saved } = await run('@Bot David Truong 10 đã đóng quỹ');
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('Đã có trong danh sách');
+  });
+
+  it('asks when the name is ambiguous or unknown, and refuses outside the group', async () => {
+    const amb = await run('@Bot David Truong Bình đã đóng quỹ');
+    expect(amb.saved).toHaveLength(0);
+    expect(amb.out.text).toContain('trùng tên');
+    const none = await run('@Bot David Truong 99 đã đóng quỹ');
+    expect(none.saved).toHaveLength(0);
+    expect(none.out.text).toContain('chưa tìm thấy');
+    const other = await run('@Bot David Truong 7 đã đóng quỹ', { chatId: 'someone-else' });
+    expect(other.saved).toHaveLength(0);
+    expect(other.out.text).toContain('nhóm chính');
+  });
+
+  it('says so when no fund is open', async () => {
+    const s = state(); s.funds = s.funds.map((f) => ({ ...f, status: 'closed' }));
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { state: s });
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('chưa có quỹ nào đang mở');
+  });
+
+  it('still answers questions as before', async () => {
+    const { out, saved } = await run('@Bot David Truong Hùng đóng quỹ chưa');
+    expect(saved).toHaveLength(0);
+    expect(out.text).toBeTruthy();
+  });
+});

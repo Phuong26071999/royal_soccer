@@ -53,6 +53,7 @@ function helpText(options = {}) {
     '• “ai đi đá”, “tôi có đi không”, “mấy trận sắp tới”',
     '👤 Hỏi theo tên: “Hùng ghi mấy bàn”, “Hùng đóng quỹ chưa”, “Hùng còn quỹ bao nhiêu”, “Hùng có đi trận tới không”, “thông tin Hùng”',
     '💰 Quỹ: “quỹ còn bao nhiêu”, “ai chưa đóng quỹ”, “ai đã đóng quỹ”, “quỹ đã chi gì”',
+    '✅ Ghi nhận đóng quỹ: “@Bot 7 đã đóng quỹ” hoặc “@Bot Hùng đã đóng quỹ” (số áo hoặc tên, nhiều người cách nhau dấu phẩy)',
     '• “kết quả trận vừa rồi”, “vua phá lưới”, “video mới nhất”',
     '• “tiền sân chia bao nhiêu”, “Hoàng Kim ở đâu”',
     '• “tổng quan nhóm”, “bao nhiêu thành viên”',

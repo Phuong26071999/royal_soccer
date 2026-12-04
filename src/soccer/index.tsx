@@ -368,7 +368,7 @@ const SoccerPage = () => {
   };
 
   // members waiting for the admin to confirm a fund payment (shown on the Quỹ tab)
-  const waitingCount = data
+  const waitingCount = data && fundUnlocked
     ? data.funds.filter((f) => f.status === "open").reduce((sum, f) => sum + Object.entries(f.pending || {}).reduce((n, [month, ids]) => n + ids.filter((id) => !(f.payments[month] || []).includes(id)).length, 0), 0)
     : 0;
 

@@ -125,7 +125,7 @@ const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onA
             {unpaidMembers.map((m) => (
               <li key={m.id}>
                 <Avatar member={m} size={30} /><span className="sc-grow">{m.name}{waitingIds.has(m.id) && <span className="sc-wait-tag">chờ xác nhận</span>}</span>
-                {canEdit && <button type="button" className="sc-btn small" onClick={() => onTogglePaid(m.id, month)}>Đã đóng</button>}
+                {canEdit && !waitingIds.has(m.id) && <button type="button" className="sc-btn small" onClick={() => onTogglePaid(m.id, month)}>Đã đóng</button>}
               </li>
             ))}
             {!unpaidMembers.length && <li className="sc-muted">Cả nhóm đã đóng đủ.</li>}
@@ -233,6 +233,40 @@ const CreateFundDialog = ({ fund, onClose, onSubmit }: { fund?: Fund; onClose: (
   );
 };
 
+interface WaitingItem { fund: Fund; month: string; member: Member }
+
+/** Admin only: the members who said (on Zalo) that they paid; confirm moves them to the paid list. */
+const WaitingDialog = ({ items, onClose, onConfirm, onReject }: {
+  items: WaitingItem[]; onClose: () => void;
+  onConfirm: (fundId: string, memberId: string, month: string) => void; onReject: (fundId: string, memberId: string, month: string) => void;
+}) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sc-dialog sc-waiting-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-waiting-title">
+        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <h2 id="sc-waiting-title"><i className="bx bx-time-five" aria-hidden="true"></i> Chờ xác nhận <small>{items.length}</small></h2>
+        <p className="sc-muted">Các bạn này báo đã đóng quỹ qua Zalo. Xác nhận thì mới vào danh sách đã đóng.</p>
+        <ul className="sc-paylist">
+          {items.map(({ fund, month, member }) => (
+            <li key={`${fund.id}-${month}-${member.id}`}>
+              <Avatar member={member} size={34} />
+              <span className="sc-grow">{member.name}<small className="sc-wait-sub">{fund.name} · {monthLabel(month)}</small></span>
+              <button type="button" className="sc-btn small" onClick={() => onConfirm(fund.id, member.id, month)}><i className="bx bx-check" aria-hidden="true"></i>Xác nhận</button>
+              <button type="button" className="sc-btn ghost small" onClick={() => onReject(fund.id, member.id, month)}>Từ chối</button>
+            </li>
+          ))}
+          {!items.length && <li className="sc-muted">Không có yêu cầu nào đang chờ.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
 interface ConfirmState { title: string; text: string; label: string; danger?: boolean; onOk: () => void }
 
 const ConfirmDialog = ({ confirm, onCancel }: { confirm: ConfirmState; onCancel: () => void }) => {
@@ -290,6 +324,7 @@ const FundTab = ({
   const [editingFund, setEditingFund] = useState<Fund | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [reminding, setReminding] = useState("");
+  const [waitOpen, setWaitOpen] = useState(false);
 
   const openFunds = state.funds.filter((f) => f.status === 'open').sort((a, b) => b.startDate.localeCompare(a.startDate));
   /** Everyone who said (on Zalo) that they paid and waits for the admin, across the open funds. */
@@ -316,30 +351,10 @@ const FundTab = ({
         <div className={`sc-lockbar${isAdmin ? ' open' : ''}`}>
           <i className={`bx ${isAdmin ? 'bx-lock-open-alt' : 'bx-lock-alt'}`} aria-hidden="true"></i>
           <span className="sc-grow">{isAdmin ? 'Quỹ đang mở khóa, bạn có thể ghi nhận đóng quỹ và khoản chi.' : 'Quỹ đang khóa. Nhập mã PIN để cập nhật.'}</span>
+          {isAdmin && <button type="button" className="sc-btn small sc-wait-btn" onClick={() => setWaitOpen(true)}><i className="bx bx-time-five" aria-hidden="true"></i>Chờ xác nhận{waiting.length > 0 && <span className="sc-tab-badge">{waiting.length}</span>}</button>}
           {isAdmin
             ? <button type="button" className="sc-btn ghost small" onClick={onLock}>Khóa lại</button>
             : <button type="button" className="sc-btn small" onClick={onUnlock}>Mở khóa quỹ</button>}
-        </div>
-      )}
-
-      {waiting.length > 0 && (
-        <div className="sc-panel sc-waiting">
-          <h3><i className="bx bx-time-five" aria-hidden="true"></i> Chờ xác nhận <small>{waiting.length}</small></h3>
-          <p className="sc-muted">Các bạn này báo đã đóng quỹ qua Zalo. Admin xác nhận thì mới vào danh sách đã đóng.{!isAdmin && lockState !== 'disabled' ? ' Mở khóa quỹ bằng mã PIN để xác nhận.' : ''}</p>
-          <ul className="sc-paylist">
-            {waiting.map(({ fund, month, member }) => (
-              <li key={`${fund.id}-${month}-${member.id}`}>
-                <Avatar member={member} size={30} />
-                <span className="sc-grow">{member.name}<span className="sc-wait-tag">{fund.name} · {monthLabel(month)}</span></span>
-                {isAdmin ? (
-                  <>
-                    <button type="button" className="sc-btn small" onClick={() => onConfirmPending(fund.id, member.id, month)}><i className="bx bx-check" aria-hidden="true"></i>Xác nhận</button>
-                    <button type="button" className="sc-btn ghost small" onClick={() => onRejectPending(fund.id, member.id, month)}>Từ chối</button>
-                  </>
-                ) : <span className="sc-wait-tag">Chờ admin xác nhận</span>}
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 
@@ -453,6 +468,7 @@ const FundTab = ({
       {creating && <CreateFundDialog onClose={() => setCreating(false)} onSubmit={(name, date) => { const id = onCreateFund(name, date); setOpenFundId(id); setView('open'); setCreating(false); }} />}
       {editingFund && <CreateFundDialog key={editingFund.id} fund={editingFund} onClose={() => setEditingFund(null)} onSubmit={(name, date) => { onEditFund(editingFund.id, name, date); setEditingFund(null); }} />}
       {confirm && <ConfirmDialog confirm={confirm} onCancel={() => setConfirm(null)} />}
+      {isAdmin && waitOpen && <WaitingDialog items={waiting} onClose={() => setWaitOpen(false)} onConfirm={onConfirmPending} onReject={onRejectPending} />}
     </section>
   );
 };

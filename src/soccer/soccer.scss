@@ -1752,3 +1752,5 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-wait-tag { margin-left: .8rem; padding: .15rem .8rem; border-radius: 99rem; font-size: 1.1rem; font-weight: 600; color: $accent; background: rgba(var(--sc-accent-rgb), .14); white-space: nowrap; }
 .sc-tab-badge { margin-left: .5rem; min-width: 1.9rem; height: 1.9rem; padding: 0 .5rem; border-radius: 99rem; display: inline-grid; place-items: center; font-size: 1.1rem; font-weight: 800; color: $accent-ink; background: $accent; }
 .sc-zalo-name { margin-bottom: 1.4rem; .sc-link-field { display: flex; flex-direction: column; gap: .5rem; } }
+.sc-waiting-dialog { width: min(52rem, 100%); h2 { display: flex; align-items: center; gap: .8rem; i { color: $accent; } small { font-size: 1.4rem; color: $soft; } } .sc-paylist { max-height: 56vh; overflow-y: auto; } .sc-wait-sub { display: block; font-size: 1.15rem; color: $soft; font-weight: 500; } }
+.sc-wait-btn .sc-tab-badge { margin-left: .6rem; }

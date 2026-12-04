@@ -251,11 +251,12 @@ const WaitingDialog = ({ items, onClose, onConfirm, onReject }: {
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <h2 id="sc-waiting-title"><i className="bx bx-time-five" aria-hidden="true"></i> Chờ xác nhận <small>{items.length}</small></h2>
         <p className="sc-muted">Các bạn này báo đã đóng quỹ qua Zalo. Xác nhận thì mới vào danh sách đã đóng.</p>
-        <ul className="sc-paylist">
+        {items.length > 1 && <button type="button" className="sc-btn small sc-wait-all" onClick={() => items.forEach((x) => onConfirm(x.fund.id, x.member.id, x.month))}><i className="bx bx-check-double" aria-hidden="true"></i>Xác nhận tất cả ({items.length})</button>}
+        <ul className="sc-paylist sc-wait-list">
           {items.map(({ fund, month, member }) => (
             <li key={`${fund.id}-${month}-${member.id}`}>
               <Avatar member={member} size={34} />
-              <span className="sc-grow">{member.name}<small className="sc-wait-sub">{fund.name} · {monthLabel(month)}</small></span>
+              <span className="sc-grow">{member.name}<small className="sc-wait-sub"><i className="bx bx-wallet" aria-hidden="true"></i>{fund.name} · {monthLabel(month)} · {formatMoney(fund.fee)}</small></span>
               <button type="button" className="sc-btn small" onClick={() => onConfirm(fund.id, member.id, month)}><i className="bx bx-check" aria-hidden="true"></i>Xác nhận</button>
               <button type="button" className="sc-btn ghost small" onClick={() => onReject(fund.id, member.id, month)}>Từ chối</button>
             </li>
@@ -351,7 +352,6 @@ const FundTab = ({
         <div className={`sc-lockbar${isAdmin ? ' open' : ''}`}>
           <i className={`bx ${isAdmin ? 'bx-lock-open-alt' : 'bx-lock-alt'}`} aria-hidden="true"></i>
           <span className="sc-grow">{isAdmin ? 'Quỹ đang mở khóa, bạn có thể ghi nhận đóng quỹ và khoản chi.' : 'Quỹ đang khóa. Nhập mã PIN để cập nhật.'}</span>
-          {isAdmin && <button type="button" className="sc-btn small sc-wait-btn" onClick={() => setWaitOpen(true)}><i className="bx bx-time-five" aria-hidden="true"></i>Chờ xác nhận{waiting.length > 0 && <span className="sc-tab-badge">{waiting.length}</span>}</button>}
           {isAdmin
             ? <button type="button" className="sc-btn ghost small" onClick={onLock}>Khóa lại</button>
             : <button type="button" className="sc-btn small" onClick={onUnlock}>Mở khóa quỹ</button>}
@@ -368,7 +368,12 @@ const FundTab = ({
           </button>
         </div>
         {isAdmin && (
-          <button type="button" className="sc-btn small" onClick={() => setCreating(true)}><i className="bx bx-plus" aria-hidden="true"></i>Tạo quỹ</button>
+          <div className="sc-fund-actions">
+            <button type="button" className={`sc-btn small sc-wait-btn${waiting.length ? ' has' : ''}`} onClick={() => setWaitOpen(true)} aria-label={`Chờ xác nhận, ${waiting.length} yêu cầu`}>
+              <i className="bx bx-time-five" aria-hidden="true"></i>Chờ xác nhận{waiting.length > 0 && <b className="sc-wait-count">{waiting.length}</b>}
+            </button>
+            <button type="button" className="sc-btn small" onClick={() => setCreating(true)}><i className="bx bx-plus" aria-hidden="true"></i>Tạo quỹ</button>
+          </div>
         )}
       </div>
 

@@ -1754,3 +1754,38 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-zalo-name { margin-bottom: 1.4rem; .sc-link-field { display: flex; flex-direction: column; gap: .5rem; } }
 .sc-waiting-dialog { width: min(52rem, 100%); h2 { display: flex; align-items: center; gap: .8rem; i { color: $accent; } small { font-size: 1.4rem; color: $soft; } } .sc-paylist { max-height: 56vh; overflow-y: auto; } .sc-wait-sub { display: block; font-size: 1.15rem; color: $soft; font-weight: 500; } }
 .sc-wait-btn .sc-tab-badge { margin-left: .6rem; }
+
+/* waiting-for-confirmation: button next to "Tạo quỹ" + a tidier modal */
+.sc-fund-actions { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+.sc-wait-btn { position: relative; background: rgba(var(--sc-ink-rgb), .55); color: $text; box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .55);
+    i { color: $accent; font-size: 1.8rem; }
+    .sc-wait-count { min-width: 2.1rem; height: 2.1rem; padding: 0 .55rem; margin-left: .2rem; border-radius: 99rem; display: inline-grid; place-items: center; font-size: 1.2rem; font-weight: 800; color: $accent-ink; background: $accent; }
+    &.has { box-shadow: inset 0 0 0 .2rem $accent, 0 0 1.4rem rgba(var(--sc-accent-rgb), .3); animation: sc-wait-pulse 2.2s ease-in-out infinite; } }
+@keyframes sc-wait-pulse { 50% { box-shadow: inset 0 0 0 .2rem $accent, 0 0 2.2rem rgba(var(--sc-accent-rgb), .5); } }
+@media (prefers-reduced-motion: reduce) { .sc-wait-btn.has { animation: none; } }
+.sc-waiting-dialog { padding-bottom: 2rem;
+    .sc-wait-all { align-self: flex-start; margin-bottom: 1rem; }
+    .sc-wait-list { display: flex; flex-direction: column; gap: .8rem; padding: 0; list-style: none;
+        li { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.2rem; border-radius: 1.2rem; background: rgba(var(--sc-ink-rgb), .45); box-shadow: inset 0 0 0 .1rem $line; flex-wrap: wrap; }
+        .sc-grow { min-width: 12rem; font-weight: 700; } }
+    .sc-wait-sub { display: flex; align-items: center; gap: .4rem; margin-top: .2rem; i { color: $accent; } } }
+@media (max-width: 560px) { .sc-waiting-dialog .sc-wait-list li .sc-btn { flex: 1 1 40%; justify-content: center; } }
+
+/* waiting-for-confirmation v2: a distinctive button, a roomier modal */
+.sc-wait-btn { gap: .8rem; padding-inline: 1.6rem; border: 0; font-weight: 800; letter-spacing: .02em; color: $text;
+    background: linear-gradient(135deg, rgba(var(--sc-accent-rgb), .22), rgba(var(--sc-ink-rgb), .7)); box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .6);
+    i { width: 2.6rem; height: 2.6rem; display: inline-grid; place-items: center; border-radius: 50%; font-size: 1.6rem; color: $accent-ink; background: $accent; }
+    .sc-wait-count { margin-left: .4rem; color: $accent; background: rgba(var(--sc-ink-rgb), .85); box-shadow: inset 0 0 0 .15rem $accent; }
+    &.has { color: $accent-ink; background: linear-gradient(135deg, var(--sc-accent-hi, #d4f56a), $accent); box-shadow: 0 0 0 .2rem rgba(var(--sc-accent-rgb), .35), 0 .6rem 2rem rgba(var(--sc-accent-rgb), .35);
+        i { color: $accent; background: rgba(var(--sc-ink-rgb), .85); } .sc-wait-count { color: $accent-ink; background: rgba(255, 255, 255, .55); box-shadow: none; } }
+    &:hover { transform: translateY(-.15rem); } }
+.sc-waiting-dialog { width: min(66rem, 100%); padding: 3rem 3.2rem 3.2rem; display: flex; flex-direction: column; gap: 1.2rem;
+    h2 { margin: 0; font-size: 2.6rem; } .sc-muted { margin: 0; font-size: 1.35rem; line-height: 1.5; }
+    .sc-wait-all { margin: .4rem 0 .6rem; padding: .9rem 2rem; }
+    .sc-wait-list { gap: 1.2rem; max-height: 58vh; padding-right: .4rem;
+        li { gap: 1.4rem; padding: 1.5rem 1.8rem; border-radius: 1.4rem; }
+        .sc-grow { min-width: 16rem; font-size: 1.6rem; }
+        .sc-btn { padding-inline: 1.6rem; min-height: 4rem; }
+        .sc-btn:not(.ghost) { background: linear-gradient(135deg, var(--sc-accent-hi, #d4f56a), $accent); color: $accent-ink; box-shadow: 0 .4rem 1.2rem rgba(var(--sc-accent-rgb), .3); } }
+    .sc-wait-sub { margin-top: .5rem; font-size: 1.2rem; } }
+@media (max-width: 560px) { .sc-waiting-dialog { padding: 2.4rem 1.8rem 2.4rem; } .sc-waiting-dialog .sc-wait-list li { padding: 1.3rem 1.2rem; } }

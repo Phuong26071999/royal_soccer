@@ -84,7 +84,7 @@ function targetsOf(state, body) {
   const given = (m) => norm(m.name).split(' ').pop();
   const ambiguous = named.length > 1 && named.every((m) => given(m) === given(named[0])) && !named.some((m) => byId.has(m.id)) ? named : null;
   if (!ambiguous) named.forEach((m) => byId.set(m.id, m));
-  (ambiguous || named).forEach((m) => norm(m.name).split(' ').forEach((w) => explained.add(w)));
+  (ambiguous || named).forEach((m) => [m.name, m.zaloName].forEach((n) => norm(n).split(' ').forEach((w) => explained.add(w))));
   const words = cleaned(input).split(' ').filter(Boolean);
   const unknown = words.filter((w) => !STOP.has(w) && !explained.has(w) && (/^\d{1,2}$/.test(w) || w.length >= 2));
   return { members: [...byId.values()].slice(0, MAX_PEOPLE), ambiguous, unknown: [...new Set(unknown)] };
@@ -113,15 +113,35 @@ const askWhich = (list) => `Có ${list.length} bạn trùng tên: ${list.map(lab
 const NO_FUND = '💰 Hiện chưa có quỹ nào đang mở nên mình chưa ghi nhận được. Tạo quỹ trên website trước nha.';
 
 /**
- * A member says "đã đóng quỹ". Returns { reply, state } (state = new data to save, or null when nothing changes).
- * Admin: the members go straight to the paid list. Everyone else: they are added as waiting for the admin.
+ * Someone says "đã đóng quỹ" (admin included). Returns { reply, state } (state = new data to save, or null when nothing changes).
+ * The members are only saved as WAITING: they stay in the unpaid list until the admin confirms (confirmPending / the Confirm button).
  */
-function recordPaid(state, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
+/** The one member whose Zalo name (or site name) equals the sender's Zalo display name, if exactly one does. */
+function memberOfSender(state, senderName) {
+  const flat = (v) => norm(v).replace(/ /g, '');
+  const who = flat(senderName);
+  if (!who) return null;
+  const hits = state.members.filter((m) => (m.zaloName && flat(m.zaloName) === who) || flat(m.name) === who);
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function recordPaid(state, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '' } = {}) {
   const fund = currentFund(state);
   if (!fund) return { reply: NO_FUND, state: null };
-  const { members, ambiguous, unknown } = targetsOf(state, body);
+  let { members } = targetsOf(state, body);
+  const { ambiguous, unknown } = targetsOf(state, body);
   if (ambiguous) return { reply: askWhich(ambiguous), state: null };
-  if (!members.length) return { reply: unknown.length ? askExact(unknown) : ASK_INFO, state: null };
+  // No name or number typed ("tôi đã đóng quỹ"): use the sender's own Zalo name, when it matches exactly one member
+  let bySender = false;
+  if (!members.length && !unknown.length) {
+    const me = memberOfSender(state, senderName);
+    if (me) { members = [me]; bySender = true; }
+  }
+  if (!members.length) {
+    if (unknown.length) return { reply: askExact(unknown), state: null };
+    return { reply: senderName ? `${ASK_INFO}
+(Tên Zalo của bạn “${senderName}” chưa khớp thành viên nào. Admin có thể điền “Tên trên Zalo” trong chi tiết thành viên để bot nhận ra bạn.)` : ASK_INFO, state: null };
+  }
 
   const month = vnMonth(now);
   const paid = new Set((fund.payments || {})[month] || []);
@@ -129,27 +149,17 @@ function recordPaid(state, body, { admin = false, now = Date.now(), websiteUrl =
   const lines = [];
   let next = null;
 
-  if (admin) {
-    const add = members.filter((m) => !paid.has(m.id));
-    const already = members.filter((m) => paid.has(m.id));
-    if (add.length) {
-      lines.push(`✅ Đã ghi nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
-      const ids = add.map((m) => m.id);
-      next = replaceFund(state, fund, { payments: { ...(fund.payments || {}), [month]: [...paid, ...ids] }, pending: withoutId(fund.pending, month, ids) });
-    }
-    if (already.length) lines.push(`ℹ️ ${add.length ? 'Đã có sẵn trong danh sách đã đóng' : `Đã có trong danh sách đã đóng ${monthText(month)}`}: ${already.map(label).join(', ')}`);
-  } else {
-    const add = members.filter((m) => !paid.has(m.id) && !waiting.has(m.id));
-    const already = members.filter((m) => paid.has(m.id));
-    const queued = members.filter((m) => waiting.has(m.id));
-    if (add.length) {
-      lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
-      next = replaceFund(state, fund, { pending: { ...(fund.pending || {}), [month]: [...waiting, ...add.map((m) => m.id)] } });
-    }
-    if (queued.length) lines.push(`ℹ️ Đang chờ admin xác nhận từ trước: ${queued.map(label).join(', ')}`);
-    if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng ${monthText(month)}: ${already.map(label).join(', ')}`);
+  const add = members.filter((m) => !paid.has(m.id) && !waiting.has(m.id));
+  const already = members.filter((m) => paid.has(m.id));
+  const queued = members.filter((m) => waiting.has(m.id));
+  if (add.length) {
+    lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
+    next = replaceFund(state, fund, { pending: { ...(fund.pending || {}), [month]: [...waiting, ...add.map((m) => m.id)] } });
   }
+  if (queued.length) lines.push(`ℹ️ Đang chờ admin xác nhận từ trước: ${queued.map(label).join(', ')}`);
+  if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng ${monthText(month)}: ${already.map(label).join(', ')}`);
   if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào, bạn nhập chính xác tên hoặc số áo giúp mình nha.`);
+  if (bySender && next) lines.push('(Mình nhận ra bạn qua tên Zalo.)');
   if (next && websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
   return { reply: lines.join('\n'), state: next };
 }

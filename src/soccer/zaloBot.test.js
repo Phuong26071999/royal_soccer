@@ -291,6 +291,8 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
       { id: 'nam', name: 'Trần Nam', number: 10 },
       { id: 'an1', name: 'Lê Bình', number: 3 },
       { id: 'an2', name: 'Phạm Bình', number: 4 },
+      { id: 'dung', name: 'Đặng Dũng', number: 12, zaloName: 'Cao Minh Quân' },
+      { id: 'ban', name: 'Vũ Tuấn', number: 13, zaloName: 'Bạn' },
     ],
     matches: [], videos: [], venues: [],
     funds: [
@@ -345,6 +347,24 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     }
   });
 
+  it('"tôi đã đóng quỹ" without a name uses the sender Zalo name when it matches exactly one member', async () => {
+    const s = state(); s.members.find((m) => m.id === 'nam').zaloName = 'Namnam';
+    const ok = await run('@Bot David Truong tôi đã đóng quỹ', { state: s, name: 'Namnam' });
+    expect(ok.saved).toHaveLength(0); // Nam already paid in the fixture: found through the Zalo name, nothing new to save
+    expect(ok.out.text).toContain('Trần Nam');
+    expect(ok.out.text).toContain('Đã có trong danh sách đã đóng');
+  });
+
+  it('sender Zalo name: waiting for a matching member, asks when no member matches', async () => {
+    const s = state(); s.members.find((m) => m.id === 'hung').zaloName = 'Hungpro';
+    const ok = await run('@Bot David Truong tôi đã đóng quỹ', { state: s, name: 'hung pro' });
+    expect(ok.out.text).toContain('chờ admin');
+    expect(fundOf(ok.saved[0]).pending['2026-12']).toEqual(['hung']);
+    const none = await run('@Bot David Truong đã đóng quỹ', { state: s, name: 'Ai đó lạ' });
+    expect(none.saved).toHaveLength(0);
+    expect(none.out.text).toContain('chưa khớp thành viên nào');
+  });
+
   it('asks for the exact name or number when it is not in the member list', async () => {
     for (const t of ['@Bot David Truong 99 đã đóng quỹ', '@Bot David Truong Tùng đã đóng quỹ']) {
       const { out, saved } = await run(t);
@@ -368,6 +388,20 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     const byName = await run('@Bot David Truong Nam và 3 đã đóng quỹ');
     expect(byName.out.text).toContain('Đã có trong danh sách đã đóng');
     expect(fundOf(byName.saved[0]).pending['2026-12']).toEqual(['an1']);
+  });
+
+  it('also finds the member by the name set in their detail (Zalo name), for payments and for approval', async () => {
+    const a = await run('@Bot David Truong cao minh quân đã đóng quỹ');
+    expect(fundOf(a.saved[0]).pending['2026-12']).toEqual(['dung']);
+    expect(a.out.text).toContain('Đặng Dũng');
+    const b = await run('@Bot David Truong Duyệt Cao Minh Quân', { state: a.saved[0], ...ADMIN });
+    expect(fundOf(b.saved[0]).payments['2026-12']).toEqual(['nam', 'dung']);
+  });
+
+  it('a Zalo name that is a common word ("Bạn") does not match ordinary sentences', async () => {
+    const { out, saved } = await run('@Bot David Truong bạn ơi mình đã đóng quỹ rồi');
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('điền thông tin tên hoặc số áo');
   });
 
   it('does not queue someone twice', async () => {
@@ -396,12 +430,26 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     expect(nothing.out.text).toContain('không có yêu cầu');
   });
 
-  it('when the admin says someone paid, they go straight to the paid list', async () => {
-    const s = state(); fundOf(s).pending = { '2026-12': ['hung'] };
-    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { state: s, ...ADMIN });
-    expect(out.text).toContain('Đã ghi nhận');
-    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
-    expect(fundOf(saved[0]).pending).toEqual({});
+  it('Hoangphuong approves with the keyword xác nhận or duyệt (any case, with or without accents)', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['hung', 'an1', 'an2'] };
+    const a = await run('@Bot David Truong Duyệt 7', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(a.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+    const b = await run('@Bot David Truong duyet 3 đã đóng quỹ rồi', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(b.saved[0]).payments['2026-12']).toEqual(['nam', 'an1']);
+    const c = await run('@Bot David Truong XÁC NHẬN tất cả', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(c.saved[0]).payments['2026-12']).toEqual(['nam', 'hung', 'an1', 'an2']);
+    const d = await run('@Bot David Truong duyệt', { state: s, name: 'Hùng' });
+    expect(d.saved).toHaveLength(0);
+    expect(d.out.text).toContain('Chỉ admin');
+  });
+
+  it('even when the admin says someone paid, it is only saved as waiting until they confirm', async () => {
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { ...ADMIN });
+    expect(out.text).toContain('chờ admin');
+    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam']);
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['hung']);
+    const done = await run('@Bot David Truong xác nhận 7', { state: saved[0], ...ADMIN });
+    expect(fundOf(done.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
   });
 
   it('refuses outside the group and says so when no fund is open', async () => {

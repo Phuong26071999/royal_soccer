@@ -55,7 +55,7 @@ function helpText(options = {}) {
     '👤 Hỏi theo tên: “Hùng ghi mấy bàn”, “Hùng đóng quỹ chưa”, “Hùng còn quỹ bao nhiêu”, “Hùng có đi trận tới không”, “thông tin Hùng”',
     '💰 Quỹ: “quỹ còn bao nhiêu”, “ai chưa đóng quỹ”, “ai đã đóng quỹ”, “quỹ đã chi gì”',
     '✅ Báo đã đóng quỹ: “@Bot 7 đã đóng quỹ” hoặc “@Bot Hùng đã đóng quỹ” (đúng số áo hoặc tên trong danh sách). Bot ghi vào danh sách chờ, admin Hoàng Phương xác nhận thì mới tính là đã đóng.',
-    '• admin: “@Bot xác nhận” (tất cả đang chờ) hoặc “@Bot xác nhận 7”',
+    '• admin (Hoangphuong) duyệt: “@Bot xác nhận” hoặc “@Bot duyệt” (tất cả đang chờ), “@Bot duyệt 7”, “@Bot xác nhận Hùng”',
     '• “kết quả trận vừa rồi”, “vua phá lưới”, “video mới nhất”',
     '• “tiền sân chia bao nhiêu”, “Hoàng Kim ở đâu”',
     '• “tổng quan nhóm”, “bao nhiêu thành viên”',

@@ -1751,3 +1751,4 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
     h3 i { color: $accent; } .sc-muted { margin: 0 0 .8rem; font-size: 1.25rem; } }
 .sc-wait-tag { margin-left: .8rem; padding: .15rem .8rem; border-radius: 99rem; font-size: 1.1rem; font-weight: 600; color: $accent; background: rgba(var(--sc-accent-rgb), .14); white-space: nowrap; }
 .sc-tab-badge { margin-left: .5rem; min-width: 1.9rem; height: 1.9rem; padding: 0 .5rem; border-radius: 99rem; display: inline-grid; place-items: center; font-size: 1.1rem; font-weight: 800; color: $accent-ink; background: $accent; }
+.sc-zalo-name { margin-bottom: 1.4rem; .sc-link-field { display: flex; flex-direction: column; gap: .5rem; } }

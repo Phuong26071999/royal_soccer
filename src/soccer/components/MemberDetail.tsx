@@ -29,6 +29,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
+  const [zaloName, setZaloName] = useState(member.zaloName || '');
   const [number, setNumber] = useState(member.number === null ? '' : String(member.number));
   const [numberError, setNumberError] = useState('');
   const [link, setLink] = useState(member.avatar.startsWith('https://') ? member.avatar : '');
@@ -68,7 +69,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
   const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
-  const dirty = lookChanged || name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier
+  const dirty = lookChanged || name.trim() !== member.name || zaloName.trim() !== (member.zaloName || '') || draftNumber !== member.number || tier !== member.tier
     || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
@@ -165,7 +166,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, zaloName: zaloName.trim().slice(0, 60), number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -268,6 +269,15 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
         {!numberError && sameNumber && <small className="sc-warn">Số {draftNumber} đang trùng với {sameNumber.name}.</small>}
 
         <div className="sc-dpane" hidden={tab !== 'card'}>
+        <div className="sc-zalo-name">
+          {isAdmin ? (
+            <label className="sc-link-field"><span>Tên trên Zalo (bot dùng để tìm thành viên khi báo đóng quỹ, duyệt…)</span>
+              <input value={zaloName} maxLength={60} placeholder="Tên hiển thị trong nhóm Zalo, VD: Hoangphuong" onChange={(e) => setZaloName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></label>
+          ) : (
+            <><span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa đặt'}</span></>
+          )}
+        </div>
+
         <div className="sc-tier-picker">
           <span className="sc-label">Tier (năng lực)</span>
           {isAdmin ? (

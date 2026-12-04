@@ -54,7 +54,7 @@ async function recordFundPayment(body, message, deps, confirming) {
   if (!limit.allowed) return 'Mình vừa ghi nhận khá nhiều lượt rồi, đợi một lát rồi thử lại nha.';
   try {
     const state = await (deps.loadState || loadState)();
-    const opts = { admin: isAdminSender(message.from), now: deps.now, websiteUrl: siteUrl(), adminName: (process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT };
+    const opts = { admin: isAdminSender(message.from), senderName: message.from && message.from.display_name, now: deps.now, websiteUrl: siteUrl(), adminName: (process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT };
     const out = (confirming ? confirmPending : recordPaid)(state, body, opts);
     if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     return out.reply;

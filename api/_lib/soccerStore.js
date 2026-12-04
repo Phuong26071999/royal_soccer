@@ -246,6 +246,7 @@ function parseMember(m, i) {
   return {
     id: memberId,
     name: str(m.name, 60, `members[${i}].name`),
+    zaloName: typeof m.zaloName === 'string' ? m.zaloName.trim().slice(0, 60) : '',
     number: shirtNumber(m.number, `members[${i}].number`),
     tier: int(m.tier, 1, 5, `members[${i}].tier`),
     goals: int(m.goals, 0, 9999, `members[${i}].goals`),
@@ -261,7 +262,7 @@ function parseMember(m, i) {
 }
 
 /** Fields the per-member update may change (never the id). */
-const MEMBER_FIELDS = ['name', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
+const MEMBER_FIELDS = ['name', 'zaloName', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
 
 /** Applies a partial change to one member and returns the validated member. Throws ValidationError for bad values. */
 function applyMemberPatch(existing, patch) {

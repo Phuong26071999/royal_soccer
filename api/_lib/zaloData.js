@@ -82,11 +82,21 @@ function describeMatch(state, m, now, withPeople = true) {
 }
 
 /** Members whose full name (or, failing that, given name) appears in the message. Longest full name wins. */
+// A Zalo name that is also an everyday word ("Bạn", "Mình"...) must not match every sentence.
+const ZALO_NAME_BLOCK = new Set(['ban', 'toi', 'minh', 'em', 'tui', 'bot', 'admin', 'anh', 'chi']);
+
+/** Does the text contain this member's Zalo name as whole words? */
+function zaloNameIn(m, input) {
+  const k = norm(m.zaloName);
+  return k.length >= 3 && !ZALO_NAME_BLOCK.has(k) && ` ${input} `.includes(` ${k} `);
+}
+
 function findMembers(state, input) {
   const words = new Set(input.split(' '));
-  const full = state.members.filter((m) => norm(m.name).length >= 3 && input.includes(norm(m.name)));
+  // the member's name on the site or their name on Zalo
+  const full = state.members.filter((m) => (norm(m.name).length >= 3 && input.includes(norm(m.name))) || zaloNameIn(m, input));
   if (full.length) {
-    return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name))));
+    return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name)) && !zaloNameIn(m, input)));
   }
   return state.members.filter((m) => {
     const parts = norm(m.name).split(' ');

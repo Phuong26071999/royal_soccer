@@ -1,5 +1,8 @@
 const { normalize, replyFor, isMentioned, isBotMentioned, replyForMessage } = require('../../api/_lib/zaloBot');
 const webhook = require('../../api/zalo-webhook');
+const { resetMemoryRateLimit } = require('../../api/_lib/rateLimit');
+
+beforeEach(() => resetMemoryRateLimit());
 
 const evt = (text, over = {}) => ({
   event_name: 'message.text.received',
@@ -468,9 +471,69 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     expect(out.text).toContain('Zalo ID: u9');
   });
 
+  it('the same question a 3rd time gets the cheeky answer, per person and per question', async () => {
+    const ask = (text, over = {}) => run(text, over);
+    expect((await ask('@Bot David Truong lịch hẹn')).out.text).not.toContain('Hơi bị phiền');
+    expect((await ask('@Bot David Truong lịch hẹn')).out.text).not.toContain('Hơi bị phiền');
+    const third = (await ask('@Bot David Truong lịch hẹn')).out;
+    expect(third.text).toBe('Hơi bị phiền rồi đó bờ rô!!!');
+    expect(third.photo).toBe('/bo-ro.jpg');
+    expect((await ask('@Bot David Truong LỊCH HẸN')).out.text).toBe('Hơi bị phiền rồi đó bờ rô!!!'); // same question, other spelling
+    expect((await ask('@Bot David Truong lịch hẹn', { id: 'other', name: 'Nam' })).out.text).not.toContain('Hơi bị phiền'); // another person
+    expect((await ask('@Bot David Truong website')).out.text).not.toContain('Hơi bị phiền'); // another question
+  });
+
+  it('payment and approval messages are never teased', async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const { out } = await run('@Bot David Truong 7 đã đóng quỹ');
+      expect(out.text).not.toContain('Hơi bị phiền');
+    }
+  });
+
   it('still answers questions as before', async () => {
     const { out, saved } = await run('@Bot David Truong Hùng đóng quỹ chưa');
     expect(saved).toHaveLength(0);
     expect(out.text).toBeTruthy();
+  });
+});
+
+describe('the cheeky repeat answer is sent with its picture', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const env = process.env;
+  beforeEach(() => {
+    process.env = { ...env, ZALO_BOT_TOKEN: 'T', ZALO_BOT_NAME: 'Bot David Truong', ZALO_SITE_URL: 'https://site.test/', ZALO_WEBHOOK_SECRET: 'secret-secret-1' };
+    resetMemoryRateLimit();
+  });
+  afterEach(() => { process.env = env; jest.restoreAllMocks(); });
+
+  const post = async (text, fetchMock) => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock;
+    try {
+      const res = { statusCode: 0, setHeader() {}, end() {} };
+      await webhook({ method: 'POST', headers: { 'x-bot-api-secret-token': 'secret-secret-1' }, body: { event_name: 'message.text.received', message: { message_id: 'x' + Math.random(), from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } } }, res);
+    } finally { globalThis.fetch = realFetch; }
+  };
+
+  it('3rd identical question within the window: photo + caption; the first two are plain text', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    for (let i = 0; i < 3; i += 1) await post('@Bot David Truong website', fetchMock);
+    const urls = fetchMock.mock.calls.map((c) => c[0]);
+    expect(urls[0]).toContain('/sendMessage');
+    expect(urls[1]).toContain('/sendMessage');
+    expect(urls[2]).toContain('/sendPhoto');
+    const body = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(body.photo).toBe('https://site.test/bo-ro.jpg');
+    expect(body.caption).toBe('Hơi bị phiền rồi đó bờ rô!!!');
+    expect(body.chat_id).toBe('g1');
+  });
+
+  it('falls back to the text alone when the picture cannot be sent', async () => {
+    const fetchMock = jest.fn().mockImplementation((url) => Promise.resolve({ ok: !String(url).includes('sendPhoto') }));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    for (let i = 0; i < 3; i += 1) await post('@Bot David Truong website', fetchMock);
+    const last = fetchMock.mock.calls.slice(-1)[0];
+    expect(String(last[0])).toContain('/sendMessage');
+    expect(JSON.parse(last[1].body).text).toBe('Hơi bị phiền rồi đó bờ rô!!!');
   });
 });

@@ -20,8 +20,8 @@
 const crypto = require('crypto');
 const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
-const { sendText } = require('./_lib/zaloNotify');
-const { replyForMessage, isBotMentioned, parse, siteUrl } = require('./_lib/zaloBot');
+const { sendText, sendPhoto } = require('./_lib/zaloNotify');
+const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
@@ -29,6 +29,10 @@ const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
 const FLOOD = { limit: 30, windowSeconds: 60 };
 const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
+// The same person may ask the same thing twice in 15 minutes; the third time gets a cheeky answer with a picture (public/bo-ro.jpg).
+const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
+const REPEAT_REPLY = 'Hơi bị phiền rồi đó bờ rô!!!';
+const REPEAT_PHOTO = '/bo-ro.jpg';
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -100,6 +104,11 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
 
+  // asking the same thing again and again (3rd time within the window): no answer, just a tease
+  const asker = `${str(from.id, 100) || str(from.display_name, 100)}|${chatId}|${normalize(body)}`;
+  const repeat = await (deps.repeat || ((key) => hitLimit('zalo-repeat', key, REPEAT)))(asker);
+  if (!repeat.allowed) return { chatId, text: REPEAT_REPLY, photo: REPEAT_PHOTO };
+
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
   return reply ? { chatId, text: reply } : null;
 }
@@ -122,7 +131,12 @@ async function handler(req, res) {
     const action = await handleEvent(event);
     if (action && (process.env.ZALO_BOT_TOKEN || '').trim()) {
       try {
-        await sendText(action.text, globalThis.fetch, action.chatId);
+        const base = siteUrl().replace(/\/+$/, '');
+        let sent = false;
+        if (action.photo && base) {
+          try { sent = await sendPhoto(`${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
+        }
+        if (!sent) await sendText(action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
       } catch (err) {
         console.error('[zalo-webhook] reply failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
       }

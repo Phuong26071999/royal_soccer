@@ -101,6 +101,13 @@ describe('fund reminder (Zalo API mocked)', () => {
     expect(text).not.toMatch(/\d\. An\b/);
   });
 
+  it('marks the members who are waiting for the admin to confirm, but still lists them', () => {
+    const text = buildFundReminder({ ...fund, pending: { '2026-11': ['b'], '2026-10': ['c'] } }, members, now);
+    expect(text).toContain('1. Bình (Chờ xác nhận)');
+    expect(text).toContain('2. Cường');
+    expect(text).not.toContain('Cường (Chờ xác nhận)');
+  });
+
   it('sends a photo with the text as caption', async () => {
     const fetchMock = jest.fn().mockResolvedValue({ ok: true });
     expect(await sendFundReminder(fund, members, fetchMock)).toBe('sent');

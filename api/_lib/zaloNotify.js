@@ -172,6 +172,8 @@ function buildFundReminder(fund, members = [], now = Date.now()) {
   const month = vnMonth(now);
   const [y, m] = month.split('-');
   const unpaid = unpaidMembers(fund, members, month);
+  // said they paid (on Zalo) and wait for the admin to confirm: still listed, marked
+  const waiting = new Set((fund.pending || {})[month] || []);
   return [
     '💰🔔 NHẮC ĐÓNG QUỸ',
     '━━━━━━━━━━━━━━',
@@ -180,7 +182,7 @@ function buildFundReminder(fund, members = [], now = Date.now()) {
     `💵 Mức đóng: ${money(fund.fee)}/người`,
     '━━━━━━━━━━━━━━',
     `⏳ Chưa đóng (${unpaid.length}):`,
-    ...unpaid.map((x, i) => `${i + 1}. ${x.name}`),
+    ...unpaid.map((x, i) => `${i + 1}. ${x.name}${waiting.has(x.id) ? ' (Chờ xác nhận)' : ''}`),
     '━━━━━━━━━━━━━━',
     '🙏 Anh em nào chưa đóng nhớ chuyển quỹ giúp nhé!',
   ].join('\n').slice(0, 1800);

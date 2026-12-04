@@ -91,17 +91,21 @@ function zaloNameIn(m, input) {
   return k.length >= 3 && !ZALO_NAME_BLOCK.has(k) && ` ${input} `.includes(` ${k} `);
 }
 
-function findMembers(state, input) {
+/**
+ * Members named in the text. `ignore` = everyday words ("cho", "nha"...) that must not count as a member's short name, so "duyệt cho 12"
+ * does not pick the member whose given name is "Chọ".
+ */
+function findMembers(state, input, ignore = new Set()) {
   const words = new Set(input.split(' '));
   // the member's name on the site or their name on Zalo
-  const full = state.members.filter((m) => (norm(m.name).length >= 3 && input.includes(norm(m.name))) || zaloNameIn(m, input));
+  const full = state.members.filter((m) => (norm(m.name).length >= 3 && !ignore.has(norm(m.name)) && input.includes(norm(m.name))) || zaloNameIn(m, input));
   if (full.length) {
     return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name)) && !zaloNameIn(m, input)));
   }
   return state.members.filter((m) => {
     const parts = norm(m.name).split(' ');
     const given = parts[parts.length - 1];
-    return given.length >= 3 && words.has(given);
+    return given.length >= 3 && !ignore.has(given) && words.has(given);
   });
 }
 

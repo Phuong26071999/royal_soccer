@@ -26,6 +26,18 @@ const STOP = new Set((
   + 'xac nhan duyet confirm tat het all giup lam on cam sao the nao dung gi do cai ay kia nua cung'
 ).split(' '));
 
+/** Small grammar words: never a member's short name ("duyệt cho 12" must not pick the member called Chọ). */
+const FUNCTION_WORDS = new Set('cho la cua voi nha nhe nhen roi xong vua luon nay qua hom ok giup em toi tui ban mn moi nguoi ca'.split(' '));
+
+/** The command words themselves ("xác nhận", "đã đóng quỹ") are not names either ("Nhân" is not in "xác nhận"). */
+function withoutCommandWords(input) {
+  return input
+    .replace(/\b(xac nhan|duyet|confirm)\b/g, ' ')
+    .replace(/\b(da|vua|xong)?\s*(dong|nop|chuyen(\s+khoan)?)\s+(tien\s+)?quy\b/g, ' ')
+    .replace(/\b(da|vua)\s+(dong|nop|chuyen)\b/g, ' ')
+    .replace(/\b(dong|nop|chuyen khoan)\s+(roi|xong)\b/g, ' ');
+}
+
 /** Is the sender the admin? ZALO_ADMIN_IDS (comma separated Zalo ids) wins when set, otherwise the display name. */
 function isAdminSender(from) {
   const ids = (process.env.ZALO_ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -80,7 +92,7 @@ function targetsOf(state, body) {
     const m = state.members.find((x) => x.number === n);
     if (m) { byId.set(m.id, m); explained.add(String(n)); }
   }
-  const named = findMembers(state, input);
+  const named = findMembers(state, withoutCommandWords(input), FUNCTION_WORDS);
   const given = (m) => norm(m.name).split(' ').pop();
   const ambiguous = named.length > 1 && named.every((m) => given(m) === given(named[0])) && !named.some((m) => byId.has(m.id)) ? named : null;
   if (!ambiguous) named.forEach((m) => byId.set(m.id, m));

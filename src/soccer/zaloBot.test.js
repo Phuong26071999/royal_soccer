@@ -295,6 +295,8 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
       { id: 'an1', name: 'Lê Bình', number: 3 },
       { id: 'an2', name: 'Phạm Bình', number: 4 },
       { id: 'dung', name: 'Đặng Dũng', number: 12, zaloName: 'Cao Minh Quân' },
+      { id: 'cho', name: 'Anh Bảy Chọ', number: 14 },
+      { id: 'nhan', name: 'Lê Nhân', number: 15 },
       { id: 'ban', name: 'Vũ Tuấn', number: 13, zaloName: 'Bạn' },
     ],
     matches: [], videos: [], venues: [],
@@ -405,6 +407,25 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     const { out, saved } = await run('@Bot David Truong bạn ơi mình đã đóng quỹ rồi');
     expect(saved).toHaveLength(0);
     expect(out.text).toContain('điền thông tin tên hoặc số áo');
+  });
+
+  it('everyday words are not names: "duyệt cho 12" must not pick the member called Chọ', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['cho', 'dung'] };
+    const { out, saved } = await run('@Bot David Truong duyệt cho 12', { state: s, ...ADMIN });
+    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam', 'dung']);
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['cho']);
+    expect(out.text).not.toContain('Chọ');
+    // the full name still works
+    const full = await run('@Bot David Truong duyệt anh bảy chọ', { state: s, ...ADMIN });
+    expect(fundOf(full.saved[0]).payments['2026-12']).toEqual(['nam', 'cho']);
+  });
+
+  it('command words are not names: "xác nhận 12" does not pick the member called Nhân', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['nhan', 'dung'] };
+    const { saved } = await run('@Bot David Truong xác nhận 12', { state: s, ...ADMIN });
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['nhan']);
+    const byName = await run('@Bot David Truong duyệt Nhân', { state: s, ...ADMIN });
+    expect(fundOf(byName.saved[0]).payments['2026-12']).toEqual(['nam', 'nhan']);
   });
 
   it('does not queue someone twice', async () => {

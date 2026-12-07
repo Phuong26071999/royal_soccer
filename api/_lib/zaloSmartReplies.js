@@ -48,6 +48,7 @@ function helpText(options = {}) {
     '• website — địa chỉ website',
     '• lienhe — thông tin liên hệ',
     '• id — bot trả lại Zalo ID của bạn',
+    '• admin: “Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ” (bot tìm sân trong danh sách, tạo lịch và báo lại)',
     '',
     '📊 DỮ LIỆU THẬT TỪ WEBSITE',
     '• “trận tới”, “mấy trận sắp tới”, “ngày mai có đá không”',

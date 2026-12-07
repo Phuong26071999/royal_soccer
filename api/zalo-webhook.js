@@ -23,6 +23,7 @@ const { hitLimit } = require('./_lib/rateLimit');
 const { sendText, sendPhoto } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -68,6 +69,30 @@ async function recordFundPayment(body, message, deps, confirming) {
   }
 }
 
+/**
+ * "Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ": only the admin, only in the group chat the bot is set up for.
+ * Finds the pitch and the date/time, adds the match to the schedule and answers with what was created.
+ */
+async function createScheduledMatch(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ tạo lịch hẹn trong nhóm chính thôi nha.';
+  if (!isAdminSender(message.from)) return `Chỉ admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} mới tạo lịch hẹn qua bot được nha 🙏`;
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa tạo được lịch hẹn.';
+  const limit = await (deps.fundLimit || (() => hitLimit('zalo-schedule', 'all', FUND_WRITES)))();
+  if (!limit.allowed) return 'Mình vừa tạo khá nhiều lịch rồi, đợi một lát rồi thử lại nha.';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const out = createMatch(state, body, { now: deps.now, websiteUrl: siteUrl(), randomId: deps.randomId });
+    if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] could not create the match');
+    return 'Mình chưa tạo được lịch hẹn lúc này, bạn thử lại sau hoặc tạo trên website nha.';
+  }
+}
+
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
 async function handleEvent(event, deps = {}) {
   const dedupe = deps.dedupe || ((id) => hitLimit('zalo-event', id, DEDUPE));
@@ -101,6 +126,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
 
   // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
   const { body } = parse(text);
+  if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
 

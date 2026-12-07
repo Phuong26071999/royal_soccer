@@ -558,3 +558,95 @@ describe('the cheeky repeat answer is sent with its picture', () => {
     expect(JSON.parse(last[1].body).text).toBe('Hơi bị phiền rồi đó bờ rô!!!');
   });
 });
+
+describe('Zalo: "Tạo lịch hẹn ..." creates a match', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { scheduleIntent, dateIn, timeIn } = require('../../api/_lib/zaloSchedule');
+  const NOW = Date.parse('2026-12-07T03:00:00Z'); // Monday 2026-12-07, 10:00 in Vietnam
+  const state = () => ({
+    version: 7, members: [], funds: [], videos: [],
+    venues: [{ id: 'gmi9wdfh', name: 'Sports Club', address: 'Nguyễn Văn Quỳ', mapUrl: 'https://maps.example/sc' }],
+    matches: [{ id: 'old', date: '2026-12-10T19:00', location: 'D7 Sports Park', venueId: 'd7-sports-park', note: '', score: '', teams: [] }],
+  });
+  const run = async (text, over = {}) => {
+    process.env.ZALO_GROUP_CHAT_ID = 'g1';
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    delete process.env.ZALO_ADMIN_IDS;
+    const saved = [];
+    const event = {
+      event_name: 'message.text.received',
+      message: { message_id: 'm' + Math.random(), from: { id: 'u1', display_name: over.name || 'Hoangphuong', is_bot: false }, chat: { id: over.chatId || 'g1', chat_type: 'GROUP' }, text },
+    };
+    const out = await webhook.handleEvent(event, {
+      dedupe: jest.fn().mockResolvedValue({ allowed: true }), loadState: async () => state(), saveState: async (x) => { saved.push(x); },
+      fundLimit: async () => ({ allowed: true }), repeat: async () => ({ allowed: true }), now: NOW, randomId: () => 'newmatch1',
+    });
+    return { out, saved };
+  };
+
+  it('recognises the request but not a question', () => {
+    expect(scheduleIntent('Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ đi')).toBe(true);
+    expect(scheduleIntent('tạo lịch đá')).toBe(true);
+    expect(scheduleIntent('lịch hẹn')).toBe(false);
+    expect(scheduleIntent('có tạo lịch hẹn không?')).toBe(false);
+  });
+
+  it('reads dates and times', () => {
+    expect(dateIn('ngay 9/12/2026', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('9-12-26', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('ngay 9 thang 12', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('ngay 3/12', NOW)).toEqual({ y: 2027, mo: 12 === 12 ? 12 : 12, d: 3 }); // already past this year: next year
+    expect(dateIn('ngay mai', NOW)).toEqual({ y: 2026, mo: 12, d: 8 });
+    expect(dateIn('thu 7', NOW)).toEqual({ y: 2026, mo: 12, d: 12 });
+    expect(dateIn('chu nhat', NOW)).toEqual({ y: 2026, mo: 12, d: 13 });
+    expect(dateIn('ngay 31/2/2026', NOW).invalid).toBeTruthy();
+    expect(timeIn('luc 18 gio')).toEqual({ h: 18, mi: 0 });
+    expect(timeIn('luc 18h30')).toEqual({ h: 18, mi: 30 });
+    expect(timeIn('luc 18:45')).toEqual({ h: 18, mi: 45 });
+    expect(timeIn('6 gio toi')).toEqual({ h: 18, mi: 0 });
+    expect(timeIn('6h sang')).toEqual({ h: 6, mi: 0 });
+    expect(timeIn('25 gio').invalid).toBeTruthy();
+  });
+
+  it('the admin creates the match from the example message and the bot answers with what was created', async () => {
+    const { out, saved } = await run('@Bot David Truong Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ đi');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].version).toBe(8);
+    const created = saved[0].matches.find((m) => m.id === 'newmatch1');
+    expect(created).toMatchObject({ date: '2026-12-09T18:00', location: 'Sports Club', address: 'Nguyễn Văn Quỳ', mapUrl: 'https://maps.example/sc', venueId: 'gmi9wdfh', teams: [] });
+    expect(saved[0].matches).toHaveLength(2);
+    expect(out.text).toContain('ĐÃ TẠO LỊCH HẸN');
+    expect(out.text).toContain('09/12/2026');
+    expect(out.text).toContain('18:00');
+    expect(out.text).toContain('Sports Club');
+  });
+
+  it('finds the built-in pitches too', async () => {
+    const { saved } = await run('@Bot David Truong tạo lịch sân hoàng kim ngày mai lúc 19h30');
+    expect(saved[0].matches.find((m) => m.id === 'newmatch1')).toMatchObject({ date: '2026-12-08T19:30', venueId: 'hoang-kim' });
+  });
+
+  it('asks for what is missing or wrong and creates nothing', async () => {
+    const cases = [
+      ['@Bot David Truong tạo lịch hẹn sân Không Có ngày 9/12/2026 lúc 18 giờ', 'chưa tìm thấy sân'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club lúc 18 giờ', 'ghi thêm ngày'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026', 'ghi thêm giờ'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club ngày 1/12/2026 lúc 18 giờ', 'đã qua'],
+      ['@Bot David Truong tạo lịch hẹn sân D7 ngày 10/12/2026 lúc 19 giờ', 'Đã có lịch hẹn này'],
+    ];
+    for (const [text, expected] of cases) {
+      const { out, saved } = await run(text);
+      expect(saved).toHaveLength(0);
+      expect(out.text).toContain(expected);
+    }
+  });
+
+  it('only the admin, only in the main group', async () => {
+    const stranger = await run('@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026 lúc 18 giờ', { name: 'Hùng' });
+    expect(stranger.saved).toHaveLength(0);
+    expect(stranger.out.text).toContain('Chỉ admin');
+    const other = await run('@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026 lúc 18 giờ', { chatId: 'else' });
+    expect(other.saved).toHaveLength(0);
+    expect(other.out.text).toContain('nhóm chính');
+  });
+});

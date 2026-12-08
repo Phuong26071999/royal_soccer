@@ -36,6 +36,7 @@ const giphyHandler = require('../api/giphy');
 const crestHandler = require('../api/crest');
 const zaloWebhookHandler = require('../api/zalo-webhook');
 const lineupHandler = require('../api/lineup');
+const memberCardHandler = require('../api/member-card');
 
 http
   .createServer((req, res) => {
@@ -47,6 +48,7 @@ http
     if (pathname === '/api/crest') return crestHandler(req, res);
     if (pathname === '/api/zalo-webhook') return zaloWebhookHandler(req, res);
     if (pathname === '/api/lineup') return lineupHandler(req, res);
+    if (pathname === '/api/member-card') return memberCardHandler(req, res);
     res.statusCode = 404;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: { code: 'not_found', message: 'Not found.' } }));

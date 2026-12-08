@@ -145,7 +145,7 @@ const TOPICS = {
   balance: /\b(con (du |lai )?(bao nhieu|may)|so du|du quy|con quy|no quy|tien quy|quy cua|tai khoan|dong (bao nhieu|may)|da dong (bao nhieu|may))\b/,
   paid: /\b(dong|nop)\b.*\b(chua|roi|khong|ko)\b|\bchua (dong|nop)\b|\bda (dong|nop)\b/,
   next: /\b(co (di|tham gia|da|ten)|di (khong|ko|k)|tham gia|diem danh|tran (toi|tiep theo|sap toi|ke tiep|nay)|toi nay|cuoi tuan)\b/,
-  info: /\b(thong tin|chi tiet|ho so|the cau thu|profile|ra sao|the nao|nhu nao|thanh tich|chi so|so ao|ao so|dang cap|xep hang)\b/,
+  info: /\b(info|thong tin|chi tiet|ho so|the cau thu|profile|ra sao|the nao|nhu nao|thanh tich|chi so|so ao|ao so|dang cap|xep hang)\b/,
 };
 const topicsOf = (input) => Object.keys(TOPICS).filter((key) => TOPICS[key].test(input));
 
@@ -166,6 +166,19 @@ function memberQuery(state, input, senderName) {
   return null;
 }
 
+/** Goals, assists and MVP awards: the member's hand-entered base plus what every match adds (same as the site's totals). */
+function careerOf(state, member) {
+  let goals = member.goals || 0;
+  let assists = member.assists || 0;
+  let mvps = 0;
+  for (const m of state.matches || []) {
+    const st = (m.stats || {})[member.id];
+    if (st) { goals += st.g || 0; assists += st.a || 0; }
+    if (m.mvp === member.id) mvps += 1;
+  }
+  return { goals, assists, mvps };
+}
+
 function memberAnswer(state, query, now, senderName) {
   if (query.ambiguous) {
     return `Có ${query.ambiguous.length} bạn trùng tên: ${query.ambiguous.map((m) => m.name).join(', ')}. Bạn ghi rõ họ tên giúp mình nha 🙏`;
@@ -183,10 +196,15 @@ function memberAnswer(state, query, now, senderName) {
     if (tier) lines.push(`🎖️ Hạng ${tier}`);
   }
   if (want('goals')) {
-    const rank = [...state.members].filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).findIndex((m) => m.id === member.id);
-    lines.push(`⚽ ${member.goals || 0} bàn thắng${rank >= 0 ? ` (hạng ${rank + 1} vua phá lưới)` : ''}`);
+    const goalsOf = (m) => careerOf(state, m).goals;
+    const rank = [...state.members].filter((m) => goalsOf(m) > 0).sort((a, b) => goalsOf(b) - goalsOf(a)).findIndex((m) => m.id === member.id);
+    lines.push(`⚽ ${goalsOf(member)} bàn thắng${rank >= 0 ? ` (hạng ${rank + 1} vua phá lưới)` : ''}`);
   }
-  if (all) lines.push(`🏟️ Đã tham gia ${ledgerOf(state, member.id).played} buổi đá`);
+  if (all) {
+    const c = careerOf(state, member);
+    lines.push(`🅰️ ${c.assists} kiến tạo${c.mvps ? ` · 👑 ${c.mvps} lần MVP` : ''}`);
+    lines.push(`🏟️ Đã tham gia ${ledgerOf(state, member.id).played} buổi đá`);
+  }
 
   if (want('paid') || want('balance')) {
     const month = monthOf(now);
@@ -489,4 +507,11 @@ function dataReply(raw, state, options = {}) {
   return null;
 }
 
-module.exports = { dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+/** Picture to send with a "thông tin <tên>" answer: the member's card (/api/member-card), else ''. */
+function memberPhoto(raw, state, senderName) {
+  if (!state || !Array.isArray(state.members)) return '';
+  const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName);
+  return q && q.member && q.topics.includes('info') ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
+}
+
+module.exports = { careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

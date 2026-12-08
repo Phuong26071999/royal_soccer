@@ -73,3 +73,46 @@ describe('"show đội hình" on the bot', () => {
     expect(out.text).toContain('Chưa có trận');
   });
 });
+
+describe('member profile on the bot ("thông tin <tên>")', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const people = [
+    { id: 'h', name: 'Hùng', number: 7, tier: 4, goals: 2, assists: 1, avatar: '' },
+    { id: 'm', name: 'Minh', number: 9, tier: 3, goals: 0, avatar: '' },
+  ];
+  const st = {
+    members: people,
+    funds: [],
+    matches: [
+      { id: 'a', date: '2020-01-01T18:00', location: 'X', teams: [['h', 'm'], []], stats: { h: { g: 3, a: 2 } }, mvp: 'h' },
+      { id: 'b', date: '2020-02-01T18:00', location: 'X', teams: [['h'], ['m']], stats: { h: { g: 1, a: 0 } } },
+    ],
+  };
+  const now = Date.parse('2026-12-07T10:00:00Z');
+
+  it('shows base + per-match goals, assists, MVPs and matches played', () => {
+    const out = dataReply('thông tin Hùng', st, { now });
+    expect(out).toContain('Hùng — áo số 7');
+    expect(out).toContain('6 bàn thắng');      // 2 base + 3 + 1
+    expect(out).toContain('3 kiến tạo');       // 1 base + 2
+    expect(out).toContain('1 lần MVP');
+    expect(out).toContain('2 buổi đá');
+  });
+  it('understands "info <tên>" too', () => {
+    expect(dataReply('info Minh', st, { now })).toContain('Minh — áo số 9');
+  });
+});
+
+describe('member card with the profile answer', () => {
+  const { memberPhoto } = require('../../api/_lib/zaloData');
+  const { buildMemberSvg } = require('../../api/_lib/memberCard');
+  const st = { members: [{ id: 'h', name: 'Hùng', tier: 4, goals: 0, avatar: '' }, { id: 'm', name: 'Minh', tier: 3, goals: 0, avatar: '' }], matches: [], funds: [] };
+  it('sends the card for a profile question about one member only', () => {
+    expect(memberPhoto('thông tin Hùng', st)).toBe('/api/member-card?m=h');
+    expect(memberPhoto('Hùng ghi bao nhiêu bàn', st)).toBe('');
+  });
+  it('draws name, tier and the four numbers', () => {
+    const svg = buildMemberSvg({ member: { id: 'h', name: 'Hùng & Co', number: 7, tier: 4 }, goals: 12, assists: 3, mvps: 1, played: 9 });
+    ['HÙNG &amp; CO', 'KHÁ', 'BÀN THẮNG', 'KIẾN TẠO', 'MVP', 'TRẬN', '>12<'].forEach((t) => expect(svg).toContain(t));
+  });
+});

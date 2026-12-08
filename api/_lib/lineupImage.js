@@ -156,4 +156,4 @@ function lineupOf(state, match) {
   return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', when: whenText(match.date), place: [match.location, match.address].filter(Boolean).join(' · '), teams };
 }
 
-module.exports = { backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, lineupOf, whenText, TEAM_SIZE };
+module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, lineupOf, whenText, TEAM_SIZE };

@@ -26,6 +26,7 @@ const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
+const { memberPhoto } = require('./_lib/zaloData');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -150,7 +151,11 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!repeat.allowed) return { chatId, text: REPEAT_REPLY, photo: REPEAT_PHOTO };
 
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
-  return reply ? { chatId, text: reply } : null;
+  if (!reply) return null;
+  // "thông tin <tên>": the member's photo goes along with the profile text
+  let photo = '';
+  try { photo = memberPhoto(body, await (deps.loadState || loadState)(), from.display_name); } catch (err) { /* text alone */ }
+  return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
 }
 
 async function handler(req, res) {
@@ -174,7 +179,7 @@ async function handler(req, res) {
         const base = siteUrl().replace(/\/+$/, '');
         let sent = false;
         if (action.photo && base) {
-          try { sent = await sendPhoto(`${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
+          try { sent = await sendPhoto(/^https:\/\//.test(action.photo) ? action.photo : `${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
         }
         if (!sent) await sendText(action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
       } catch (err) {

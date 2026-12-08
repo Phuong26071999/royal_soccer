@@ -53,7 +53,7 @@ describe('routing: KEYWORD -> AI_ONLY -> AI_WITH_SEARCH', () => {
     delete process.env.GEMINI_API_KEY;
     const out = await replyForMessage(msg('@Bot David Truong viết cho mình bài thơ về mùa thu'));
     process.env.GEMINI_API_KEY = saved;
-    expect(out).toMatch(/tao|đéo|đếch|Hỏi|Gì/);
+    expect(out).toMatch(/mình|Mình|bạn/);
   });
 
   it('classifies knowledge as AI_ONLY and time-sensitive questions as AI_WITH_SEARCH', () => {

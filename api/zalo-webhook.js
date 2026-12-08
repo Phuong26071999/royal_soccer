@@ -27,6 +27,7 @@ const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { memberPhoto } = require('./_lib/zaloData');
+const { gifIntent, gifTopic, gifTag, randomGif } = require('./_lib/zaloGif');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -37,6 +38,7 @@ const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
 const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
 const REPEAT_REPLY = 'Hơi bị phiền rồi đó bờ rô!!!';
 const REPEAT_PHOTO = '/bo-ro.jpg';
+const GIF_LIMIT = { limit: 12, windowSeconds: 10 * 60 };
 
 /** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
 const lineupIntent = (body) => normalize(body).includes('doihinh');
@@ -145,6 +147,18 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     return { chatId, text: `Đội hình ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`, photo: `/api/lineup?m=${encodeURIComponent(match.id)}` };
   }
 
+  // "gif" / "gif mèo": a random GIF into the group (own small limit so Giphy is not hammered)
+  if (gifIntent(body)) {
+    const slow = await (deps.gifLimit || ((key) => hitLimit('zalo-gif', key, GIF_LIMIT)))(chatId);
+    if (!slow.allowed) return { chatId, text: 'Từ từ thôi, GIF hết hơi rồi 😅 Đợi chút rồi xin tiếp nha.' };
+    const topic = gifTopic(body);
+    let gif = null;
+    try { gif = await randomGif(gifTag(topic, deps.rand), { fetchImpl: deps.fetchImpl, key: deps.giphyKey }); } catch (err) { console.error('[zalo-webhook] gif failed'); }
+    if (gif && gif.missingKey) return { chatId, text: 'Bot chưa được cấp khóa Giphy nên chưa gửi GIF được 🙏' };
+    if (!gif) return { chatId, text: `Không tìm được GIF${topic ? ` “${topic}”` : ''}, thử chủ đề khác nha.` };
+    return { chatId, text: `🎲 GIF ngẫu nhiên${topic ? `: ${topic}` : ''}`, photo: gif.url, fallback: `🎲 GIF ngẫu nhiên${topic ? `: ${topic}` : ''}\n${gif.page}` };
+  }
+
   // asking the same thing again and again (3rd time within the window): no answer, just a tease
   const asker = `${str(from.id, 100) || str(from.display_name, 100)}|${chatId}|${normalize(body)}`;
   const repeat = await (deps.repeat || ((key) => hitLimit('zalo-repeat', key, REPEAT)))(asker);
@@ -181,7 +195,7 @@ async function handler(req, res) {
         if (action.photo && base) {
           try { sent = await sendPhoto(/^https:\/\//.test(action.photo) ? action.photo : `${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
         }
-        if (!sent) await sendText(action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
+        if (!sent) await sendText(action.fallback || action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
       } catch (err) {
         console.error('[zalo-webhook] reply failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
       }

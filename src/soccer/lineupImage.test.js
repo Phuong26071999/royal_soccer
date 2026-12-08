@@ -116,3 +116,47 @@ describe('member card with the profile answer', () => {
     ['HÙNG &amp; CO', 'KHÁ', 'BÀN THẮNG', 'KIẾN TẠO', 'MVP', 'TRẬN', '>12<'].forEach((t) => expect(svg).toContain(t));
   });
 });
+
+describe('random GIF on the bot', () => {
+  const { gifIntent, gifTopic, gifTag, randomGif, POOL } = require('../../api/_lib/zaloGif');
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const giphy = (tags) => async (url) => { tags.push(new URL(url).searchParams.get('tag')); return { ok: true, json: async () => ({ data: { url: 'https://giphy.com/gifs/x', images: { downsized: { url: 'https://media2.giphy.com/media/abc/giphy.gif' } } } }) }; };
+
+  it('recognises the command and its topic', () => {
+    expect(gifIntent('gif đi')).toBe(true);
+    expect(gifIntent('random gif mèo')).toBe(true);
+    expect(gifIntent('chia đội')).toBe(false);
+    expect(gifTopic('gif mèo ngầu nha')).toBe('mèo ngầu');
+    expect(gifTopic('gif')).toBe('');
+  });
+  it('a plain "gif" draws from the cat/dog/funny pool; Vietnamese topics map to English tags', () => {
+    expect(gifTag('', () => 0)).toBe(POOL[0]);
+    expect(POOL).toEqual(expect.arrayContaining(['cat', 'dog', 'funny', 'meme']));
+    expect(gifTag('mèo')).toBe('cat');
+    expect(gifTag('chó')).toBe('dog');
+    expect(gifTag('bựa')).toBe('meme');
+    expect(gifTag('pikachu')).toBe('pikachu');
+  });
+  it('picks a random GIF (rating g, with the topic as tag)', async () => {
+    const tags = [];
+    const gif = await randomGif('mèo', { fetchImpl: giphy(tags), key: 'k' });
+    expect(gif.url).toBe('https://media2.giphy.com/media/abc/giphy.gif');
+    expect(tags).toEqual(['mèo']);
+    expect(await randomGif('', { key: '' })).toEqual({ missingKey: true });
+  });
+  it('replies with the GIF as a photo, with a link as the text fallback', async () => {
+    const tags = [];
+    const out = await webhook.handleEvent(evt('@Bot David Truong gif mèo'), { fetchImpl: giphy(tags), giphyKey: 'k' });
+    expect(tags).toEqual(['cat']);
+    expect(out.photo).toBe('https://media2.giphy.com/media/abc/giphy.gif');
+    expect(out.fallback).toContain('https://giphy.com/gifs/x');
+  });
+  it('stops after too many GIFs in a short time', async () => {
+    const out = await webhook.handleEvent(evt('@Bot David Truong gif'), { fetchImpl: giphy([]), giphyKey: 'k', gifLimit: async () => ({ allowed: false }) });
+    expect(out.photo).toBeUndefined();
+    expect(out.text).toContain('Từ từ');
+  });
+});

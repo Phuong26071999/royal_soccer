@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Member, SoccerState } from '../types';
 import { shuffle, splitTeams, tierCounts } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
-import Avatar, { ClubBackdrop } from './Avatar';
+import Avatar from './Avatar';
 import LineupPoster from './LineupPoster';
 import { renderPosterBlob } from '../posterImage';
 import { CLUBS } from '../clubs';
@@ -320,7 +320,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       }}>
       <span className="sc-grip" aria-hidden="true"><i className="bx bx-grid-vertical"></i></span>
       {variant === 'token'
-        ? <span className="sc-token-avatar sc-figure"><ClubBackdrop club={m.club} logo={m.clubLogo} /><Avatar member={m} size={36} /><Jersey number={m.number} id={m.id} /></span>
+        ? <span className="sc-token-avatar sc-figure"><Avatar member={m} size={36} /><Jersey number={m.number} id={m.id} /></span>
         : <span className="sc-token-avatar"><Avatar member={m} size={30} /><span className={`sc-tier t${m.tier}`}>{TIERS[m.tier].label}</span></span>}
       <span className="sc-token-name">{shortName(m.name)}</span>
     </button>

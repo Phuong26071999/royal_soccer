@@ -58,11 +58,12 @@ function whenText(date) {
 }
 
 /** team = { name, members: [{ name, number, tier }] }: the first TEAM_SIZE are starters, the rest are subs. */
-function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, background = null }) {
+function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', place = '', teams, background = null }) {
   const rows = Math.max(...teams.map((t) => t.members.length), 1);
-  const top = 330;
+  const top = 290;
   const rowH = 84;
-  const H = top + 90 + rows * rowH + 70;
+  const footerY = top + 70 + rows * rowH + 26;
+  const H = footerY + 130;
   const colW = 480;
   const xs = [48, W - 48 - colW];
   const accents = ['#c6f432', '#f2f5f2'];
@@ -88,22 +89,35 @@ function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '
     const gk = t.members[GK_INDEX];
     const list = gk ? [gk, ...t.members.filter((m) => m !== gk).sort(byTier)] : [...t.members].sort(byTier);
     let y = top + 70;
-    let out = `<text x="${x}" y="${top + 38}" font-size="64" fill="${accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
-    if (t.logo) out += `<image href="${t.logo}" x="${x + colW - 72}" y="${top - 22}" width="72" height="72" preserveAspectRatio="xMidYMid meet"/>`;
+    // outer edges: logo + name on the left for team 1, mirrored for team 2, so the middle is free for "VS"
+    const left = i === 0;
+    const nx = left ? x + (t.logo ? 88 : 0) : x + colW - (t.logo ? 88 : 0);
+    let out = `<text x="${nx}" y="${top + 38}" text-anchor="${left ? 'start' : 'end'}" font-size="64" fill="${accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
+    if (t.logo) out += `<image href="${t.logo}" x="${left ? x : x + colW - 72}" y="${top - 22}" width="72" height="72" preserveAspectRatio="xMidYMid meet"/>`;
     list.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
     return out;
   };
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123524"/><stop offset="1" stop-color="#07130d"/></linearGradient></defs>
+  <defs><linearGradient id="tg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb4cf"/></linearGradient><linearGradient id="tg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaff7a"/><stop offset="1" stop-color="#8ccf12"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#5cc8ff" stop-opacity=".5"/><stop offset="1" stop-color="#5cc8ff" stop-opacity="0"/></radialGradient><filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123524"/><stop offset="1" stop-color="#07130d"/></linearGradient></defs>
   <rect width="${W}" height="${H}" fill="url(#bg)"/>
   ${background ? `<image href="${background.href}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>
   <rect width="${W}" height="${H}" fill="#000" fill-opacity="${background.dim}"/>` : ''}
-${LOGO ? `<clipPath id="lg"><rect x="36" y="36" width="104" height="104" rx="24"/></clipPath><image href="${LOGO}" x="36" y="36" width="104" height="104" clip-path="url(#lg)"/>` : ''}
-<text x="${W / 2 + 40}" y="170" text-anchor="middle" font-size="170" letter-spacing="6" transform="skewX(-10)" stroke="rgba(0,0,0,.4)" stroke-width="4" paint-order="stroke">${title.split(' ').map((word, i) => `<tspan fill="${i ? '#c6f432' : '#fff'}">${esc(word)}${i ? '' : ' '}</tspan>`).join('')}</text>
-  <polygon points="${W / 2 - 150},222 ${W / 2 + 170},222 ${W / 2 + 150},232 ${W / 2 - 170},232" fill="#c6f432"/>
-  <text x="${W / 2}" y="288" text-anchor="middle" font-size="38" fill="#fff" letter-spacing="4">${esc([tag, subtitle].filter(Boolean).join('  ·  '))}</text>
-  <line x1="${W / 2}" y1="${top + 6}" x2="${W / 2}" y2="${H - 50}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+${LOGO ? `<circle cx="88" cy="88" r="190" fill="url(#glow)"/>
+  <image href="${LOGO}" x="8" y="8" width="160" height="160" filter="url(#soft)" opacity=".3"/>
+  <clipPath id="lg"><rect x="36" y="36" width="104" height="104" rx="24"/></clipPath><image href="${LOGO}" x="36" y="36" width="104" height="104" clip-path="url(#lg)"/>` : ''}
+  <g transform="skewX(-10) translate(${W / 2 + 26} 0)" font-size="124" letter-spacing="10" text-anchor="middle">
+    <text y="156" fill="#c6f432" opacity=".55" filter="url(#soft)">${esc(title)}</text>
+    <text x="7" y="163" fill="none" stroke="#c6f432" stroke-width="2" opacity=".55">${esc(title)}</text>
+    <text y="156" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${title.split(' ').map((word, i) => `<tspan fill="url(#${i ? 'tg2' : 'tg1'})">${esc(word)}${i ? '' : ' '}</tspan>`).join('')}</text>
+  </g>
+  <polygon points="${W / 2 - 150},186 ${W / 2 + 170},186 ${W / 2 + 150},194 ${W / 2 - 170},194" fill="#c6f432"/>
+  <text x="${W / 2}" y="240" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.8)" letter-spacing="14">${esc(tag)}</text>
+  <line x1="${W / 2}" y1="${top + 6}" x2="${W / 2}" y2="${footerY - 12}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+  <g transform="translate(${W / 2} ${top + 28})"><circle r="36" fill="#0b1a14" stroke="#c6f432" stroke-width="3"/><text y="14" text-anchor="middle" font-size="40" fill="#c6f432" transform="skewX(-10)">VS</text></g>
+  <line x1="48" y1="${footerY}" x2="${W - 48}" y2="${footerY}" stroke="rgba(198,244,50,.5)" stroke-width="2"/>
+  <text x="${W / 2}" y="${footerY + 52}" text-anchor="middle" font-size="44" fill="#c6f432" letter-spacing="3">${esc(when)}</text>
+  <text x="${W / 2}" y="${footerY + 96}" text-anchor="middle" font-size="34" fill="#fff" letter-spacing="2">${esc(place)}</text>
   ${teams.map(column).join('\n  ')}
 </svg>`;
 }
@@ -138,7 +152,7 @@ function lineupOf(state, match) {
   }));
   const poster = state.poster || {};
   teams.forEach((t, i) => { t.logo = crestHref(poster[`logo${i + 1}`]); });
-  return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', subtitle: [whenText(match.date), match.location].filter(Boolean).join(' · '), teams };
+  return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', when: whenText(match.date), place: [match.location, match.address].filter(Boolean).join(' · '), teams };
 }
 
 module.exports = { backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, lineupOf, whenText, TEAM_SIZE };

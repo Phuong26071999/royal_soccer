@@ -2,7 +2,7 @@ import { bgById, bgUrl } from './posterBg';
 
 /** One team of the lineup sheet; the first TEAM_SIZE members are starters, the rest are subs. */
 export interface SheetTeam { name: string; logo?: string; members: { name: string; number: number | null; tier: number }[] }
-export interface SheetData { title?: string; tag?: string; subtitle?: string; teams: SheetTeam[]; bg?: string }
+export interface SheetData { title?: string; tag?: string; when?: string; place?: string; teams: SheetTeam[]; bg?: string }
 
 const byTier = (a: { tier: number }, b: { tier: number }) => (b.tier || 0) - (a.tier || 0);
 const GK_INDEX = 4;   // the 5th starter stands in goal (same slot as the pitch)
@@ -36,7 +36,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
  * Both teams on ONE picture, the same sheet the Zalo bot sends (api/_lib/lineupImage.js): title, match line,
  * two columns of starters, then each team's subs. Returns a JPEG (light to share); the clipboard needs PNG.
  */
-export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, bg }: SheetData, type: 'image/png' | 'image/jpeg' = 'image/jpeg'): Promise<Blob> {
+export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', place = '', teams, bg }: SheetData, type: 'image/png' | 'image/jpeg' = 'image/jpeg'): Promise<Blob> {
   await document.fonts.load(`700 40px "Barlow Condensed"`).catch(() => []);
   const photo = bgById(bg);
   const bgImg = photo ? await loadImage(bgUrl(photo.id)) : null;
@@ -44,9 +44,10 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
   const brand = await loadImage('/bg/xsofts.png');
   const logos = await Promise.all(teams.map((t) => (t.logo ? loadImage(t.logo) : Promise.resolve(null))));
   const rows = Math.max(...teams.map((t) => t.members.length), 1);
-  const top = 330;
+  const top = 290;
   const rowH = 84;
-  const H = top + 90 + rows * rowH + 70;
+  const footerY = top + 70 + rows * rowH + 26;
+  const H = footerY + 130;
   const colW = 480;
   const xs = [48, W - 48 - colW];
 
@@ -79,48 +80,97 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
   }
 
   if (brand) {
+    // soft light halo under the company logo
+    const halo = ctx.createRadialGradient(88, 88, 0, 88, 88, 190);
+    halo.addColorStop(0, 'rgba(92,200,255,.5)');
+    halo.addColorStop(1, 'rgba(92,200,255,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, 280, 280);
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.shadowColor = 'rgba(160,215,255,1)';
+    ctx.shadowBlur = 40;
+    roundRect(ctx, 36, 36, 104, 104, 24);
+    ctx.fill();
+    ctx.restore();
     ctx.save();
     roundRect(ctx, 36, 36, 104, 104, 24);
     ctx.clip();
     ctx.drawImage(brand, 36, 36, 104, 104);
     ctx.restore();
   }
-  // big slanted title: first word white, the rest in the accent colour
+  // slanted title: gradient fill, glow and an offset outline echo
   const words = title.split(' ');
   ctx.save();
   ctx.transform(1, 0, Math.tan((-10 * Math.PI) / 180), 1, 0, 0);
-  ctx.font = `700 170px ${FONT}`;
-  spaced(6);
+  ctx.font = `700 124px ${FONT}`;
+  spaced(10);
   const widths = words.map((w, i) => ctx.measureText(i < words.length - 1 ? `${w} ` : w).width);
-  let tx = W / 2 + 40 - widths.reduce((a, b) => a + b, 0) / 2;
+  const startX = W / 2 + 26 - widths.reduce((a, b) => a + b, 0) / 2;
   ctx.textAlign = 'left';
-  ctx.lineWidth = 4;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(0,0,0,.4)';
+  const gradient = (c1: string, c2: string) => { const gr = ctx.createLinearGradient(0, 70, 0, 160); gr.addColorStop(0, c1); gr.addColorStop(1, c2); return gr; };
+  let tx = startX;
+  words.forEach((w, i) => {   // echo outline + glow
+    const t = i < words.length - 1 ? `${w} ` : w;
+    ctx.save();
+    ctx.shadowColor = '#c6f432';
+    ctx.shadowBlur = 28;
+    ctx.fillStyle = 'rgba(198,244,50,.5)';
+    ctx.fillText(t, tx, 156);
+    ctx.restore();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(198,244,50,.55)';
+    ctx.strokeText(t, tx + 7, 163);
+    tx += widths[i];
+  });
+  tx = startX;
   words.forEach((w, i) => {
     const t = i < words.length - 1 ? `${w} ` : w;
-    ctx.strokeText(t, tx, 170);
-    ctx.fillStyle = i ? '#c6f432' : '#fff';
-    ctx.fillText(t, tx, 170);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,.45)';
+    ctx.strokeText(t, tx, 156);
+    ctx.fillStyle = i ? gradient('#eaff7a', '#8ccf12') : gradient('#ffffff', '#8fb4cf');
+    ctx.fillText(t, tx, 156);
     tx += widths[i];
   });
   ctx.restore();
-  // accent bar under the title, then the tag + match line
   ctx.fillStyle = '#c6f432';
   ctx.beginPath();
-  ctx.moveTo(W / 2 - 150, 222);
-  ctx.lineTo(W / 2 + 170, 222);
-  ctx.lineTo(W / 2 + 150, 232);
-  ctx.lineTo(W / 2 - 170, 232);
+  ctx.moveTo(W / 2 - 150, 186);
+  ctx.lineTo(W / 2 + 170, 186);
+  ctx.lineTo(W / 2 + 150, 194);
+  ctx.lineTo(W / 2 - 170, 194);
   ctx.closePath();
   ctx.fill();
-  text([tag, subtitle].filter(Boolean).join('  ·  '), W / 2, 288, 38, '#fff', 'center', 4, W - 96);
+  text(tag, W / 2 + 7, 240, 30, 'rgba(255,255,255,.8)', 'center', 14);
   ctx.strokeStyle = 'rgba(255,255,255,.12)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(W / 2, top + 6);
-  ctx.lineTo(W / 2, H - 50);
+  ctx.lineTo(W / 2, footerY - 12);
   ctx.stroke();
+  // "VS" medallion between the two teams
+  ctx.beginPath();
+  ctx.arc(W / 2, top + 28, 36, 0, Math.PI * 2);
+  ctx.fillStyle = '#0b1a14';
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#c6f432';
+  ctx.stroke();
+  ctx.save();
+  ctx.translate(W / 2, top + 42);
+  ctx.transform(1, 0, Math.tan((-10 * Math.PI) / 180), 1, 0, 0);
+  text('VS', 0, 0, 40, '#c6f432', 'center');
+  ctx.restore();
+  // footer: when and where
+  ctx.strokeStyle = 'rgba(198,244,50,.5)';
+  ctx.beginPath();
+  ctx.moveTo(48, footerY);
+  ctx.lineTo(W - 48, footerY);
+  ctx.stroke();
+  text(when, W / 2, footerY + 52, 44, '#c6f432', 'center', 3, W - 96);
+  text(place, W / 2, footerY + 96, 34, '#fff', 'center', 2, W - 96);
 
   const row = (m: SheetTeam['members'][number], x: number, y: number, small: boolean, gk = false) => {
     const h = small ? 54 : 70;
@@ -150,11 +200,14 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
 
   teams.forEach((t, i) => {
     const x = xs[i];
-    text(t.name.toUpperCase(), x, top + 38, 64, ACCENT[i], 'left', 2);
+    // outer edges: logo + name on the left for team 1, mirrored for team 2, so the middle is free for "VS"
+    const left = i === 0;
     const logo = logos[i];
+    const nx = left ? x + (logo ? 88 : 0) : x + colW - (logo ? 88 : 0);
+    text(t.name.toUpperCase(), nx, top + 38, 64, ACCENT[i], left ? 'left' : 'right', 2);
     if (logo) {
       const k = Math.min(72 / logo.width, 72 / logo.height);
-      ctx.drawImage(logo, x + colW - logo.width * k, top + 38 - 60 + (72 - logo.height * k) / 2, logo.width * k, logo.height * k);
+      ctx.drawImage(logo, (left ? x : x + colW - 72) + (72 - logo.width * k) / 2, top - 22 + (72 - logo.height * k) / 2, logo.width * k, logo.height * k);
     }
     let y = top + 70;
     // one list, no starters/subs split: the goalkeeper first, everyone else by tier

@@ -15,7 +15,8 @@ const LineupDialog = ({ match, state, onClose }: { match: Match; state: SoccerSt
     const byId = new Map(state.members.map((m) => [m.id, m]));
     const crest = (id?: string) => CLUBS.find((c) => c.id === id)?.crest.replace('https://crests.football-data.org/', '/crests/');
     renderLineupSheet({
-      subtitle: [formatMatchDate(match.date), match.location].filter(Boolean).join(' - '),
+      when: formatMatchDate(match.date),
+      place: [match.location, match.address].filter(Boolean).join(' · '),
       bg: state.poster?.bg || '',
       teams: match.teams.map((ids, i) => ({
         name: `Đội ${i + 1}`,

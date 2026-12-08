@@ -111,11 +111,11 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   const [posterBusy, setPosterBusy] = useState(false);
 
   const nextMatch = state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const posterInfo = nextMatch ? `${formatMatchDate(nextMatch.date)} - ${nextMatch.location}` : 'Giao hữu';
+  const posterInfo = nextMatch ? `${formatMatchDate(nextMatch.date)}|${[nextMatch.location, nextMatch.address].filter(Boolean).join(' · ')}` : 'Giao hữu|';
 
   // both teams in ONE picture, the same sheet the Zalo bot sends
   const posterBlob = (type?: 'image/png' | 'image/jpeg') => renderLineupSheet({
-    subtitle: posterInfo, bg: posterBg,
+    when: posterInfo.split('|')[0], place: posterInfo.split('|')[1], bg: posterBg,
     teams: (['team1', 'team2'] as const).map((z) => ({
       name: ZONE_LABEL[z],
       logo: crestSrc(logos[z]),

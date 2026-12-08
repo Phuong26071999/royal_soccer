@@ -49,6 +49,7 @@ function helpText(options = {}) {
     '• lienhe — thông tin liên hệ',
     '• id — mình trả lại Zalo ID của bạn',
     '• “giá vàng hôm nay” (giá SJC, DOJI, PNJ, vàng thế giới)',
+    '• “img con mèo” (tìm ảnh trên Unsplash, gửi 1 ảnh ngẫu nhiên)',
     '• admin: “Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ” (bot tìm sân trong danh sách, tạo lịch và báo lại)',
     '',
     '📊 DỮ LIỆU THẬT TỪ WEBSITE',

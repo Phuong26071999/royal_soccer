@@ -687,3 +687,48 @@ describe('Zalo: "giá vàng hôm nay"', () => {
     expect(bad.text).toContain('chưa lấy được giá vàng');
   });
 });
+
+describe('Zalo: "img <keyword>" sends a random Unsplash photo', () => {
+  const { imageKeyword, imageAnswer } = require('../../api/_lib/zaloImage');
+  const results = [1, 2, 3].map((n) => ({
+    urls: { regular: `https://images.unsplash.com/photo-${n}` },
+    user: { name: `Tác giả ${n}` },
+    links: { html: `https://unsplash.com/photos/${n}`, download_location: `https://api.unsplash.com/photos/${n}/download` },
+  }));
+  const fetchOk = () => jest.fn(async (url) => ({ ok: true, json: async () => (String(url).includes('/search/photos') ? { results } : {}) }));
+
+  it('only "img ..." is a command', () => {
+    expect(imageKeyword('img con mèo')).toBe('con mèo');
+    expect(imageKeyword('IMG: sân bóng')).toBe('sân bóng');
+    expect(imageKeyword('img')).toBe('');
+    expect(imageKeyword('image of a cat')).toBe('of a cat');
+    expect(imageKeyword('ảnh đẹp quá')).toBeNull();
+    expect(imageKeyword('imgur link')).toBeNull();
+  });
+
+  it('picks one photo from the results (caption: the keyword only) and counts the download', async () => {
+    const fetchImpl = fetchOk();
+    const out = await imageAnswer('sân bóng', { key: 'K', fetchImpl, random: () => 0.5 });
+    expect(out.photo).toBe('https://images.unsplash.com/photo-2');
+    expect(out.text).toBe('📷 sân bóng');
+    expect(fetchImpl.mock.calls[0][0]).toContain('query=s%C3%A2n%20b%C3%B3ng');
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe('Client-ID K');
+    expect(fetchImpl.mock.calls[1][0]).toBe('https://api.unsplash.com/photos/2/download');
+  });
+
+  it('no key, no keyword, no result and a failing API are all answered in words', async () => {
+    expect((await imageAnswer('mèo', { key: '' })).text).toContain('UNSPLASH_ACCESS_KEY');
+    expect((await imageAnswer('', { key: 'K' })).text).toContain('từ khóa');
+    const none = jest.fn(async () => ({ ok: true, json: async () => ({ results: [] }) }));
+    expect((await imageAnswer('zzzz', { key: 'K', fetchImpl: none })).text).toContain('không tìm thấy');
+    const bad = jest.fn(async () => ({ ok: false, status: 403 }));
+    expect((await imageAnswer('mèo', { key: 'K', fetchImpl: bad })).text).toContain('chưa được');
+  });
+
+  it('works through the webhook and is rate limited', async () => {
+    const send = (limit) => webhook.handleEvent(evt('@Bot David Truong img con mèo', { message_id: 'i' + Math.random() }), { dedupe: fresh(), repeat: async () => ({ allowed: true }), imageLimit: async () => ({ allowed: limit }), unsplashKey: 'K', fetchImpl: fetchOk(), random: () => 0 });
+    const ok = await send(true);
+    expect(ok.photo).toBe('https://images.unsplash.com/photo-1');
+    expect((await send(false)).text).toContain('nhiều quá');
+  });
+});

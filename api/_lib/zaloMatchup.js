@@ -69,7 +69,7 @@ function matchupPhoto(state, body, now = Date.now()) {
 /** "David vào đội nào sẽ hợp lí hơn": which team a member would balance best. */
 const placeIntent = (body) => {
   const t = norm(body);
-  return (/\bdoi nao\b/.test(t) && /\b(vao|o|xep|hop|nen|can bang|on)\b/.test(t)) || (/\bdoi [12]\b/.test(t) && /\b(hop|nen|can bang|on)\b/.test(t));
+  return (/\bdoi nao\b/.test(t) && /\b(vao|o|xep|hop|nen|can bang|on)\b/.test(t)) || /\bdoi nao( vay| the| ha| z)?\s*\??$/.test(t) || (/\bdoi [12]\b/.test(t) && /\b(hop|nen|can bang|on)\b/.test(t));
 };
 
 function placeAnswer(state, body, now = Date.now()) {

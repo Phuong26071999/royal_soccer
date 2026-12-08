@@ -48,6 +48,8 @@ describe('which team fits a member', () => {
   it('recognises the question', () => {
     expect(placeIntent('David vào đội nào sẽ hợp lí hơn')).toBe(true);
     expect(placeIntent('trận tới khi nào')).toBe(false);
+    expect(placeIntent('David đội nào')).toBe(true);
+    expect(placeIntent('đội nào mạnh hơn')).toBe(false);
   });
   it('suggests the team that balances best', () => {
     const st = { ...state, members: [...state.members, { id: 'e', name: 'David', tier: 5 }] };

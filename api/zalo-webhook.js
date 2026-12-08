@@ -28,6 +28,7 @@ const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { memberPhoto, rankingPhoto } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
+const { matchupIntent, matchupAnswer } = require('./_lib/zaloMatchup');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
@@ -147,6 +148,9 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     if (!match) return { chatId, text: 'Chưa có trận nào được chia đội. Vào tab "Chia đội" trên website chia rồi lưu vào trận nha.' };
     return { chatId, text: `Đội hình ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`, photo: `/api/lineup?m=${encodeURIComponent(match.id)}` };
   }
+
+  // "đánh giá sức mạnh 2 đội, ai toả sáng": scouting report of the next lined-up match
+  if (matchupIntent(body)) return { chatId, text: matchupAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
 
   // "gif" / "gif mèo": a random GIF into the group (own small limit so Giphy is not hammered)
   if (gifIntent(body)) {

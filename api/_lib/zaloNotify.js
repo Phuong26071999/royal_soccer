@@ -151,6 +151,12 @@ async function sendPhoto(photoUrl, caption, fetchImpl, chatId) {
       console.error(`[zalo] sendPhoto rejected with HTTP ${res.status}`);
       return false;
     }
+    // Zalo may answer 200 with { ok: false } (e.g. a picture it will not take): then the caller sends the text/link instead
+    const out = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
+    if (out && out.ok === false) {
+      console.error(`[zalo] sendPhoto refused: ${String(out.error_code || out.description || '').slice(0, 80)}`);
+      return false;
+    }
     return true;
   } finally {
     clearTimeout(timer);

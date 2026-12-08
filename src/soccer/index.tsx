@@ -138,6 +138,8 @@ const SoccerPage = () => {
           ["wrong_pin", "pin_locked", "fund_locked"].includes(err.code)
         ) {
           setPin("");
+          // ask for the PIN right away instead of only reporting that it is needed
+          if (err.code !== "pin_locked" && fundPin) setPinOpen(true);
         }
         notify(
           err instanceof Error
@@ -151,7 +153,7 @@ const SoccerPage = () => {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [pin, load, notify]);
+  }, [pin, fundPin, load, notify]);
 
   /** Applies a change locally right away, then saves it. */
   const update = useCallback(

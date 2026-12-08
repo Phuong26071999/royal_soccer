@@ -156,7 +156,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     try { gif = await randomGif(gifTag(topic, deps.rand), { fetchImpl: deps.fetchImpl, key: deps.giphyKey }); } catch (err) { console.error('[zalo-webhook] gif failed'); }
     if (gif && gif.missingKey) return { chatId, text: 'Bot chưa được cấp khóa Giphy nên chưa gửi GIF được 🙏' };
     if (!gif) return { chatId, text: `Không tìm được GIF${topic ? ` “${topic}”` : ''}, thử chủ đề khác nha.` };
-    return { chatId, text: `🎲 GIF ngẫu nhiên${topic ? `: ${topic}` : ''}`, photo: gif.url, fallback: `🎲 GIF ngẫu nhiên${topic ? `: ${topic}` : ''}\n${gif.page}` };
+    return { chatId, text: '', photo: gif.url, fallback: `🎲 GIF ngẫu nhiên${topic ? `: ${topic}` : ''}\n${gif.page}` };
   }
 
   // asking the same thing again and again (3rd time within the window): no answer, just a tease

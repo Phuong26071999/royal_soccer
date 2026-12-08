@@ -144,7 +144,7 @@ async function sendPhoto(photoUrl, caption, fetchImpl, chatId) {
     const res = await fetchImpl(`${API_BASE}/bot${token}/sendPhoto`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId || (process.env.ZALO_GROUP_CHAT_ID || '').trim(), photo: photoUrl, caption }),
+      body: JSON.stringify({ chat_id: chatId || (process.env.ZALO_GROUP_CHAT_ID || '').trim(), photo: photoUrl, caption: caption || undefined }),
       signal: controller.signal,
     });
     if (!res.ok) {

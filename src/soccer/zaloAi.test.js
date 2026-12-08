@@ -292,3 +292,14 @@ describe('time-sensitive questions: search under a daily budget, never a guess',
     }
   });
 });
+
+describe('wider search: people and events', () => {
+  const { classify } = require('../../api/_lib/zaloAi');
+  it('drama and "who is" questions are searched', () => {
+    ['drama nhân vật Sơn Tùng', 'Messi là ai', 'thông tin về Quang Linh Vlogs', 'phốt mới của ca sĩ A', 'tiểu sử Ronaldo']
+      .forEach((q) => expect(classify(q)).toBe('AI_WITH_SEARCH'));
+  });
+  it('plain knowledge and questions about the bot are not', () => {
+    ['bạn là ai', 'thủ đô của Pháp là gì', 'giải thích đệ quy'].forEach((q) => expect(classify(q)).toBe('AI_ONLY'));
+  });
+});

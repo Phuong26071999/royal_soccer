@@ -33,6 +33,7 @@ const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 // used: it is deprecated and from 2026-12-01 is routed to a Gemini 3.5 model billed at paid rates.
 const DEFAULT_SEARCH_MODEL = 'gemini-2.5-flash-lite';
 const TIMEOUT_MS = 4500; // the webhook function has a 10 s budget, and Zalo's send call needs up to 4 s
+const SEARCH_TIMEOUT_MS = 5500; // a grounded call searches first, so it needs a little longer (5.5 s + the 4 s send still fits in 10 s)
 const MAX_INPUT_CHARS = 500;
 const MAX_REPLY_CHARS = 900;
 const USER_LIMIT = { limit: 5, windowSeconds: 60 };
@@ -60,6 +61,7 @@ const SEARCH_PROMPT = [
   ...BASE_PROMPT,
   'Bạn có công cụ Google Search. Chỉ trả lời dựa trên kết quả tìm kiếm; nêu số liệu kèm thời điểm nếu kết quả có ghi.',
   'Nếu kết quả mâu thuẫn hoặc không đủ rõ thì nói đúng như vậy. Không thêm số liệu không có trong kết quả tìm kiếm.',
+  'Với drama hoặc chuyện về người thật: tóm tắt trung lập diễn biến chính nhiều nguồn cùng đưa, nói rõ phần nào mới là tin đồn hoặc chưa kiểm chứng, không phán xét, không bêu xấu, không đưa chuyện đời tư.',
 ].join('\n');
 
 const normalize = (value) => String(value || '')
@@ -90,6 +92,7 @@ const LIVE_TOPICS = [
   [/\b(thoi tiet|du bao|nhiet do|troi (co )?(mua|nang|nong|lanh|ret)|co mua (khong|ko|k)|mua (khong|ko|k)|bao lon|ap thap)\b/, 'thời tiết'],
   [/\b(tin tuc|thoi su|tin nong|tin moi|su kien (moi|vua|gan day|hom nay)|vua xay ra|dang xay ra|chuyen gi (vua )?xay ra)\b/, 'tin tức'],
   [/\b(ket qua (tran|bong|xo so|xskt|bau cu)|ti so|xo so|xskt|bang xep hang|lich thi dau|lich bong da|lich chieu|lich bay|lich tau|lich xe|tran (nao )?(dang|sap) da)\b/, 'lịch và kết quả hiện tại'],
+  [/\b(drama|phot|boc phot|scandal|tin don|on ao|tieng xau|tieu su|loat bai|tranh cai|gay (bao|sot)|bi (che|chi trich|tay chay|phat|bat|kien)|ai da|co chuyen gi|chuyen gi (voi|ve|cua))\b|\b(thong tin|tim hieu|review|danh gia|tong hop|tom tat|nhan xet) (ve|cua|ve viec)\b|(?<!\b(?:ban|may|bot|david) )\bla ai\b/, 'thông tin về người, sự kiện'],
   [/\b(moi nhat|cap nhat (moi|nhat)|hien nay|hom nay (ra sao|the nao|bao nhieu)|ngay hom qua|dem qua|vua (xong|ra|cong bo|dien ra)|truc tiep|phien ban (moi|hien tai)|tra (cuu )?(google|mang)|tim (tren )?(mang|google)|search (google|mang)?)\b/, 'thông tin mới nhất'],
 ];
 
@@ -108,7 +111,7 @@ const classify = (text) => (needsLiveInfo(text) ? 'AI_WITH_SEARCH' : 'AI_ONLY');
 const PRIVATE_DATA = /\b(khach hang|so dien thoai|sdt|cccd|cmnd|mat khau|password|otp|the tin dung|tai khoan ngan hang|so tai khoan|doanh thu|luong cua)\b/;
 const needsPrivateData = (text) => PRIVATE_DATA.test(normalize(text));
 
-const about = (topic) => (topic === 'giá cả' ? 'giá cả' : topic === 'thời tiết' ? 'thời tiết' : topic === 'tin tức' ? 'tin tức' : 'thông tin hiện tại');
+const about = (topic) => (['giá cả', 'thời tiết', 'tin tức', 'thông tin về người, sự kiện'].includes(topic) ? topic : 'thông tin hiện tại');
 
 const CANNED = {
   tooLong: 'Câu này dài quá, mình đọc không xuể 😅 Bạn tóm gọn lại trong vài câu giúp mình nhé!',
@@ -191,7 +194,7 @@ async function askGemini({ text, history = [], grounded = false, model, fetchImp
     ...(grounded ? { tools: [{ google_search: {} }] } : {}),
   };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), grounded ? SEARCH_TIMEOUT_MS : TIMEOUT_MS);
   try {
     const res = await fetchImpl(`${API_BASE}/models/${encodeURIComponent(useModel)}:generateContent`, {
       method: 'POST',

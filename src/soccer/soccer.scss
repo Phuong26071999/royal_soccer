@@ -1803,3 +1803,16 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-xi-tile .sc-xi-no { left: 0; right: 0; top: .6cqw; text-align: center; z-index: 3; font-size: 13cqw; line-height: 1; text-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .45); }
 .sc-xi-tile .sc-xi-photo { left: 50%; right: auto; translate: -50% 0; bottom: 7.4cqw; width: 16cqw; .sc-avatar { width: 100% !important; border-radius: 12% !important; box-shadow: 0 0 0 .5cqw rgba(255, 255, 255, .85), 0 1.4cqw 3cqw rgba(0, 0, 0, .35) !important; } }
 .sc-xi-tile .sc-xi-name { z-index: 4; }
+
+/* poster photo background: behind the tiles, dimmed so text stays readable */
+.sc-xi-in { isolation: isolate; }
+.sc-xi-in > .sc-xi-bgimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+.sc-xi-in > .sc-xi-dim { position: absolute; inset: 0; background: #000; z-index: -1; }
+
+/* poster dialog: one picture with both teams (same sheet as the Zalo bot) */
+.sc-poster-dialog { width: min(52rem, 100%); }
+.sc-poster-sheet { display: block; width: 100%; height: auto; border-radius: 1.2rem; }
+
+.sc-poster-tools { flex-wrap: nowrap; justify-content: flex-start; gap: .8rem; }
+.sc-poster-tools .sc-select { flex: 1 1 auto; min-width: 0; }
+.sc-poster-tools .sc-logo-pick { flex: none; white-space: nowrap; padding: .8rem 1.2rem; }

@@ -2,10 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Member, SoccerState } from '../types';
 import { shuffle, splitTeams, tierCounts } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
+import { POSTER_BGS } from '../posterBg';
 import Avatar from './Avatar';
-import LineupPoster from './LineupPoster';
-import { renderPosterBlob } from '../posterImage';
-import { CLUBS } from '../clubs';
+import { renderLineupSheet } from '../lineupSheet';
 
 interface Props {
   state: SoccerState;
@@ -82,26 +81,44 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   const stopShuffle = useRef<() => void>(() => {});
   useEffect(() => () => stopShuffle.current(), []);
   const pitchRef = useRef<HTMLDivElement>(null);
-  const [poster, setPoster] = useState<'' | 'team1' | 'team2'>('');
-  const [posterClub, setPosterClub] = useState('');
+  const [poster, setPoster] = useState(false);
+  const [posterBg, setPosterBg] = useState('');
+  const [logos, setLogos] = useState<{ team1: string; team2: string }>({ team1: '', team2: '' });
   const [posterMsg, setPosterMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [posterBusy, setPosterBusy] = useState(false);
 
   const nextMatch = state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0];
   const posterInfo = nextMatch ? `${formatMatchDate(nextMatch.date)} - ${nextMatch.location}` : 'Giao hữu';
 
-  const posterBlob = () => {
-    const z = poster as 'team1' | 'team2';
-    return renderPosterBlob({ title: ZONE_LABEL[z], vs: `${ZONE_LABEL.team1} vs ${ZONE_LABEL.team2}`, info: posterInfo,
-      starters: byZone[z], subs: byZone[z === 'team1' ? 'sub1' : 'sub2'], club: CLUBS.find((c) => c.id === posterClub) });
-  };
+  // both teams in ONE picture, the same sheet the Zalo bot sends
+  const posterBlob = () => renderLineupSheet({
+    subtitle: posterInfo, bg: posterBg,
+    teams: (['team1', 'team2'] as const).map((z) => ({
+      name: ZONE_LABEL[z],
+      logo: logos[z] || undefined,
+      members: [...byZone[z], ...byZone[z === 'team1' ? 'sub1' : 'sub2']].map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
+    })),
+  });
+  const [posterUrl, setPosterUrl] = useState('');
+  useEffect(() => {
+    if (!poster) return undefined;
+    let url = '';
+    let stale = false;
+    posterBlob().then((blob) => {
+      if (stale) return;
+      url = URL.createObjectURL(blob);
+      setPosterUrl(url);
+    }).catch((err) => setPosterMsg({ text: err instanceof Error ? err.message : 'Không tạo được ảnh.', error: true }));
+    return () => { stale = true; if (url) URL.revokeObjectURL(url); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poster, posterBg, logos, zones, posterInfo]);
   const downloadPoster = async () => {
     setPosterBusy(true);
     try {
       const url = URL.createObjectURL(await posterBlob());
       const a = document.createElement('a');
       a.href = url;
-      a.download = `doi-hinh-${poster}.png`;
+      a.download = 'doi-hinh.png';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setPosterMsg({ text: 'Đã tải ảnh poster.' });
@@ -405,7 +422,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
             <i className={`bx bx-shuffle${shuffling ? ' bx-flashing' : ''}`} aria-hidden="true"></i>
           </button>
           <button type="button" className="sc-btn ghost icon" title="Xếp lại" aria-label="Xếp lại" onClick={reset}><i className="bx bx-reset" aria-hidden="true"></i></button>
-          <button type="button" className="sc-btn ghost icon" title="Poster đội hình" aria-label="Poster đội hình" onClick={() => { setPoster('team1'); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
+          <button type="button" className="sc-btn ghost icon" title="Poster đội hình" aria-label="Poster đội hình" onClick={() => { setPoster(true); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
             <i className="bx bx-image-alt" aria-hidden="true"></i>
           </button>
           <button type="button" className="sc-btn ghost icon" title="Sao chép gửi nhóm" aria-label="Sao chép gửi nhóm" onClick={copy}>
@@ -451,24 +468,31 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       </div>
 
       {poster && (
-        <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && setPoster('')}>
+        <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && setPoster(false)}>
           <div className="sc-dialog sc-poster-dialog" role="dialog" aria-modal="true" aria-label="Poster đội hình">
-            <button type="button" className="sc-close" onClick={() => setPoster('')} aria-label="Đóng"><i className="bx bx-x"></i></button>
+            <button type="button" className="sc-close" onClick={() => setPoster(false)} aria-label="Đóng"><i className="bx bx-x"></i></button>
             <div className="sc-poster-tools">
-              <div className="sc-style-picker" role="radiogroup" aria-label="Đội">
-                {(['team1', 'team2'] as const).map((z) => (
-                  <button key={z} type="button" role="radio" aria-checked={poster === z} className={poster === z ? 'on' : ''} onClick={() => setPoster(z)}>{ZONE_LABEL[z]}</button>
-                ))}
-              </div>
-              <label className="sc-select"><span>Màu theo CLB</span>
-                <select value={posterClub} onChange={(e) => setPosterClub(e.target.value)}>
-                  <option value="">Màu mặc định</option>
-                  {CLUBS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <label className="sc-select"><span>Nền</span>
+                <select value={posterBg} onChange={(e) => setPosterBg(e.target.value)}>
+                  <option value="">Màu xanh sân cỏ</option>
+                  {POSTER_BGS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
                 </select>
               </label>
+              {(['team1', 'team2'] as const).map((z) => (
+                <label className="sc-btn ghost sc-logo-pick" key={z}>
+                  <i className="bx bx-image-add" aria-hidden="true"></i>Logo {z === "team1" ? 1 : 2}{logos[z] ? ' ✓' : ''}
+                  <input type="file" accept="image/*" hidden onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!f) return;
+                    const r = new FileReader();
+                    r.onload = () => setLogos((cur) => ({ ...cur, [z]: String(r.result) }));
+                    r.readAsDataURL(f);
+                  }} />
+                </label>
+              ))}
             </div>
-            <LineupPoster info={posterInfo} title={ZONE_LABEL[poster]} vs={`${ZONE_LABEL.team1} vs ${ZONE_LABEL.team2}`}
-              starters={byZone[poster]} subs={byZone[poster === 'team1' ? 'sub1' : 'sub2']} club={CLUBS.find((c) => c.id === posterClub)} />
+            {posterUrl ? <img className="sc-poster-sheet" src={posterUrl} alt="Đội hình hai đội" /> : <p className="sc-muted">Đang tạo ảnh...</p>}
             <div className="sc-row-gap sc-poster-actions">
               <button type="button" className="sc-btn" onClick={copyPoster} disabled={posterBusy}>
                 <i className={`bx ${posterBusy ? 'bx-loader-alt bx-spin' : 'bx-copy-alt'}`} aria-hidden="true"></i>Sao chép ảnh

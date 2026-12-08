@@ -24,6 +24,7 @@ const { sendText, sendPhoto } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
+const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -34,6 +35,9 @@ const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
 const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
 const REPEAT_REPLY = 'Hơi bị phiền rồi đó bờ rô!!!';
 const REPEAT_PHOTO = '/bo-ro.jpg';
+
+/** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
+const lineupIntent = (body) => normalize(body).includes('doihinh');
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -130,6 +134,14 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
 
+  // "show đội hình": send the picture of both teams of the next match
+  if (lineupIntent(body)) {
+    const state = await (deps.loadState || loadState)();
+    const match = pickMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
+    if (!match) return { chatId, text: 'Chưa có trận nào được chia đội. Vào tab "Chia đội" trên website chia rồi lưu vào trận nha.' };
+    return { chatId, text: `Đội hình ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`, photo: `/api/lineup?m=${encodeURIComponent(match.id)}` };
+  }
+
   // asking the same thing again and again (3rd time within the window): no answer, just a tease
   const asker = `${str(from.id, 100) || str(from.display_name, 100)}|${chatId}|${normalize(body)}`;
   const repeat = await (deps.repeat || ((key) => hitLimit('zalo-repeat', key, REPEAT)))(asker);
@@ -178,3 +190,4 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.handleEvent = handleEvent;
+module.exports.lineupIntent = lineupIntent;

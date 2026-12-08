@@ -1,0 +1,30 @@
+'use strict';
+
+/** /api/lineup[?m=<match id>][&bg=<background name>] — PNG of both teams of a match (the next one by default). Used by the Zalo bot's sendPhoto. */
+
+const { send } = require('./_lib/http');
+const { loadState } = require('./_lib/soccerStore');
+const { buildLineupSvg, renderPng, pickMatch, lineupOf, backgroundKeyFor, loadBackground } = require('./_lib/lineupImage');
+
+async function handler(req, res) {
+  if (req.method !== 'GET') return send(res, 405, { error: { code: 'method_not_allowed' } }, { Allow: 'GET' });
+  try {
+    const params = new URL(req.url, 'http://x').searchParams;
+    const id = params.get('m') || undefined;
+    const state = await loadState();
+    const match = pickMatch(state, Date.now(), id);
+    if (!match) return send(res, 404, { error: { code: 'not_found' } });
+    const png = renderPng(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(backgroundKeyFor(match.id, params.get('bg'))) }));
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(png.length));
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.end(png);
+  } catch (err) {
+    console.error('[lineup] error:', err && err.message);
+    return send(res, 500, { error: { code: 'lineup_error' } });
+  }
+}
+
+module.exports = handler;

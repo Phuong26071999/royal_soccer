@@ -1,0 +1,144 @@
+'use strict';
+
+/**
+ * Lineup picture for the Zalo bot: both teams of one match as a PNG.
+ * buildLineupSvg() is pure (tested); renderPng() needs @resvg/resvg-js and, for Vietnamese text in the site's
+ * look, the font file api/_lib/fonts/BarlowCondensed-Bold.ttf (falls back to system fonts when it is missing).
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const TEAM_SIZE = 5;
+const byTier = (a, b) => (b.tier || 0) - (a.tier || 0);
+const GK_INDEX = 4;   // the 5th starter stands in goal (same slot as the pitch on the website)
+const W = 1080;
+const TIER = { 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
+const TIER_COLOR = { 5: '#ffd84a', 4: '#7be0a3', 3: '#e8ede9', 2: '#d9a066', 1: '#9aa6a0' };
+const DAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+// Backgrounds (api/_lib/bg/*.jpg) and how much black goes over each so the white text stays readable.
+const BACKGROUNDS = {
+  'stadium-blue': 0.35, 'stadium-red': 0.4, 'halftone-red': 0.5, 'streak-red': 0.65,
+  'pattern-grey': 0.7, 'shards-navy': 0.2, 'swirl-navy': 0.15,
+};
+const BG_KEYS = Object.keys(BACKGROUNDS);
+
+/** Same match -> same background; a different match usually gets another one. */
+function backgroundKeyFor(matchId, wanted) {
+  if (wanted && BACKGROUNDS[wanted] !== undefined) return wanted;
+  const hash = Array.from(String(matchId || '')).reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return BG_KEYS[hash % BG_KEYS.length];
+}
+
+const LOGO = (() => {
+  try { return `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'bg', 'xsofts.png')).toString('base64')}`; } catch (err) { return ''; }
+})();
+
+/** { href: data URI, dim } for a background key, or null when the file is missing (a plain gradient is used then). */
+function loadBackground(key) {
+  try {
+    const file = path.join(__dirname, 'bg', `${key}.jpg`);
+    return { href: `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`, dim: BACKGROUNDS[key] };
+  } catch (err) {
+    return null;
+  }
+}
+
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ENTITIES[c]);
+
+/** "2026-12-09T18:00" -> "18:00, Thứ Tư, 09/12/2026" (plain string maths, no timezone involved). */
+function whenText(date) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(String(date || ''));
+  if (!m) return '';
+  const day = DAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return `${m[4]}, ${day}, ${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/** team = { name, members: [{ name, number, tier }] }: the first TEAM_SIZE are starters, the rest are subs. */
+function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, background = null }) {
+  const starterRows = Math.max(...teams.map((t) => Math.min(TEAM_SIZE, t.members.length)), 1);
+  const subRows = Math.max(...teams.map((t) => Math.max(0, t.members.length - TEAM_SIZE)), 0);
+  const top = 330;
+  const rowH = 84;
+  const H = top + 90 + starterRows * rowH + (subRows ? 22 + subRows * 66 : 0) + 70;
+  const colW = 480;
+  const xs = [48, W - 48 - colW];
+  const accents = ['#c6f432', '#f2f5f2'];
+
+  const row = (m, x, y, small, gk = false) => {
+    const h = small ? 54 : 70;
+    const r = small ? 22 : 30;
+    const tier = m.tier && TIER[m.tier];
+    const base = y + h / 2 + (small ? 10 : 13);
+    return `<g>
+      <rect x="${x}" y="${y}" width="${colW}" height="${h}" rx="14" fill="rgba(6,18,12,.72)"/>
+      <circle cx="${x + 18 + r}" cy="${y + h / 2}" r="${r}" fill="#0b1a14" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+      <text x="${x + 18 + r}" y="${base}" text-anchor="middle" font-size="${small ? 26 : 34}" fill="#fff">${esc(m.number == null ? '–' : m.number)}</text>
+      <text x="${x + 18 + r * 2 + 16}" y="${base}" font-size="${small ? 30 : 38}" fill="#fff" letter-spacing="1">${esc(String(m.name || '').toUpperCase())}</text>
+      ${gk ? `<rect x="${x + colW - 122}" y="${y + 17}" width="62" height="36" rx="9" fill="#c6f432"/><text x="${x + colW - 91}" y="${y + 44}" text-anchor="middle" font-size="28" fill="#0b1a14" letter-spacing="1">GK</text>` : ''}
+      ${tier ? `<text x="${x + colW - 22}" y="${base}" text-anchor="end" font-size="${small ? 30 : 38}" fill="${TIER_COLOR[m.tier]}">${tier}</text>` : ''}
+    </g>`;
+  };
+
+  const column = (t, i) => {
+    const x = xs[i];
+    const first = t.members.slice(0, TEAM_SIZE);
+    const gk = first[GK_INDEX];
+    const starters = gk ? [gk, ...first.filter((m) => m !== gk).sort(byTier)] : first;
+    const subs = t.members.slice(TEAM_SIZE).sort(byTier);
+    let y = top + 70;
+    let out = `<text x="${x}" y="${top + 38}" font-size="64" fill="${accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
+    starters.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
+    if (subs.length) {
+      y += 22;
+      subs.forEach((m) => { out += row(m, x, y, true); y += 66; });
+    }
+    return out;
+  };
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123524"/><stop offset="1" stop-color="#07130d"/></linearGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#bg)"/>
+  ${background ? `<image href="${background.href}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="${W}" height="${H}" fill="#000" fill-opacity="${background.dim}"/>` : ''}
+${LOGO ? `<clipPath id="lg"><rect x="36" y="36" width="104" height="104" rx="24"/></clipPath><image href="${LOGO}" x="36" y="36" width="104" height="104" clip-path="url(#lg)"/>` : ''}
+<text x="${W / 2 + 40}" y="170" text-anchor="middle" font-size="170" letter-spacing="6" transform="skewX(-10)" stroke="rgba(0,0,0,.4)" stroke-width="4" paint-order="stroke">${title.split(' ').map((word, i) => `<tspan fill="${i ? '#c6f432' : '#fff'}">${esc(word)}${i ? '' : ' '}</tspan>`).join('')}</text>
+  <polygon points="${W / 2 - 150},222 ${W / 2 + 170},222 ${W / 2 + 150},232 ${W / 2 - 170},232" fill="#c6f432"/>
+  <text x="${W / 2}" y="288" text-anchor="middle" font-size="38" fill="#fff" letter-spacing="4">${esc([tag, subtitle].filter(Boolean).join('  ·  '))}</text>
+  <line x1="${W / 2}" y1="${top + 6}" x2="${W / 2}" y2="${H - 50}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+  ${teams.map(column).join('\n  ')}
+</svg>`;
+}
+
+function renderPng(svg) {
+  const { Resvg } = require('@resvg/resvg-js');   // lazy: the rest of the API does not need it
+  const font = path.join(__dirname, 'fonts', 'BarlowCondensed-Bold.ttf');
+  const hasFont = fs.existsSync(font);
+  const png = new Resvg(svg, {
+    font: { fontFiles: hasFont ? [font] : [], loadSystemFonts: !hasFont, defaultFontFamily: hasFont ? 'Barlow Condensed' : 'Arial' },
+  }).render().asPng();
+  return Buffer.from(png);
+}
+
+/** The match to show: the next one (from 3h before kick-off) that has both teams, else the latest one that has. */
+function pickMatch(state, now = Date.now(), matchId) {
+  const withTeams = (state.matches || []).filter((m) => Array.isArray(m.teams) && m.teams.length === 2 && m.teams.some((t) => t.length));
+  if (matchId) return withTeams.find((m) => m.id === matchId) || null;
+  const at = (m) => new Date(`${m.date}+07:00`).getTime();
+  const upcoming = withTeams.filter((m) => at(m) >= now - 3 * 3600 * 1000).sort((a, b) => at(a) - at(b));
+  if (upcoming.length) return upcoming[0];
+  return [...withTeams].sort((a, b) => at(b) - at(a))[0] || null;
+}
+
+function lineupOf(state, match) {
+  const byId = new Map((state.members || []).map((m) => [m.id, m]));
+  const teams = match.teams.map((ids, i) => ({
+    name: `Đội ${i + 1}`,
+    members: ids.map((id) => byId.get(id)).filter(Boolean).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
+  }));
+  return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', subtitle: [whenText(match.date), match.location].filter(Boolean).join(' · '), teams };
+}
+
+module.exports = { backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderPng, pickMatch, lineupOf, whenText, TEAM_SIZE };

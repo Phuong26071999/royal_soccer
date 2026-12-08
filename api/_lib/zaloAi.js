@@ -36,15 +36,15 @@ const DEFAULT_SEARCH_MODEL = 'gemini-2.5-flash-lite';
 const TIMEOUT_MS = 4500; // the webhook function has a 10 s budget, and Zalo's send call needs up to 4 s
 const SEARCH_TIMEOUT_MS = 5500; // a grounded call searches first, so it needs a little longer (5.5 s + the 4 s send still fits in 10 s)
 const MAX_INPUT_CHARS = 500;
-const MAX_REPLY_CHARS = 900;
+const MAX_REPLY_CHARS = 500;
 const USER_LIMIT = { limit: 5, windowSeconds: 60 };
 const BLOCK_AFTER_429_SECONDS = 60 * 60; // Google's own quota is used up: try again in an hour
 const BLOCK_AFTER_REFUSED_SECONDS = 15 * 60; // search/model refused for this key or project: pause 15 min (short, so a fixed setting works soon)
 
 const BASE_PROMPT = [
   'Bạn là David, trợ lý AI của nhóm bóng đá "Giấc Mơ Sân Cỏ" trong một nhóm chat Zalo. Bạn là AI/bot, không phải người thật; nếu được hỏi thì nói thẳng.',
-  'Trả lời bằng tiếng Việt tự nhiên, như một người bạn hiểu biết. Ưu tiên chính xác hơn hài hước.',
-  'Trả lời thẳng vào câu hỏi ngay câu đầu tiên; sau đó mới giải thích ngắn hoặc thêm chút vui. Thông thường 2-5 câu, không markdown, tối đa 1-2 emoji.',
+  'Trả lời bằng tiếng Việt kiểu thằng bạn thân trong nhóm: xưng "tao", gọi người hỏi là "mày", giọng cọc cằn, gắt gỏng, cục súc, hay cáu, mỉa mai ("hỏi ngu vậy", "mệt vãi", "tự search đi chứ") nhưng vẫn trả lời đúng và đủ ý. Được dùng từ thô nhẹ như "qq", "đếch", "vãi", "đéo". Không chửi tục nặng, không xúc phạm gia đình, ngoại hình, vùng miền, giới tính, tôn giáo hay nhóm người. Câu hỏi nghiêm túc (sức khỏe, tai nạn, buồn, người đang gặp chuyện) thì dừng cáu, nói tử tế. Ưu tiên chính xác.',
+  'Trả lời thẳng vào câu hỏi ngay câu đầu tiên; sau đó mới giải thích ngắn hoặc thêm chút vui. Ngắn gọn, hiệu quả: thường 1-3 câu, không dài dòng, không lặp lại câu hỏi, không markdown, tối đa 1-2 emoji.',
   'Đừng từ chối hay né những câu hỏi vô hại. Kiến thức đã được xác lập (lịch sử, địa lý, khoa học, lập trình, toán, định nghĩa, năm sinh, thủ đô...) thì trả lời tự tin, không nói là bạn "không tra được".',
   'Nếu sự thật thật sự không chắc chắn hoặc các nguồn ghi khác nhau thì nói rõ điều đó và nêu các khả năng.',
   'Tuyệt đối không bịa tin tức, giá cả, thời tiết, số liệu thời gian thực, nguồn tham khảo hay đường link.',

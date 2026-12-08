@@ -27,7 +27,8 @@ const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { memberPhoto, rankingPhoto } = require('./_lib/zaloData');
-const { gifIntent, gifTopic, gifTag, randomGif } = require('./_lib/zaloGif');
+const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
+const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -169,6 +170,13 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
   try { { const st = await (deps.loadState || loadState)(); photo = memberPhoto(body, st, from.display_name) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
+  // nobody understood the question: the grumpy line comes with a grumpy GIF (short wait, text alone if it fails)
+  if (!photo && FALLBACKS.includes(reply)) {
+    try {
+      const gif = await randomGif(GRUMPY[Math.floor((deps.rand || Math.random)() * GRUMPY.length)], { fetchImpl: deps.fetchImpl, key: deps.giphyKey, timeoutMs: 2500 });
+      if (gif && gif.url) return { chatId, text: reply, photo: gif.url, fallback: reply };
+    } catch (err) { /* text alone */ }
+  }
   return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
 }
 

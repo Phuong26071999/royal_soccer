@@ -29,14 +29,14 @@ function gifTag(topic, rand = Math.random) {
 }
 
 /** { url, title } of a random GIF, or null when Giphy has none / is not set up. Throws on network errors. */
-async function randomGif(topic, { fetchImpl = globalThis.fetch, key = process.env.GIPHY_API_KEY } = {}) {
+async function randomGif(topic, { fetchImpl = globalThis.fetch, key = process.env.GIPHY_API_KEY, timeoutMs = 6000 } = {}) {
   if (!key) return { missingKey: true };
   const api = new URL('https://api.giphy.com/v1/gifs/random');
   api.searchParams.set('api_key', key);
   api.searchParams.set('rating', 'g');
   if (topic) api.searchParams.set('tag', topic);
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 6000);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let data;
   try {
     const res = await fetchImpl(api, { signal: ctl.signal });
@@ -53,4 +53,7 @@ async function randomGif(topic, { fetchImpl = globalThis.fetch, key = process.en
   return /^https:\/\/media\d*\.giphy\.com\//.test(url) ? { url, page: data.url || url, title: data.title || '' } : null;
 }
 
-module.exports = { gifIntent, gifTopic, gifTag, randomGif, POOL };
+// A mention nobody understood gets one of these (annoyed / eye-roll / what-the-heck)
+const GRUMPY = ['annoyed', 'eye roll', 'facepalm', 'whatever', 'confused', 'angry cat', 'are you kidding me', 'seriously', 'disappointed', 'unimpressed'];
+
+module.exports = { GRUMPY, gifIntent, gifTopic, gifTag, randomGif, POOL };

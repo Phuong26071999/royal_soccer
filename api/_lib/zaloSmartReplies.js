@@ -754,6 +754,15 @@ const rules = [
  * @param {string} text Message text with the @mention already removed.
  * @param {{websiteUrl?: string, now?: Date, timeZone?: string, random?: () => number}} options
  */
+/** Lines for a mention nothing understood (the webhook also sends a grumpy GIF with them). */
+const FALLBACKS = [
+    'Nói qq gì vậy, tao đếch biết 🙄',
+    'Nói cái đéo gì vậy? 😒',
+    'Hỏi cụt lủn, ai hiểu nổi! 😤',
+    'Đọc đếch hiểu. Hỏi lại đi 🙄',
+    'Gì dợ? Bó tay 😤',
+];
+
 /**
  * Rules whose patterns are broad ("X là gì", a football star's name, a greeting inside a long sentence).
  * They still answer, but a smarter engine (the AI fallback) may take over: result.weak === true.
@@ -795,11 +804,7 @@ function matchBotReply(text, options = {}) {
     const pick = Math.floor(Math.max(0, Math.min(0.999999, rand())) * rule.replies.length);
     return { matched: true, weak, kind: rule.id, reply: rule.replies[Math.min(rule.replies.length - 1, pick)].replaceAll('{website}', website) };
   }
-  const fallback = [
-    'Mình nghe nè 😄 Bạn nói rõ hơn một chút được không?',
-    'Câu này mình chưa bắt đúng ý rồi 😅 Bạn thử hỏi ngắn hơn, hoặc gõ “help” nha.',
-    'Để mình hiểu cho chuẩn, bạn nói thêm một chút nhé 👀',
-  ];
+  const fallback = FALLBACKS;
   return { matched: false, kind: 'fallback', reply: fallback[Math.floor(Math.max(0, Math.min(0.999999, rand())) * fallback.length)] };
 }
 
@@ -809,4 +814,4 @@ function getBotReply(text, options = {}) {
 }
 
 
-module.exports = { stripBotMention, matchBotReply, getBotReply, helpText, calculate };
+module.exports = { FALLBACKS, stripBotMention, matchBotReply, getBotReply, helpText, calculate };

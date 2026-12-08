@@ -53,7 +53,7 @@ describe('routing: KEYWORD -> AI_ONLY -> AI_WITH_SEARCH', () => {
     delete process.env.GEMINI_API_KEY;
     const out = await replyForMessage(msg('@Bot David Truong viết cho mình bài thơ về mùa thu'));
     process.env.GEMINI_API_KEY = saved;
-    expect(out).toMatch(/mình|Mình|bạn/);
+    expect(out).toMatch(/tao|đéo|đếch|Hỏi|Gì/);
   });
 
   it('classifies knowledge as AI_ONLY and time-sensitive questions as AI_WITH_SEARCH', () => {
@@ -87,7 +87,7 @@ describe('Gemini without search (Gemini API mocked, no real Zalo or network)', (
   });
 
   it('the persona asks for direct, accurate, useful answers', () => {
-    for (const part of ['thẳng vào câu hỏi', 'chính xác hơn hài hước', '2-5 câu', 'không bịa', 'sức khỏe']) expect(SYSTEM_PROMPT.toLowerCase()).toContain(part);
+    for (const part of ['thẳng vào câu hỏi', 'ưu tiên chính xác', '1-3 câu', 'không bịa', 'sức khỏe']) expect(SYSTEM_PROMPT.toLowerCase()).toContain(part);
     expect(SYSTEM_PROMPT).toContain('Bạn là AI');
     expect(SEARCH_PROMPT).toContain('Google Search');
   });

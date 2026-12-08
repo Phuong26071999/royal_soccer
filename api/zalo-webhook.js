@@ -26,7 +26,7 @@ const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
-const { memberPhoto } = require('./_lib/zaloData');
+const { memberPhoto, rankingPhoto } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif } = require('./_lib/zaloGif');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
@@ -168,7 +168,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!reply) return null;
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
-  try { photo = memberPhoto(body, await (deps.loadState || loadState)(), from.display_name); } catch (err) { /* text alone */ }
+  try { { const st = await (deps.loadState || loadState)(); photo = memberPhoto(body, st, from.display_name) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
   return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
 }
 

@@ -140,6 +140,7 @@ function ledgerOf(state, id) {
 // "tôi" and "tới" look the same once accents are gone, so "trận tới", "buổi tới"... must not count as "me".
 const NEXT_WORD = /\b(tran|lich|buoi|ngay|tuan|thang|sap|den|vao|luc|sang|chieu|cuoi|ke|gan) toi\b/g;
 const selfRef = (input) => /\b(toi|minh|em|tui|ban than)\b/.test(input.replace(NEXT_WORD, ' '));
+const SCORERS_RE = /\b(vua pha luoi|top ghi ban|ai ghi nhieu|ghi nhieu nhat|top scorers?|dan dau|bang xep hang|xep hang ghi ban|ai nhieu ban nhat|da hay nhat|da gioi nhat|xuat sac nhat|mvp|ai da hay|ai da gioi|ranking|top goals?|top ban thang|bxh|leaderboard|top assists?|top kien tao|xep hang kien tao)\b/;
 const TOPICS = {
   goals: /\b(ban thang|ghi (duoc )?(bao nhieu |may )?ban|bao nhieu ban|may ban|so ban|da ghi|ghi ban)\b/,
   balance: /\b(con (du |lai )?(bao nhieu|may)|so du|du quy|con quy|no quy|tien quy|quy cua|tai khoan|dong (bao nhieu|may)|da dong (bao nhieu|may))\b/,
@@ -382,7 +383,7 @@ const INTENTS = [
   },
   {
     id: 'scorers',
-    test: (i) => has(i, /\b(vua pha luoi|top ghi ban|ai ghi nhieu|ghi nhieu nhat|top scorers?|dan dau|bang xep hang|xep hang ghi ban|ai nhieu ban nhat|da hay nhat|da gioi nhat|xuat sac nhat|mvp|ai da hay|ai da gioi|ranking|top goals?|top ban thang|bxh|leaderboard|top assists?|top kien tao|xep hang kien tao)\b/),
+    test: (i) => has(i, SCORERS_RE),
     run: ({ state, input }) => {
       // goals and assists count the hand-entered base plus every match, like the site
       const assists = /\b(assists?|kien tao)\b/.test(input);
@@ -517,4 +518,13 @@ function memberPhoto(raw, state, senderName) {
   return q && q.member && q.topics.includes('info') ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
 }
 
-module.exports = { careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+/** Leaderboard picture for a ranking question ("ranking top goals", "top assists"): /api/ranking?t=..., '' when nobody has a count yet. */
+function rankingPhoto(raw, state) {
+  const input = norm(raw);
+  if (!state || !Array.isArray(state.members) || !SCORERS_RE.test(input)) return '';
+  const assists = /\b(assists?|kien tao)\b/.test(input);
+  const any = state.members.some((m) => (assists ? careerOf(state, m).assists : careerOf(state, m).goals) > 0);
+  return any ? `/api/ranking?t=${assists ? 'assists' : 'goals'}` : '';
+}
+
+module.exports = { rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

@@ -3,6 +3,7 @@
   "functions": {
     "api/soccer.js": { "maxDuration": 10 },
     "api/zalo-webhook.js": { "maxDuration": 10 },
+    "api/ranking.js": { "maxDuration": 10, "includeFiles": "api/_lib/{fonts,bg}/**" },
     "api/member-card.js": { "maxDuration": 10, "includeFiles": "api/_lib/{fonts,bg,crests}/**" },
     "api/lineup.js": { "maxDuration": 10, "includeFiles": "api/_lib/{fonts,bg,crests}/**" }
   },

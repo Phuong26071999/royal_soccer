@@ -182,3 +182,21 @@ describe('"ranking top goals" on the bot', () => {
     expect(out).toContain('🥇 Bình — 5 kiến tạo');
   });
 });
+
+describe('leaderboard picture', () => {
+  const { rankingPhoto } = require('../../api/_lib/zaloData');
+  const { buildRankingSvg, rowsOf } = require('../../api/_lib/rankingImage');
+  const st = { members: [{ id: 'a', name: 'An', number: 7, tier: 3, goals: 1, assists: 4 }, { id: 'b', name: 'Bình & Co', number: null, tier: 3, goals: 5 }], matches: [{ id: 'm', teams: [['a'], ['b']], stats: { a: { g: 2, a: 0 } } }], funds: [] };
+  it('ranks career totals and draws them', () => {
+    expect(rowsOf(st, 'goals').map((r) => [r.name, r.value])).toEqual([['Bình & Co', 5], ['An', 3]]);
+    expect(rowsOf(st, 'assists').map((r) => r.name)).toEqual(['An']);
+    const svg = buildRankingSvg({ kind: 'goals', rows: rowsOf(st, 'goals') });
+    ['TOP GOALS', 'BÌNH &amp; CO', 'AN', 'BÀN'].forEach((t) => expect(svg).toContain(t));
+  });
+  it('the bot sends the picture for ranking questions only when someone has a count', () => {
+    expect(rankingPhoto('ranking top goals', st)).toBe('/api/ranking?t=goals');
+    expect(rankingPhoto('top assists', st)).toBe('/api/ranking?t=assists');
+    expect(rankingPhoto('chia đội', st)).toBe('');
+    expect(rankingPhoto('ranking top goals', { members: [{ id: 'z', name: 'Z', tier: 1, goals: 0 }], matches: [] })).toBe('');
+  });
+});

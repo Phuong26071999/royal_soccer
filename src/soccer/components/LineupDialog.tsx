@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CLUBS } from '../clubs';
 import { renderLineupSheet } from '../lineupSheet';
 import { Match, SoccerState } from '../types';
@@ -7,7 +8,6 @@ import { formatMatchDate } from '../utils';
 /** The lineup picture of a match, drawn with the poster look saved on the site (same as what the Zalo bot sends). */
 const LineupDialog = ({ match, state, onClose }: { match: Match; state: SoccerState; onClose: () => void }) => {
   const [url, setUrl] = useState('');
-  const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let stale = false;
@@ -26,22 +26,27 @@ const LineupDialog = ({ match, state, onClose }: { match: Match; state: SoccerSt
     }).then((b) => {
       if (stale) return;
       made = URL.createObjectURL(b);
-      setBlob(b);
       setUrl(made);
     }).catch((e) => setError(e instanceof Error ? e.message : 'Không tạo được ảnh.'));
     return () => { stale = true; if (made) URL.revokeObjectURL(made); };
   }, [match, state]);
 
-  return (
+  // rendered at the page root: a match card clips/contains fixed-position children, which cut the dialog off
+  return createPortal(
     <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sc-dialog sc-poster-dialog" role="dialog" aria-modal="true" aria-label="Đội hình của trận">
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
-        {url ? <img className="sc-poster-sheet" src={url} alt="Đội hình hai đội" /> : <p className={error ? 'sc-error' : 'sc-muted'}>{error || 'Đang tạo ảnh...'}</p>}
-        {blob && (
-          <a className="sc-btn ghost" href={url} download="doi-hinh.jpg"><i className="bx bx-download" aria-hidden="true"></i>Tải ảnh JPG</a>
-        )}
+        {url ? (
+          <div className="sc-poster-frame">
+            <img className="sc-poster-sheet" src={url} alt="Đội hình hai đội" />
+            <div className="sc-poster-icons">
+              <a className="sc-poster-icon" href={url} download="doi-hinh.jpg" title="Tải ảnh JPG" aria-label="Tải ảnh JPG"><i className="bx bx-download" aria-hidden="true"></i></a>
+            </div>
+          </div>
+        ) : <p className={error ? 'sc-error' : 'sc-muted'}>{error || 'Đang tạo ảnh...'}</p>}
       </div>
-    </div>
+    </div>,
+    document.querySelector('.sc-page') || document.body,
   );
 };
 

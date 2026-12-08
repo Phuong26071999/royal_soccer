@@ -557,15 +557,19 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
                 </label>
               ))}
             </div>
-            {posterUrl ? <img className="sc-poster-sheet" src={posterUrl} alt="Đội hình hai đội" /> : <p className="sc-muted">Đang tạo ảnh...</p>}
-            <div className="sc-row-gap sc-poster-actions">
-              <button type="button" className="sc-btn" onClick={copyPoster} disabled={posterBusy}>
-                <i className={`bx ${posterBusy ? 'bx-loader-alt bx-spin' : 'bx-copy-alt'}`} aria-hidden="true"></i>Sao chép ảnh
-              </button>
-              <button type="button" className="sc-btn ghost" onClick={downloadPoster} disabled={posterBusy}>
-                <i className="bx bx-download" aria-hidden="true"></i>Tải ảnh JPG
-              </button>
-            </div>
+            {posterUrl ? (
+              <div className="sc-poster-frame">
+                <img className="sc-poster-sheet" src={posterUrl} alt="Đội hình hai đội" />
+                <div className="sc-poster-icons">
+                  <button type="button" className="sc-poster-icon" onClick={copyPoster} disabled={posterBusy} title="Sao chép ảnh" aria-label="Sao chép ảnh">
+                    <i className={`bx ${posterBusy ? 'bx-loader-alt bx-spin' : 'bx-copy-alt'}`} aria-hidden="true"></i>
+                  </button>
+                  <button type="button" className="sc-poster-icon" onClick={downloadPoster} disabled={posterBusy} title="Tải ảnh JPG" aria-label="Tải ảnh JPG">
+                    <i className="bx bx-download" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            ) : <p className="sc-muted">Đang tạo ảnh...</p>}
             {posterMsg && <p className={posterMsg.error ? 'sc-error' : 'sc-muted sc-poster-hint'} role="status">{posterMsg.text}</p>}
           </div>
         </div>

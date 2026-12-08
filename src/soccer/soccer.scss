@@ -817,8 +817,8 @@ $shield: polygon(0 5%, 8% 3.5%, 20% 1%, 33% 0, 40% 2%, 50% .5%, 60% 2%, 67% 0, 8
     span { font-family: $display; font-weight: 800; font-size: 26cqw; line-height: 1; opacity: .95; }
     em { font-style: normal; font-family: $display; font-weight: 700; font-size: 5cqw; letter-spacing: .12em; text-transform: uppercase; } }
 .sc-xi-no { position: absolute; right: 2.4cqw; top: -1cqw; font-family: $display; font-weight: 800; font-size: 34cqw; line-height: 1; letter-spacing: -.02em; color: #fff; opacity: .96; }
-.sc-xi-photo { position: absolute; left: 50%; bottom: -3cqw; translate: -50% 0; .sc-avatar { width: 25cqw !important; height: 25cqw !important; font-size: 8cqw !important; box-shadow: 0 0 0 .8cqw rgba(255, 255, 255, .85), 0 2cqw 4cqw rgba(0, 0, 0, .35); } }
-.sc-xi-name { position: absolute; left: 2.2cqw; top: 3cqw; bottom: 3cqw; writing-mode: vertical-rl; rotate: 180deg; display: flex; align-items: center; font-family: $display; font-weight: 600; font-size: 4cqw; letter-spacing: .1em; text-transform: uppercase; max-height: 90%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sc-xi-photo { position: absolute; left: 50%; bottom: 9cqw; translate: -50% 0; .sc-avatar { width: 25cqw !important; height: 25cqw !important; font-size: 8cqw !important; box-shadow: 0 0 0 .8cqw rgba(255, 255, 255, .85), 0 2cqw 4cqw rgba(0, 0, 0, .35); } }
+.sc-xi-name { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 1.1cqw 1.2cqw; text-align: center; background: rgba(0, 0, 0, .55); color: #fff; font-family: $display; font-weight: 700; font-size: 3.8cqw; line-height: 1.15; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-xi-foot { margin-top: 6cqw; text-align: right; line-height: 1.15;
     b { display: block; font-family: $display; font-weight: 800; font-size: 7cqw; letter-spacing: .06em; text-transform: uppercase; }
     span { display: block; font-family: $display; font-weight: 600; font-size: 4.2cqw; letter-spacing: .2em; text-transform: uppercase; opacity: .85; margin-top: 1cqw; }
@@ -1798,3 +1798,8 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 
 /* the LEGO .sc-figure sizing must not leak into pitch tokens (it pushed the name far below the jersey) */
 .sc-token-avatar.sc-figure { min-width: 0; min-height: 0; margin-bottom: 0; }
+
+/* poster tile layout: number on top, portrait centred under it, full-width name bar at the bottom: nothing overlaps */
+.sc-xi-tile .sc-xi-no { left: 0; right: 0; top: .6cqw; text-align: center; z-index: 3; font-size: 13cqw; line-height: 1; text-shadow: 0 .6cqw 1.6cqw rgba(0, 0, 0, .45); }
+.sc-xi-tile .sc-xi-photo { left: 50%; right: auto; translate: -50% 0; bottom: 7.4cqw; width: 16cqw; .sc-avatar { width: 100% !important; border-radius: 12% !important; box-shadow: 0 0 0 .5cqw rgba(255, 255, 255, .85), 0 1.4cqw 3cqw rgba(0, 0, 0, .35) !important; } }
+.sc-xi-tile .sc-xi-name { z-index: 4; }

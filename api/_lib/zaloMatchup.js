@@ -11,7 +11,7 @@ const { pickMatch, whenText } = require('./lineupImage');
 /** Asks to rate / compare the two teams or to name who will shine. */
 const matchupIntent = (body) => {
   const t = norm(body);
-  return (/\b(danh gia|so sanh|soi keo|nhan dinh|phan tich|du doan)\b/.test(t) && /\b(doi|suc manh|keo|tran)\b/.test(t)) || /\btoa sang\b/.test(t) || /\bsuc manh (2|hai) doi\b/.test(t);
+  return (/\b(danh gia|so sanh|soi keo|nhan dinh|phan tich|du doan)\b/.test(t) && /\b(doi|suc manh|keo|tran)\b/.test(t)) || /\b(soi|so) keo\b/.test(t) || /\btoa sang\b/.test(t) || /\bsuc manh (2|hai) doi\b/.test(t);
 };
 
 const powerLabel = (n) => (n >= 4.2 ? 'rất mạnh' : n >= 3.4 ? 'khá' : n >= 2.6 ? 'tầm trung' : 'còn non');

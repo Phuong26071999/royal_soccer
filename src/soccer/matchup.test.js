@@ -14,6 +14,8 @@ describe('team matchup question', () => {
   it('recognises the question', () => {
     expect(matchupIntent('đánh giá sức mạnh 2 đội, cầu thủ nào toả sáng, Thầy Quân liệu có té tiếp')).toBe(true);
     expect(matchupIntent('trận tới khi nào')).toBe(false);
+    expect(matchupIntent('so kèo 2 đội')).toBe(true);
+    expect(matchupIntent('soi kèo')).toBe(true);
   });
   it('rates both teams, names the stars and teases the named member', () => {
     const out = matchupAnswer(state, 'đánh giá sức mạnh 2 đội, Thầy Quân liệu có té tiếp', 0);

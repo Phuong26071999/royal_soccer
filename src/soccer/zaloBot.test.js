@@ -650,3 +650,40 @@ describe('Zalo: "Tạo lịch hẹn ..." creates a match', () => {
     expect(other.out.text).toContain('nhóm chính');
   });
 });
+
+describe('Zalo: "giá vàng hôm nay"', () => {
+  const { goldIntent, goldReply } = require('../../api/_lib/zaloGold');
+  const payload = {
+    success: true, date: '2026-12-08', time: '11:00',
+    prices: {
+      XAUUSD: { buy: 3785.29, sell: 3785.92, change_sell: -0.1 },
+      SJL1L10: { buy: 132500000, sell: 136500000, change_sell: -500000 },
+      DOHCML: { buy: 133000000, sell: 137000000, change_sell: 0 },
+    },
+  };
+  const fakeFetch = (data, ok = true) => jest.fn().mockResolvedValue({ ok, json: async () => data });
+
+  it('recognises price questions only', () => {
+    expect(goldIntent('giá vàng hôm nay')).toBe(true);
+    expect(goldIntent('Gia vang SJC bao nhiêu')).toBe(true);
+    expect(goldIntent('vàng hôm nay')).toBe(true);
+    expect(goldIntent('tôi đã đóng quỹ')).toBe(false);
+    expect(goldIntent('lịch đá hôm nay')).toBe(false);
+  });
+
+  it('formats the prices', () => {
+    const text = goldReply(payload);
+    expect(text).toContain('SJC: mua 132,50 tr – bán 136,50 tr ▼0,50 tr');
+    expect(text).toContain('DOJI: mua 133,00 tr – bán 137,00 tr');
+    expect(text).toContain('3,785.92 USD/oz');
+    expect(text).toContain('08/12/2026 11:00');
+  });
+
+  it('the bot answers through the webhook, and survives a failing source', async () => {
+    const send = async (fetchImpl, now) => webhook.handleEvent(evt('@Bot David Truong giá vàng hôm nay', { message_id: 'g' + now }), { dedupe: fresh(), repeat: async () => ({ allowed: true }), fetchImpl, now });
+    const ok = await send(fakeFetch(payload), 1e13);
+    expect(ok.text).toContain('GIÁ VÀNG HÔM NAY');
+    const bad = await send(fakeFetch({}, false), 2e13); // beyond the 60 s cache
+    expect(bad.text).toContain('chưa lấy được giá vàng');
+  });
+});

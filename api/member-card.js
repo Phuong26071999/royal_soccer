@@ -4,7 +4,7 @@
 
 const { send } = require('./_lib/http');
 const { loadState, loadAvatar } = require('./_lib/soccerStore');
-const { renderJpg, loadBackground } = require('./_lib/lineupImage');
+const { renderJpg, randomBackground } = require('./_lib/lineupImage');
 const { buildMemberSvg, avatarHref } = require('./_lib/memberCard');
 const { careerOf, ledgerOf } = require('./_lib/zaloData');
 const { crestHref } = require('./_lib/crests');
@@ -16,14 +16,13 @@ async function handler(req, res) {
     const state = await loadState();
     const member = (state.members || []).find((m) => m.id === id);
     if (!member) return send(res, 404, { error: { code: 'not_found' } });
-    const poster = state.poster || {};
     const jpg = renderJpg(buildMemberSvg({
       member,
       ...careerOf(state, member),
       played: ledgerOf({ ...state, funds: state.funds || [] }, member.id).played,
       avatar: await avatarHref(member, { loadAvatar }),
       crest: crestHref(member.club),
-      background: poster.bg ? loadBackground(poster.bg) : null,
+      background: randomBackground(),
     }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');

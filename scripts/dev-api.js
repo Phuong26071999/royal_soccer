@@ -38,6 +38,7 @@ const zaloWebhookHandler = require('../api/zalo-webhook');
 const lineupHandler = require('../api/lineup');
 const memberCardHandler = require('../api/member-card');
 const rankingHandler = require('../api/ranking');
+const matchupHandler = require('../api/matchup');
 
 http
   .createServer((req, res) => {
@@ -51,6 +52,7 @@ http
     if (pathname === '/api/lineup') return lineupHandler(req, res);
     if (pathname === '/api/member-card') return memberCardHandler(req, res);
     if (pathname === '/api/ranking') return rankingHandler(req, res);
+    if (pathname === '/api/matchup') return matchupHandler(req, res);
     res.statusCode = 404;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: { code: 'not_found', message: 'Not found.' } }));

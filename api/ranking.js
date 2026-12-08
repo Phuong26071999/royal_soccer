@@ -4,7 +4,7 @@
 
 const { send } = require('./_lib/http');
 const { loadState } = require('./_lib/soccerStore');
-const { renderJpg, loadBackground } = require('./_lib/lineupImage');
+const { renderJpg, randomBackground } = require('./_lib/lineupImage');
 const { buildRankingSvg, rowsOf } = require('./_lib/rankingImage');
 
 async function handler(req, res) {
@@ -12,8 +12,7 @@ async function handler(req, res) {
   try {
     const kind = new URL(req.url, 'http://x').searchParams.get('t') === 'assists' ? 'assists' : 'goals';
     const state = await loadState();
-    const poster = state.poster || {};
-    const jpg = renderJpg(buildRankingSvg({ kind, rows: rowsOf({ ...state, funds: state.funds || [] }, kind), background: poster.bg ? loadBackground(poster.bg) : null }));
+    const jpg = renderJpg(buildRankingSvg({ kind, rows: rowsOf({ ...state, funds: state.funds || [] }, kind), background: randomBackground() }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpg.length));

@@ -28,7 +28,7 @@ const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { memberPhoto, rankingPhoto } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
-const { matchupIntent, matchupAnswer } = require('./_lib/zaloMatchup');
+const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer } = require('./_lib/zaloMatchup');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
@@ -150,7 +150,14 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   }
 
   // "đánh giá sức mạnh 2 đội, ai toả sáng": scouting report of the next lined-up match
-  if (matchupIntent(body)) return { chatId, text: matchupAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
+  if (placeIntent(body)) return { chatId, text: placeAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
+  if (matchupIntent(body)) {
+    const st = await (deps.loadState || loadState)();
+    const at = deps.now ? new Date(deps.now).getTime() : Date.now();
+    const text = matchupAnswer(st, body, at);
+    const photo = matchupPhoto(st, body, at);
+    return photo ? { chatId, text: '', photo, fallback: text } : { chatId, text };
+  }
 
   // "gif" / "gif mèo": a random GIF into the group (own small limit so Giphy is not hammered)
   if (gifIntent(body)) {

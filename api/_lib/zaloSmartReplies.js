@@ -240,7 +240,7 @@ const rules = [
     patterns: [/\b(ke chuyen|chuyen vui|hai huoc|ke joke|cho vui|cuoi cai|tro dua)\b/],
     replies: [
       'Tại sao dân lập trình thích trời mưa? Vì có nhiều “cloud” 😆',
-      'Mình kể chuyện không hay lắm, bạn kể thử đi 😄',
+      'Mình dở khoản kể chuyện cười lắm, bạn kể thử đi 😄',
       'Hôm nay hết chuyện cười rồi, đá bóng cho vui hơn nè ⚽',
     ],
   },

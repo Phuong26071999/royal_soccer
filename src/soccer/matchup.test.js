@@ -26,3 +26,34 @@ describe('team matchup question', () => {
     expect(matchupAnswer({ members: [], matches: [] }, 'đánh giá 2 đội')).toContain('Chưa có trận');
   });
 });
+
+describe('matchup picture', () => {
+  const { matchupPhoto } = require('../../api/_lib/zaloMatchup');
+  const { buildMatchupSvg } = require('../../api/_lib/matchupImage');
+  it('links the picture and carries the named member', () => {
+    expect(matchupPhoto(state, 'Thầy Quân té tiếp', 0)).toBe('/api/matchup?who=c');
+    expect(matchupPhoto({ members: [], matches: [] }, 'x', 0)).toBe('');
+  });
+  it('draws both teams', () => {
+    const svg = buildMatchupSvg({ teams: [{ name: 'Đội 1', power: 4, label: 'rất mạnh', count: 3, goals: 5, star: 'A' }, { name: 'Đội 2', power: 2, label: 'còn non', count: 3, goals: 1, star: 'B' }], verdict: 'x' });
+    expect(svg).toContain('SOI');
+    expect(svg).toContain('ĐỘI 2');
+  });
+});
+
+describe('which team fits a member', () => {
+  const { placeIntent, placeAnswer } = require('../../api/_lib/zaloMatchup');
+  it('recognises the question', () => {
+    expect(placeIntent('David vào đội nào sẽ hợp lí hơn')).toBe(true);
+    expect(placeIntent('trận tới khi nào')).toBe(false);
+  });
+  it('suggests the team that balances best', () => {
+    const st = { ...state, members: [...state.members, { id: 'e', name: 'David', tier: 5 }] };
+    const out = placeAnswer(st, 'David vào đội nào hợp lí hơn', 0);
+    expect(out).toContain('David');
+    expect(out).toMatch(/Đội [12]/);
+  });
+  it('asks for a name when none is found', () => {
+    expect(placeAnswer(state, 'ai vào đội nào', 0)).toContain('tên');
+  });
+});

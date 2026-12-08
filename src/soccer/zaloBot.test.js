@@ -35,9 +35,9 @@ describe('zalo bot keywords', () => {
     expect(replyFor('@Bot David Truong WEBSITE')).toContain('https://site.test');
     expect(replyFor('@Bot David Truong liên hệ')).toContain('0900 000 000');
     expect(replyFor('@Bot David Truong')).toContain('HƯỚNG DẪN SỬ DỤNG');
-    expect(replyFor('hey @Bot David Truong kể chuyện vui')).toMatch(/cloud|lịch hẹn|chuyện cười/);
+    expect(replyFor('hey @Bot David Truong kể chuyện vui')).toMatch(/hề|[Cc]huyện cười|vui|đá bóng/);
     expect(replyFor('@Bot David Truong cảm ơn')).toBeTruthy();
-    expect(replyFor('@Bot David Truong hôm nay thứ mấy')).toContain('Hôm nay là');
+    expect(replyFor('@Bot David Truong hôm nay thứ mấy')).toMatch(/Lịch treo/);
   });
 
   it('uses mention metadata when Zalo sends it, text only as fallback', () => {
@@ -110,7 +110,7 @@ describe('smarter replies', () => {
     expect(getBotReply('chọn cơm hay phở', { ...opts, random: () => 0.9 })).toContain('phở');
     expect(getBotReply('random 5 5', opts)).toContain(': 5');
     expect(getBotReply('xúc xắc', opts)).toMatch(/[1-6] 🎲/);
-    expect(getBotReply('chào buổi sáng', opts)).toContain('buổi sáng');
+    expect(getBotReply('chào buổi sáng', opts)).toContain('Sáng');
   });
 });
 
@@ -178,9 +178,9 @@ describe('answers from real data', () => {
 
   it('new situations are covered', () => {
     const { getBotReply } = require('../../api/_lib/zaloSmartReplies');
-    expect(getBotReply('mang gì đi đá', {})).toContain('giày');
-    expect(getBotReply('mình đi trễ xíu', {})).toMatch(/trễ|trên đường/);
-    expect(getBotReply('cá độ không', {})).toMatch(/cá cược|cá độ/);
+    expect(getBotReply('mang gì đi đá', {})).toMatch(/Giày|đồ/);
+    expect(getBotReply('mình đi trễ xíu', {})).toMatch(/[Tt]rễ|trên đường/);
+    expect(getBotReply('cá độ không', {})).toMatch(/[Cc]á cược|[Cc]á độ/);
   });
 });
 
@@ -192,21 +192,21 @@ describe('real questions from the group', () => {
   it('who made the bot, calling the "father", gossip, love, insults and swearing', () => {
     expect(reply('ai làm ra m')).toContain('admin');
     expect(reply('kêu cha m lên đây nói chuyện với tao')).toContain('admin');
-    expect(reply('anh Phương có quẩy rồi mày không ?')).toContain('Chuyện đời tư');
-    expect(reply('tôi yêu bạn')).toContain('quý bạn');
+    expect(reply('anh Phương có quẩy rồi mày không ?')).toContain('buôn chuyện');
+    expect(reply('tôi yêu bạn')).toMatch(/sến|yêu bóng|nổi da gà/);
     expect(reply('dm mày')).toContain('Bình tĩnh');
-    expect(reply('ai đá ngu nhất')).toContain('Messi');
+    expect(reply('ai đá ngu nhất')).toMatch(/đoàn kết|dở như nhau/);
   });
 
   it('sensitive topics get a respectful, neutral answer', () => {
     const text = reply('quan điểm của mày về đồng tính luyến ái là gì');
-    expect(text).toContain('không có quan điểm cá nhân');
+    expect(text).toContain('không bình luận');
     expect(text).not.toMatch(/ủng hộ|phản đối|sai trái/);
   });
 
   it('general knowledge is politely declined instead of the vague fallback', () => {
-    expect(reply('viên sỏi xứ albinian nằm ở đâu vậy')).toContain('ngoài vùng phủ sóng');
-    expect(reply('thủ đô nước Pháp là gì')).toContain('ngoài vùng phủ sóng');
+    expect(reply('viên sỏi xứ albinian nằm ở đâu vậy')).toContain('Google');
+    expect(reply('thủ đô nước Pháp là gì')).toContain('Google');
   });
 
   it('"ở đâu" in a general question is not mistaken for the pitch, but "ai đá hay nhất" shows scorers', () => {

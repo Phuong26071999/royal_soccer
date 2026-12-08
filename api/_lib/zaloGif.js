@@ -46,8 +46,10 @@ async function randomGif(topic, { fetchImpl = globalThis.fetch, key = process.en
     clearTimeout(timer);
   }
   const images = data.images || {};
-  // downsized stays under ~2 MB, which is friendlier to chat apps than the original
-  const url = (images.downsized && images.downsized.url) || (images.original && images.original.url) || '';
+  // Zalo's sendPhoto takes JPEG/PNG/WebP up to 2 MB from a URL (no .gif): try an animated WebP that fits, else the GIF (Zalo may refuse it, then the link is sent)
+  const webp = ['fixed_height', 'downsized_medium', 'fixed_width', 'original']
+    .map((k) => images[k]).find((i) => i && /^https:\/\/media\d*\.giphy\.com\/.+\.webp/.test(i.webp || '') && Number(i.webp_size) > 0 && Number(i.webp_size) <= 1900000);
+  const url = (webp && webp.webp) || (images.downsized && images.downsized.url) || (images.original && images.original.url) || '';
   return /^https:\/\/media\d*\.giphy\.com\//.test(url) ? { url, page: data.url || url, title: data.title || '' } : null;
 }
 

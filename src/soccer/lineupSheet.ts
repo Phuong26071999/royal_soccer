@@ -35,9 +35,9 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 /**
  * Both teams on ONE picture, the same sheet the Zalo bot sends (api/_lib/lineupImage.js): title, match line,
- * two columns of starters, then each team's subs. Returns a PNG.
+ * two columns of starters, then each team's subs. Returns a JPEG (light to share); the clipboard needs PNG.
  */
-export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, bg }: SheetData): Promise<Blob> {
+export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, bg }: SheetData, type: 'image/png' | 'image/jpeg' = 'image/jpeg'): Promise<Blob> {
   await document.fonts.load(`700 40px "Barlow Condensed"`).catch(() => []);
   const photo = bgById(bg);
   const bgImg = photo ? await loadImage(bgUrl(photo.id)) : null;
@@ -170,5 +170,5 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
     }
   });
 
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không tạo được ảnh.'))), 'image/png'));
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không tạo được ảnh.'))), type, 0.9));
 }

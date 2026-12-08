@@ -17,6 +17,7 @@ interface Props {
 }
 
 const TEAM_SIZE = 5; // 5v5 pitch
+const GK_SLOT = 4;   // pitch slot 'TM': the goalkeeper
 // Formation 1-2-2, strongest players first: [depth from own goal %, lateral %] + label. Overflow (>5) lines up at the back.
 const SLOTS: { d: number; l: number; pos: string }[] = [
   { d: 62, l: 28, pos: 'TĐ' }, { d: 62, l: 72, pos: 'TĐ' }, { d: 34, l: 28, pos: 'HV' }, { d: 34, l: 72, pos: 'HV' }, { d: 10, l: 50, pos: 'TM' },
@@ -39,6 +40,14 @@ function initialZones(state: SoccerState, matchId?: string): Record<string, Zone
     match.teams[1].forEach((id, i) => { zones[id] = i < TEAM_SIZE ? 'team2' : 'sub2'; });
   }
   return zones;
+}
+
+/** Saved teams list starters in slot order, so the 5th (index 4) is the goalkeeper. */
+function initialSlots(state: SoccerState, matchId?: string): Record<string, number> {
+  const match = state.matches.find((m) => m.id === matchId);
+  const slots: Record<string, number> = {};
+  if (match?.teams.length === 2) match.teams.forEach((ids) => ids.slice(0, TEAM_SIZE).forEach((id, i) => { slots[id] = i; }));
+  return slots;
 }
 
 /** Match the tab opens on: the one asked for, else the next upcoming. */
@@ -67,7 +76,10 @@ const Jersey = ({ number, id }: { number: number | null; id: string }) => (
 const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatchId }: Props) => {
   const [matchId, setMatchId] = useState(() => defaultMatchId(state, focusMatchId));
   const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state, matchId));
-  const pickMatch = (id: string) => { setMatchId(id); setZones(initialZones(state, id)); setSelected(null); };
+  const pickMatch = (id: string) => { setMatchId(id); setZones(initialZones(state, id)); setSlots(initialSlots(state, id)); setSelected(null); };
+  // pitch slot (0-4, 4 = goalkeeper) a starter was put on by hand; anyone without one fills the free slots, strongest first
+  const [slots, setSlots] = useState<Record<string, number>>(() => initialSlots(state, matchId));
+  const [overSlot, setOverSlot] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overZone, setOverZone] = useState<Zone | null>(null);
@@ -91,14 +103,14 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   const posterInfo = nextMatch ? `${formatMatchDate(nextMatch.date)} - ${nextMatch.location}` : 'Giao hữu';
 
   // both teams in ONE picture, the same sheet the Zalo bot sends
-  const posterBlob = () => renderLineupSheet({
+  const posterBlob = (type?: 'image/png' | 'image/jpeg') => renderLineupSheet({
     subtitle: posterInfo, bg: posterBg,
     teams: (['team1', 'team2'] as const).map((z) => ({
       name: ZONE_LABEL[z],
       logo: logos[z] || undefined,
-      members: [...byZone[z], ...byZone[z === 'team1' ? 'sub1' : 'sub2']].map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
+      members: squad(z).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
     })),
-  });
+  }, type);
   const [posterUrl, setPosterUrl] = useState('');
   useEffect(() => {
     if (!poster) return undefined;
@@ -118,7 +130,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       const url = URL.createObjectURL(await posterBlob());
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'doi-hinh.png';
+      a.download = 'doi-hinh.jpg';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       setPosterMsg({ text: 'Đã tải ảnh poster.' });
@@ -134,7 +146,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     setPosterMsg(null);
     try {
       if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('unsupported');
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': posterBlob() })]);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': posterBlob('image/png') })]);
       setPosterMsg({ text: 'Đã sao chép ảnh. Dán thẳng vào Zalo, Messenger...' });
       setPosterBusy(false);
     } catch {
@@ -206,9 +218,45 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
 
   const isFull = (zone: Zone, id: string) => (zone === 'team1' || zone === 'team2') && zoneOf(id) !== zone && byZone[zone].length >= TEAM_SIZE;
 
-  const move = (id: string, zone: Zone) => {
+  /** The five pitch spots of a team (null = empty): hand-placed players on their slot, the rest fill what is free. */
+  const lineup = (zone: 'team1' | 'team2'): (Member | null)[] => {
+    const out: (Member | null)[] = Array(TEAM_SIZE).fill(null);
+    const rest: Member[] = [];
+    byZone[zone].forEach((m) => {
+      const s = slots[m.id];
+      if (s != null && s < TEAM_SIZE && !out[s]) out[s] = m; else rest.push(m);
+    });
+    rest.forEach((m) => { const i = out.indexOf(null); if (i >= 0) out[i] = m; });
+    return out;
+  };
+
+  const move = (id: string, zone: Zone, slot?: number) => {
+    const nextSlots = { ...slots };
+    delete nextSlots[id];
+    if (slot != null && (zone === 'team1' || zone === 'team2')) {
+      const spots = lineup(zone);
+      const occupant = spots[slot];
+      if (occupant?.id === id) return;
+      const from = zoneOf(id);
+      const fromIdx = from === zone ? spots.findIndex((m) => m?.id === id) : -1;
+      if (occupant) {
+        // dropped on someone: swap places (inside the team) or swap teams/zones with them
+        if (from !== zone) setZones((prev) => ({ ...prev, [id]: zone, [occupant.id]: from }));
+        delete nextSlots[occupant.id];
+        if (fromIdx >= 0) nextSlots[occupant.id] = fromIdx;
+        else if (from === 'team1' || from === 'team2') { const idx = lineup(from).findIndex((m) => m?.id === id); if (idx >= 0) nextSlots[occupant.id] = idx; }
+      } else {
+        if (isFull(zone, id)) return;
+        setZones((prev) => ({ ...prev, [id]: zone }));
+      }
+      nextSlots[id] = slot;
+      setSlots(nextSlots);
+      setSelected(null);
+      return;
+    }
     if (isFull(zone, id)) return;
     setZones((prev) => ({ ...prev, [id]: zone }));
+    setSlots(nextSlots);
     setSelected(null);
   };
 
@@ -234,6 +282,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     s2.forEach((m) => { final[m.id] = 'sub2'; });
     setShuffling(true);
     setSelected(null);
+    setSlots({});
     const tick = window.setInterval(() => {
       const preview = { ...base };
       shuffle(playing).forEach((m, i) => { preview[m.id] = i < TEAM_SIZE ? 'team1' : i < TEAM_SIZE * 2 ? 'team2' : i % 2 ? 'sub1' : 'sub2'; });
@@ -251,6 +300,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   };
 
   const reset = () => {
+    setSlots({});
     setZones((prev) => Object.fromEntries(state.members.map((m) => [m.id, prev[m.id] === 'absent' ? 'absent' : 'bench'])) as Record<string, Zone>);
     setSelected(null);
   };
@@ -259,6 +309,12 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   const zoneAt = (x: number, y: number): Zone | null => {
     const el = document.elementFromPoint(x, y)?.closest('[data-zone]');
     return (el?.getAttribute('data-zone') as Zone) || null;
+  };
+  const slotAt = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y)?.closest('[data-slot]');
+    const zone = el?.closest('[data-zone]')?.getAttribute('data-zone');
+    const n = Number(el?.getAttribute('data-slot'));
+    return el && (zone === 'team1' || zone === 'team2') ? { zone: zone as Zone, slot: n, key: `${zone}:${n}` } : null;
   };
   const onPointerDown = (e: React.PointerEvent, id: string) => {
     if (e.button !== 0) return;
@@ -287,6 +343,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     else if (e.clientY < edge + 80) window.scrollBy({ top: -14, behavior: 'instant' as ScrollBehavior });
     const zone = zoneAt(e.clientX, e.clientY);
     setOverZone((prev) => (prev === zone ? prev : zone));
+    setOverSlot(slotAt(e.clientX, e.clientY)?.key || '');
   };
   const endDrag = (e: React.PointerEvent, cancelled = false) => {
     const d = drag.current;
@@ -294,8 +351,11 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     if (d?.active) {
       suppressClick.current = true;
       const zone = cancelled ? null : zoneAt(e.clientX, e.clientY);
-      if (zone) move(d.id, zone);
+      const spot = cancelled ? null : slotAt(e.clientX, e.clientY);
+      if (spot) move(d.id, spot.zone, spot.slot);
+      else if (zone) move(d.id, zone);
     }
+    setOverSlot('');
     setDraggingId(null);
     setOverZone(null);
   };
@@ -307,7 +367,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   }, []);
 
   // Team strength counts the whole squad: starters + that team's subs.
-  const squad = (zone: 'team1' | 'team2') => [...byZone[zone], ...byZone[zone === 'team1' ? 'sub1' : 'sub2']];
+  const squad = (zone: 'team1' | 'team2') => [...lineup(zone).filter((m): m is Member => !!m), ...byZone[zone === 'team1' ? 'sub1' : 'sub2']];
   const shareText = (['team1', 'team2'] as const)
     .map((z) => {
       const subs = byZone[z === 'team1' ? 'sub1' : 'sub2'];
@@ -325,8 +385,8 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   };
 
   const chip = (m: Member, variant: 'token' | 'pill', index = 0) => (
-    <button key={`${m.id}-${dealKey}`} data-mid={m.id} type="button" style={variant === 'token' ? slotStyle(index) : undefined}
-      className={`sc-${variant}${selected === m.id ? ' selected' : ''}${draggingId === m.id ? ' lifted' : ''}${dealing ? ' dealt' : ''}`}
+    <button key={`${m.id}-${dealKey}`} data-mid={m.id} data-slot={variant === 'token' ? index : undefined} type="button" style={variant === 'token' ? slotStyle(index) : undefined}
+      className={`sc-${variant}${variant === 'token' && index === GK_SLOT ? ' gk' : ''}${overSlot && variant === 'token' && overSlot.endsWith(`:${index}`) && draggingId !== m.id ? ' over-slot' : ''}${selected === m.id ? ' selected' : ''}${draggingId === m.id ? ' lifted' : ''}${dealing ? ' dealt' : ''}`}
       aria-pressed={selected === m.id}
       aria-label={`${m.name}, tier ${TIERS[m.tier].label}. Bấm để chọn rồi bấm khu vực muốn chuyển tới.`}
       onPointerDown={(e) => onPointerDown(e, m.id)} onPointerMove={onPointerMove}
@@ -351,15 +411,14 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
 
   // Pitch half: only the players (shirt + name); team info lives outside, in teamInfo().
   const half = (zone: 'team1' | 'team2') => {
-    const team = byZone[zone];
     const sub = zone === 'team1' ? 'sub1' : 'sub2';
     return (
       <div className={`sc-half ${zone}${overZone === zone ? ' over' : ''}`} data-zone={zone}>
         <div className="sc-tokens">
-          {Array.from({ length: Math.max(0, TEAM_SIZE - team.length) }, (_, k) => (
-            <span key={`slot-${k}`} className="sc-slot" style={slotStyle(team.length + k)} aria-hidden="true"><i></i></span>
-          ))}
-          {team.map((m, i) => chip(m, 'token', i))}
+          {lineup(zone).map((m, i) => (m ? chip(m, 'token', i) : (
+            <span key={`slot-${i}`} className={`sc-slot${i === GK_SLOT ? ' gk' : ''}${overSlot === `${zone}:${i}` ? ' over-slot' : ''}`} data-slot={i} style={slotStyle(i)}
+              onClick={() => selectedMember && move(selectedMember.id, zone, i)}><i></i></span>
+          )))}
         </div>
         <div className={`sc-bench${overZone === sub ? ' over' : ''}`} data-zone={sub}>
           <b>Dự bị</b>
@@ -498,7 +557,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
                 <i className={`bx ${posterBusy ? 'bx-loader-alt bx-spin' : 'bx-copy-alt'}`} aria-hidden="true"></i>Sao chép ảnh
               </button>
               <button type="button" className="sc-btn ghost" onClick={downloadPoster} disabled={posterBusy}>
-                <i className="bx bx-download" aria-hidden="true"></i>Tải ảnh PNG
+                <i className="bx bx-download" aria-hidden="true"></i>Tải ảnh JPG
               </button>
             </div>
             {posterMsg && <p className={posterMsg.error ? 'sc-error' : 'sc-muted sc-poster-hint'} role="status">{posterMsg.text}</p>}

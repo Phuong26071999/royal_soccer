@@ -2,7 +2,7 @@
 
 /**
  * Lineup picture for the Zalo bot: both teams of one match as a PNG.
- * buildLineupSvg() is pure (tested); renderPng() needs @resvg/resvg-js and, for Vietnamese text in the site's
+ * buildLineupSvg() is pure (tested); renderJpg() needs @resvg/resvg-js and, for Vietnamese text in the site's
  * look, the font file api/_lib/fonts/BarlowCondensed-Bold.ttf (falls back to system fonts when it is missing).
  */
 
@@ -112,14 +112,16 @@ ${LOGO ? `<clipPath id="lg"><rect x="36" y="36" width="104" height="104" rx="24"
 </svg>`;
 }
 
-function renderPng(svg) {
+function renderJpg(svg) {
   const { Resvg } = require('@resvg/resvg-js');   // lazy: the rest of the API does not need it
+  const jpeg = require('jpeg-js');
   const font = path.join(__dirname, 'fonts', 'BarlowCondensed-Bold.ttf');
   const hasFont = fs.existsSync(font);
-  const png = new Resvg(svg, {
+  const img = new Resvg(svg, {
     font: { fontFiles: hasFont ? [font] : [], loadSystemFonts: !hasFont, defaultFontFamily: hasFont ? 'Barlow Condensed' : 'Arial' },
-  }).render().asPng();
-  return Buffer.from(png);
+  }).render();
+  // the sheet is fully opaque, so raw RGBA goes straight into the JPEG encoder
+  return jpeg.encode({ data: img.pixels, width: img.width, height: img.height }, 88).data;
 }
 
 /** The match to show: the next one (from 3h before kick-off) that has both teams, else the latest one that has. */
@@ -141,4 +143,4 @@ function lineupOf(state, match) {
   return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', subtitle: [whenText(match.date), match.location].filter(Boolean).join(' · '), teams };
 }
 
-module.exports = { backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderPng, pickMatch, lineupOf, whenText, TEAM_SIZE };
+module.exports = { backgroundKeyFor, loadBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, lineupOf, whenText, TEAM_SIZE };

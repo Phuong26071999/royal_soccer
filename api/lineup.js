@@ -4,7 +4,7 @@
 
 const { send } = require('./_lib/http');
 const { loadState } = require('./_lib/soccerStore');
-const { buildLineupSvg, renderPng, pickMatch, lineupOf, backgroundKeyFor, loadBackground } = require('./_lib/lineupImage');
+const { buildLineupSvg, renderJpg, pickMatch, lineupOf, backgroundKeyFor, loadBackground } = require('./_lib/lineupImage');
 
 async function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { code: 'method_not_allowed' } }, { Allow: 'GET' });
@@ -14,13 +14,13 @@ async function handler(req, res) {
     const state = await loadState();
     const match = pickMatch(state, Date.now(), id);
     if (!match) return send(res, 404, { error: { code: 'not_found' } });
-    const png = renderPng(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(backgroundKeyFor(match.id, params.get('bg'))) }));
+    const jpg = renderJpg(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(backgroundKeyFor(match.id, params.get('bg'))) }));
     res.statusCode = 200;
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Content-Length', String(png.length));
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Content-Length', String(jpg.length));
     res.setHeader('Cache-Control', 'public, max-age=60');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    return res.end(png);
+    return res.end(jpg);
   } catch (err) {
     console.error('[lineup] error:', err && err.message);
     return send(res, 500, { error: { code: 'lineup_error' } });

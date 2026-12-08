@@ -22,6 +22,7 @@ const DAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm'
 const BACKGROUNDS = {
   'stadium-blue': 0.35, 'stadium-red': 0.4, 'halftone-red': 0.5, 'streak-red': 0.65,
   'pattern-grey': 0.7, 'shards-navy': 0.2, 'swirl-navy': 0.15,
+  floodlight: 0.2, 'dark-arena': 0.2, 'brush-green': 0.35, 'spikes-blue-red': 0.45, 'clash-red-blue': 0.55,
 };
 const BG_KEYS = Object.keys(BACKGROUNDS);
 

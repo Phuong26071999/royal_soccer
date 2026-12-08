@@ -24,6 +24,7 @@ const { sendText, sendPhoto } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
+const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -126,6 +127,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
 
   // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
   const { body } = parse(text);
+  if (goldIntent(body)) return { chatId, text: await goldAnswer({ fetchImpl: deps.fetchImpl, now: deps.now }) };
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };

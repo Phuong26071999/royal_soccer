@@ -374,7 +374,14 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
         <div className={`sc-match-teams n${match.teams.length}`}>
           {match.teams.map((team, i) => (
             <div key={i} className={`sc-mini-team c${i}`}>
-              <b>{TEAM_NAMES[i]}</b>
+              <div className="sc-mini-head">
+                <b>{TEAM_NAMES[i]}</b>
+                {i === match.teams.length - 1 && match.teams.length === 2 && match.teams.some((t) => t.length) && (
+                  <button type="button" className="sc-btn ghost small sc-lineup-btn" onClick={() => setLineupOpen(true)}>
+                    <i className="bx bx-image" aria-hidden="true"></i>Xem đội hình
+                  </button>
+                )}
+              </div>
               <div className="sc-avatars">
                 {team.map((id) => byId.get(id)).filter(Boolean).map((m) => (
                   <span key={m!.id} title={m!.name}><Avatar member={m!} size={28} /></span>
@@ -383,11 +390,6 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
             </div>
           ))}
         </div>
-      )}
-      {match.teams.length === 2 && match.teams.some((t) => t.length) && (
-        <button type="button" className="sc-btn ghost small sc-lineup-btn" onClick={() => setLineupOpen(true)}>
-          <i className="bx bx-image" aria-hidden="true"></i>Xem đội hình
-        </button>
       )}
       <StatsPanel match={match} state={state} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />

@@ -1824,4 +1824,5 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-tokens .sc-token.gk::after { content: 'GK'; position: absolute; top: -.2rem; right: .6rem; z-index: 3; font-family: $display; font-weight: 700; font-size: 1.1rem; letter-spacing: .06em; padding: 0 .5rem; border-radius: .4rem; background: $accent; color: #0b1a14; }
 
 .sc-poster-tools .sc-select > span { white-space: nowrap; }
-.sc-lineup-btn { align-self: flex-start; margin: .4rem 0; }
+.sc-mini-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; } .sc-mini-head .sc-lineup-btn { margin: 0; }
+.sc-mini-team .sc-mini-head { margin-bottom: .6rem; b { margin-bottom: 0; } }

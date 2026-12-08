@@ -67,12 +67,19 @@ function matchupPhoto(state, body, now = Date.now()) {
 }
 
 /** "David vào đội nào sẽ hợp lí hơn": which team a member would balance best. */
-const placeIntent = (body) => /\bdoi nao\b/.test(norm(body)) && /\b(vao|o|xep|hop|nen|can bang|on)\b/.test(norm(body));
+const placeIntent = (body) => {
+  const t = norm(body);
+  return (/\bdoi nao\b/.test(t) && /\b(vao|o|xep|hop|nen|can bang|on)\b/.test(t)) || (/\bdoi [12]\b/.test(t) && /\b(hop|nen|can bang|on)\b/.test(t));
+};
 
 function placeAnswer(state, body, now = Date.now()) {
   const match = pickMatch(state, now);
   if (!match) return 'Chưa có trận nào được chia đội nên mình chưa gợi ý được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
-  const who = findMembers(state, norm(body))[0];
+  const input = norm(body);
+  const num = /\bso (\d{1,3})\b/.exec(input);
+  // "David số 30": the shirt number tells apart members with the same name
+  const who = (num && (state.members || []).find((m) => String(m.number) === num[1])) || findMembers(state, input)[0];
+  const asked = /\bdoi ([12])\b/.exec(input);
   if (!who) return 'Bạn nói rõ tên cầu thủ giúp mình nha, ví dụ “Hùng vào đội nào hợp lí hơn” 🙂';
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const tier = who.tier || 3;
@@ -88,7 +95,10 @@ function placeAnswer(state, body, now = Date.now()) {
   const best = [option(0), option(1)].sort((x, y) => x.size - y.size || x.gap - y.gap)[0];
   const here = teams.find((t) => t.has);
   const stats = teams.map((t) => `${t.name}: ${t.n} người, TB ${avg(t, false).toFixed(1)}/5`).join(' | ');
-  const ending = here
+  const askedTeam = asked && teams[Number(asked[1]) - 1];
+  const ending = askedTeam
+    ? (askedTeam === best.team ? `Đúng rồi, ${askedTeam.name} hợp với ${who.name} hơn 👍` : `Chưa chắc, ${best.team.name} mới cân hơn cho ${who.name} 🤔`)
+    : here
     ? (here === best.team ? `Hiện ${who.name} đang ở ${here.name}, vậy là hợp lí rồi 👍` : `Hiện ${who.name} đang ở ${here.name}, nhưng sang ${best.team.name} sẽ cân hơn 🔄`)
     : `Gợi ý: cho ${who.name} vào ${best.team.name} 👉`;
   return `⚖️ ${who.name} (trình độ ${tier}/5), không tính ${who.name}:

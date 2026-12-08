@@ -57,3 +57,14 @@ describe('which team fits a member', () => {
     expect(placeAnswer(state, 'ai vào đội nào', 0)).toContain('tên');
   });
 });
+
+describe('"đội 2 hợp với David số 30 hơn hả"', () => {
+  const { placeIntent, placeAnswer } = require('../../api/_lib/zaloMatchup');
+  const st = { ...state, members: [...state.members, { id: 'e', name: 'David', number: 30, tier: 5 }, { id: 'f', name: 'David', number: 7, tier: 1 }] };
+  it('is recognised and picks the member by shirt number', () => {
+    expect(placeIntent('đội 2 hợp với David số 30 hơn hả')).toBe(true);
+    const out = placeAnswer(st, 'đội 2 hợp với David số 30 hơn hả', 0);
+    expect(out).toContain('trình độ 5/5');
+    expect(out).toMatch(/Đúng rồi|Chưa chắc/);
+  });
+});

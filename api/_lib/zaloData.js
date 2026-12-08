@@ -82,16 +82,30 @@ function describeMatch(state, m, now, withPeople = true) {
 }
 
 /** Members whose full name (or, failing that, given name) appears in the message. Longest full name wins. */
-function findMembers(state, input) {
+// A Zalo name that is also an everyday word ("Bạn", "Mình"...) must not match every sentence.
+const ZALO_NAME_BLOCK = new Set(['ban', 'toi', 'minh', 'em', 'tui', 'bot', 'admin', 'anh', 'chi']);
+
+/** Does the text contain this member's Zalo name as whole words? */
+function zaloNameIn(m, input) {
+  const k = norm(m.zaloName);
+  return k.length >= 3 && !ZALO_NAME_BLOCK.has(k) && ` ${input} `.includes(` ${k} `);
+}
+
+/**
+ * Members named in the text. `ignore` = everyday words ("cho", "nha"...) that must not count as a member's short name, so "duyệt cho 12"
+ * does not pick the member whose given name is "Chọ".
+ */
+function findMembers(state, input, ignore = new Set()) {
   const words = new Set(input.split(' '));
-  const full = state.members.filter((m) => norm(m.name).length >= 3 && input.includes(norm(m.name)));
+  // the member's name on the site or their name on Zalo
+  const full = state.members.filter((m) => (norm(m.name).length >= 3 && !ignore.has(norm(m.name)) && input.includes(norm(m.name))) || zaloNameIn(m, input));
   if (full.length) {
-    return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name))));
+    return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name)) && !zaloNameIn(m, input)));
   }
   return state.members.filter((m) => {
     const parts = norm(m.name).split(' ');
     const given = parts[parts.length - 1];
-    return given.length >= 3 && words.has(given);
+    return given.length >= 3 && !ignore.has(given) && words.has(given);
   });
 }
 
@@ -475,4 +489,4 @@ function dataReply(raw, state, options = {}) {
   return null;
 }
 
-module.exports = { dataReply, countdown, share, fundTotals };
+module.exports = { dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

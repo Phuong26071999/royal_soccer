@@ -401,10 +401,28 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
           </select>
         </label>
         <div className="sc-row-gap">
-          <button type="button" className="sc-btn" onClick={randomize} disabled={playing.length < 2 || shuffling}>
-            <i className={`bx bx-shuffle${shuffling ? ' bx-flashing' : ''}`} aria-hidden="true"></i>{shuffling ? 'Đang chia...' : 'Chia ngẫu nhiên'}
+          <button type="button" className="sc-btn icon" title="Chia ngẫu nhiên" aria-label="Chia ngẫu nhiên" onClick={randomize} disabled={playing.length < 2 || shuffling}>
+            <i className={`bx bx-shuffle${shuffling ? ' bx-flashing' : ''}`} aria-hidden="true"></i>
           </button>
-          <button type="button" className="sc-btn ghost" onClick={reset}><i className="bx bx-reset" aria-hidden="true"></i>Xếp lại</button>
+          <button type="button" className="sc-btn ghost icon" title="Xếp lại" aria-label="Xếp lại" onClick={reset}><i className="bx bx-reset" aria-hidden="true"></i></button>
+          <button type="button" className="sc-btn ghost icon" title="Poster đội hình" aria-label="Poster đội hình" onClick={() => { setPoster('team1'); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
+            <i className="bx bx-image-alt" aria-hidden="true"></i>
+          </button>
+          <button type="button" className="sc-btn ghost icon" title="Sao chép gửi nhóm" aria-label="Sao chép gửi nhóm" onClick={copy}>
+            <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} aria-hidden="true"></i>
+          </button>
+          {isAdmin && (
+            <button type="button" className="sc-btn ghost icon" title="Lưu vào lịch sử đấu" aria-label="Lưu vào lịch sử đấu" disabled={!byZone.team1.length || !byZone.team2.length}
+              onClick={() => onSaveHistory([squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
+              <i className="bx bx-history" aria-hidden="true"></i>
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className="sc-btn ghost icon" title={matchId ? 'Lưu đội hình vào trận' : 'Chọn trận để lưu đội hình'} aria-label="Lưu đội hình vào trận" disabled={!matchId || !byZone.team1.length || !byZone.team2.length}
+              onClick={() => onSaveToMatch(matchId, [squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
+              <i className="bx bx-save" aria-hidden="true"></i>
+            </button>
+          )}
         </div>
       </div>
 
@@ -430,27 +448,6 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       <div className="sc-sidelines">
         {sideline('bench', 'bx-list-ul', 'Mọi người đã có đội')}
         {sideline('absent', 'bx-user-x', 'Kéo người không đi đá vào đây')}
-      </div>
-
-      <div className="sc-split-actions">
-        <button type="button" className="sc-btn ghost" onClick={() => { setPoster('team1'); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
-          <i className="bx bx-image-alt" aria-hidden="true"></i>Poster đội hình
-        </button>
-        <button type="button" className="sc-btn ghost" onClick={copy}>
-          <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} aria-hidden="true"></i>{copied ? 'Đã sao chép' : 'Sao chép gửi nhóm'}
-        </button>
-        {isAdmin && (
-          <button type="button" className="sc-btn ghost" disabled={!byZone.team1.length || !byZone.team2.length}
-            onClick={() => onSaveHistory([squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
-            <i className="bx bx-history" aria-hidden="true"></i>Lưu vào lịch sử đấu
-          </button>
-        )}
-        {isAdmin && (matchId ? (
-          <button type="button" className="sc-btn" disabled={!byZone.team1.length || !byZone.team2.length}
-            onClick={() => onSaveToMatch(matchId, [squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
-            <i className="bx bx-save" aria-hidden="true"></i>Lưu đội hình vào trận
-          </button>
-        ) : <small className="sc-muted">{upcoming.length ? 'Chọn trận ở trên để lưu đội hình.' : 'Tạo trận ở tab Lịch đá để lưu đội hình.'}</small>)}
       </div>
 
       {poster && (

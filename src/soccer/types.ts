@@ -1,6 +1,8 @@
 export interface Member {
   id: string;
   name: string;
+  /** The member's name on Zalo: the bot also finds the member by it (fund payments, questions). */
+  zaloName?: string;
   /** Shirt number 0-99, null when not set. */
   number: number | null;
   /** 1 (D) to 5 (S). */
@@ -88,6 +90,8 @@ export interface Fund {
   fee: number;
   /** "YYYY-MM" -> ids of members who paid that month. */
   payments: Record<string, string[]>;
+  /** "YYYY-MM" -> ids of members who said they paid (via the Zalo bot) and wait for the admin to confirm. */
+  pending?: Record<string, string[]>;
   expenses: Expense[];
 }
 

@@ -12,6 +12,9 @@ interface Props {
   onUnlock: () => void;
   onLock: () => void;
   onTogglePaid: (fundId: string, memberId: string, month: string) => void;
+  /** Admin confirms (or rejects) a member who said on Zalo that they paid. */
+  onConfirmPending: (fundId: string, memberId: string, month: string) => void;
+  onRejectPending: (fundId: string, memberId: string, month: string) => void;
   onSetFee: (fundId: string, fee: number) => void;
   onAddExpense: (fundId: string, expense: Expense) => void;
   onRemoveExpense: (fundId: string, expenseId: string) => void;
@@ -61,6 +64,7 @@ const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onA
   const paid = new Set(fund.payments[month] || []);
   const paidMembers = members.filter((m) => paid.has(m.id));
   const unpaidMembers = members.filter((m) => !paid.has(m.id));
+  const waitingIds = new Set((fund.pending || {})[month] || []);
   // Totals assume the fund's fee applied to every recorded month.
   const { paidCount, totalIn, totalOut, balance } = fundTotals(fund);
   const monthExpenses = fund.expenses.filter((e) => e.date.startsWith(month));
@@ -120,8 +124,8 @@ const FundView = ({ fund, members, matches, canEdit, onTogglePaid, onSetFee, onA
           <ul className="sc-paylist">
             {unpaidMembers.map((m) => (
               <li key={m.id}>
-                <Avatar member={m} size={30} /><span className="sc-grow">{m.name}</span>
-                {canEdit && <button type="button" className="sc-btn small" onClick={() => onTogglePaid(m.id, month)}>Đã đóng</button>}
+                <Avatar member={m} size={30} /><span className="sc-grow">{m.name}{waitingIds.has(m.id) && <span className="sc-wait-tag">chờ xác nhận</span>}</span>
+                {canEdit && !waitingIds.has(m.id) && <button type="button" className="sc-btn small" onClick={() => onTogglePaid(m.id, month)}>Đã đóng</button>}
               </li>
             ))}
             {!unpaidMembers.length && <li className="sc-muted">Cả nhóm đã đóng đủ.</li>}
@@ -229,6 +233,41 @@ const CreateFundDialog = ({ fund, onClose, onSubmit }: { fund?: Fund; onClose: (
   );
 };
 
+interface WaitingItem { fund: Fund; month: string; member: Member }
+
+/** Admin only: the members who said (on Zalo) that they paid; confirm moves them to the paid list. */
+const WaitingDialog = ({ items, onClose, onConfirm, onReject }: {
+  items: WaitingItem[]; onClose: () => void;
+  onConfirm: (fundId: string, memberId: string, month: string) => void; onReject: (fundId: string, memberId: string, month: string) => void;
+}) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sc-dialog sc-waiting-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-waiting-title">
+        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <h2 id="sc-waiting-title"><i className="bx bx-time-five" aria-hidden="true"></i> Chờ xác nhận <small>{items.length}</small></h2>
+        <p className="sc-muted">Các bạn này báo đã đóng quỹ qua Zalo. Xác nhận thì mới vào danh sách đã đóng.</p>
+        {items.length > 1 && <button type="button" className="sc-btn small sc-wait-all" onClick={() => items.forEach((x) => onConfirm(x.fund.id, x.member.id, x.month))}><i className="bx bx-check-double" aria-hidden="true"></i>Xác nhận tất cả ({items.length})</button>}
+        <ul className="sc-paylist sc-wait-list">
+          {items.map(({ fund, month, member }) => (
+            <li key={`${fund.id}-${month}-${member.id}`}>
+              <Avatar member={member} size={34} />
+              <span className="sc-grow">{member.name}<small className="sc-wait-sub"><i className="bx bx-wallet" aria-hidden="true"></i>{fund.name} · {monthLabel(month)} · {formatMoney(fund.fee)}</small></span>
+              <button type="button" className="sc-btn small" onClick={() => onConfirm(fund.id, member.id, month)}><i className="bx bx-check" aria-hidden="true"></i>Xác nhận</button>
+              <button type="button" className="sc-btn ghost small" onClick={() => onReject(fund.id, member.id, month)}>Từ chối</button>
+            </li>
+          ))}
+          {!items.length && <li className="sc-muted">Không có yêu cầu nào đang chờ.</li>}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
 interface ConfirmState { title: string; text: string; label: string; danger?: boolean; onOk: () => void }
 
 const ConfirmDialog = ({ confirm, onCancel }: { confirm: ConfirmState; onCancel: () => void }) => {
@@ -276,7 +315,7 @@ const MonthBreakdown = ({ fund, memberCount }: { fund: Fund; memberCount: number
 /* ---------- tab ---------- */
 
 const FundTab = ({
-  state, isAdmin, lockState, onUnlock, onLock, onTogglePaid, onSetFee, onAddExpense, onRemoveExpense,
+  state, isAdmin, lockState, onUnlock, onLock, onTogglePaid, onConfirmPending, onRejectPending, onSetFee, onAddExpense, onRemoveExpense,
   onCreateFund, onCloseFund, onReopenFund, onDeleteFund, onEditFund, onRemindFund,
 }: Props) => {
   const [view, setView] = useState<'open' | 'history'>('open');
@@ -286,8 +325,13 @@ const FundTab = ({
   const [editingFund, setEditingFund] = useState<Fund | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [reminding, setReminding] = useState("");
+  const [waitOpen, setWaitOpen] = useState(false);
 
   const openFunds = state.funds.filter((f) => f.status === 'open').sort((a, b) => b.startDate.localeCompare(a.startDate));
+  /** Everyone who said (on Zalo) that they paid and waits for the admin, across the open funds. */
+  const waiting = openFunds.flatMap((fund) => Object.entries(fund.pending || {}).sort().flatMap(([month, ids]) => ids
+    .map((id) => ({ fund, month, member: state.members.find((m) => m.id === id) }))
+    .filter((x): x is { fund: Fund; month: string; member: Member } => Boolean(x.member) && !(fund.payments[month] || []).includes(x.member!.id))));
   const closedFunds = state.funds.filter((f) => f.status === 'closed')
     .sort((a, b) => (b.closedAt || '').localeCompare(a.closedAt || '') || b.startDate.localeCompare(a.startDate));
 
@@ -324,7 +368,12 @@ const FundTab = ({
           </button>
         </div>
         {isAdmin && (
-          <button type="button" className="sc-btn small" onClick={() => setCreating(true)}><i className="bx bx-plus" aria-hidden="true"></i>Tạo quỹ</button>
+          <div className="sc-fund-actions">
+            <button type="button" className={`sc-btn small sc-wait-btn${waiting.length ? ' has' : ''}`} onClick={() => setWaitOpen(true)} aria-label={`Chờ xác nhận, ${waiting.length} yêu cầu`}>
+              <i className="bx bx-time-five" aria-hidden="true"></i>Chờ xác nhận{waiting.length > 0 && <b className="sc-wait-count">{waiting.length}</b>}
+            </button>
+            <button type="button" className="sc-btn small" onClick={() => setCreating(true)}><i className="bx bx-plus" aria-hidden="true"></i>Tạo quỹ</button>
+          </div>
         )}
       </div>
 
@@ -424,6 +473,7 @@ const FundTab = ({
       {creating && <CreateFundDialog onClose={() => setCreating(false)} onSubmit={(name, date) => { const id = onCreateFund(name, date); setOpenFundId(id); setView('open'); setCreating(false); }} />}
       {editingFund && <CreateFundDialog key={editingFund.id} fund={editingFund} onClose={() => setEditingFund(null)} onSubmit={(name, date) => { onEditFund(editingFund.id, name, date); setEditingFund(null); }} />}
       {confirm && <ConfirmDialog confirm={confirm} onCancel={() => setConfirm(null)} />}
+      {isAdmin && waitOpen && <WaitingDialog items={waiting} onClose={() => setWaitOpen(false)} onConfirm={onConfirmPending} onReject={onRejectPending} />}
     </section>
   );
 };

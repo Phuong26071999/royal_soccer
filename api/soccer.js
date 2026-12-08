@@ -62,6 +62,7 @@ function fundKey(funds) {
   return JSON.stringify([...(funds || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((f) => [
     f.id, f.name, f.startDate, f.status, f.closedAt || '', f.fee,
     Object.keys(f.payments || {}).sort().map((month) => [month, [...f.payments[month]].sort()]).filter(([, ids]) => ids.length),
+    Object.keys(f.pending || {}).sort().map((month) => [month, [...f.pending[month]].sort()]).filter(([, ids]) => ids.length),
     f.expenses || [],
   ]));
 }

@@ -20,13 +20,20 @@
 const crypto = require('crypto');
 const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
-const { sendText } = require('./_lib/zaloNotify');
-const { replyForMessage, isBotMentioned } = require('./_lib/zaloBot');
-const { loadState } = require('./_lib/soccerStore');
+const { sendText, sendPhoto } = require('./_lib/zaloNotify');
+const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
+const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
+const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
 const FLOOD = { limit: 30, windowSeconds: 60 };
+const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
+// The same person may ask the same thing twice in 15 minutes; the third time gets a cheeky answer with a picture (public/bo-ro.jpg).
+const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
+const REPEAT_REPLY = 'Hơi bị phiền rồi đó bờ rô!!!';
+const REPEAT_PHOTO = '/bo-ro.jpg';
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -35,6 +42,55 @@ function secretOk(req) {
   const expected = (process.env.ZALO_WEBHOOK_SECRET || '').trim();
   const given = String(req.headers['x-bot-api-secret-token'] || '').trim();
   return Boolean(expected && given && crypto.timingSafeEqual(sha(given), sha(expected)));
+}
+
+/**
+ * "@Bot 7 đã đóng quỹ": a member (shirt number or exact name) is added as WAITING in the open fund; only the admin
+ * (Zalo name "Hoàng Phương", see zaloFund.js) can confirm, which moves them to the paid list ("@Bot xác nhận", "@Bot xác nhận 7").
+ * Only accepted from the group chat the bot is set up for (ZALO_GROUP_CHAT_ID), and rate limited.
+ */
+async function recordFundPayment(body, message, deps, confirming) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ ghi nhận đóng quỹ trong nhóm chính thôi nha.';
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi nhận được.';
+  const limit = await (deps.fundLimit || (() => hitLimit('zalo-fund', 'all', FUND_WRITES)))();
+  if (!limit.allowed) return 'Mình vừa ghi nhận khá nhiều lượt rồi, đợi một lát rồi thử lại nha.';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const opts = { admin: isAdminSender(message.from), senderName: message.from && message.from.display_name, now: deps.now, websiteUrl: siteUrl(), adminName: (process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT };
+    const out = (confirming ? confirmPending : recordPaid)(state, body, opts);
+    if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] could not record the fund payment');
+    return 'Mình chưa ghi nhận được lúc này, bạn thử lại sau hoặc cập nhật trên website nha.';
+  }
+}
+
+/**
+ * "Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ": only the admin, only in the group chat the bot is set up for.
+ * Finds the pitch and the date/time, adds the match to the schedule and answers with what was created.
+ */
+async function createScheduledMatch(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ tạo lịch hẹn trong nhóm chính thôi nha.';
+  if (!isAdminSender(message.from)) return `Chỉ admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} mới tạo lịch hẹn qua bot được nha 🙏`;
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa tạo được lịch hẹn.';
+  const limit = await (deps.fundLimit || (() => hitLimit('zalo-schedule', 'all', FUND_WRITES)))();
+  if (!limit.allowed) return 'Mình vừa tạo khá nhiều lịch rồi, đợi một lát rồi thử lại nha.';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const out = createMatch(state, body, { now: deps.now, websiteUrl: siteUrl(), randomId: deps.randomId });
+    if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] could not create the match');
+    return 'Mình chưa tạo được lịch hẹn lúc này, bạn thử lại sau hoặc tạo trên website nha.';
+  }
 }
 
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
@@ -60,6 +116,25 @@ async function handleEvent(event, deps = {}) {
   const first = await dedupe(messageId);
   if (!first.allowed) return null;
 
+  // "@Bot id": the Zalo API has no member list, so each person can ask the bot for their own id
+  const { command } = parse(text);
+  if (['id', 'idcuatoi', 'idzalo', 'zaloid', 'toiid', 'myid'].includes(command)) {
+    const who = str(from.display_name, 80) || 'Bạn';
+    return { chatId, text: `🆔 ${who}
+Zalo ID: ${str(from.id, 100) || '(không có)'}` };
+  }
+
+  // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
+  const { body } = parse(text);
+  if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
+  if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
+  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
+
+  // asking the same thing again and again (3rd time within the window): no answer, just a tease
+  const asker = `${str(from.id, 100) || str(from.display_name, 100)}|${chatId}|${normalize(body)}`;
+  const repeat = await (deps.repeat || ((key) => hitLimit('zalo-repeat', key, REPEAT)))(asker);
+  if (!repeat.allowed) return { chatId, text: REPEAT_REPLY, photo: REPEAT_PHOTO };
+
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
   return reply ? { chatId, text: reply } : null;
 }
@@ -82,7 +157,12 @@ async function handler(req, res) {
     const action = await handleEvent(event);
     if (action && (process.env.ZALO_BOT_TOKEN || '').trim()) {
       try {
-        await sendText(action.text, globalThis.fetch, action.chatId);
+        const base = siteUrl().replace(/\/+$/, '');
+        let sent = false;
+        if (action.photo && base) {
+          try { sent = await sendPhoto(`${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
+        }
+        if (!sent) await sendText(action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
       } catch (err) {
         console.error('[zalo-webhook] reply failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
       }

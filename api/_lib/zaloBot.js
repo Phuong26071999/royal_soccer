@@ -163,4 +163,4 @@ function matchedRule(body) {
   return matchBotReply(body, { websiteUrl: siteUrl(), contactInfo: (process.env.ZALO_CONTACT_INFO || '').trim() });
 }
 
-module.exports = { siteUrl, normalize, isMentioned, isBotMentioned, replyFor, replyForMessage };
+module.exports = { siteUrl, normalize, isMentioned, isBotMentioned, replyFor, replyForMessage, parse };

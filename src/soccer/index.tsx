@@ -38,6 +38,15 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 ];
 // The PIN lives in memory only: a reload (or closing the tab) locks the fund again.
 
+/** Removes one member from a fund's waiting list of a month (and drops empty months / the whole map). */
+function withoutPending(pending: Fund["pending"], month: string, memberId: string): Fund["pending"] {
+  if (!pending || !pending[month]) return pending;
+  const left = pending[month].filter((id) => id !== memberId);
+  const next = { ...pending };
+  if (left.length) next[month] = left; else delete next[month];
+  return Object.keys(next).length ? next : undefined;
+}
+
 const SoccerPage = () => {
   const [theme, setTheme] = useTheme();
   const [data, setData] = useState<SoccerState | null>(null);
@@ -105,6 +114,22 @@ const SoccerPage = () => {
   useEffect(() => {
     document.querySelector('.sc-tabs button.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }, [tab]);
+
+  // Stay up to date with changes made elsewhere (the Zalo bot adds "waiting" payments): re-read when the tab gets focus and every 30 s,
+  // but never while this page is saving or has edits not sent yet.
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.hidden || savingRef.current || dirtyRef.current || memberBusyRef.current || !dataRef.current) return;
+      try {
+        const res = await fetchState();
+        if (res.state.version !== versionRef.current && !savingRef.current && !dirtyRef.current && !memberBusyRef.current) applyServerState(res.state);
+      } catch { /* try again next time */ }
+    };
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
 
   // The tab icon is the ball, spinning.
   useEffect(() => startSpinningFavicon(), []);
@@ -231,8 +256,18 @@ const SoccerPage = () => {
         : [...ids, memberId];
       const payments = { ...f.payments, [month]: nextIds };
       if (!nextIds.length) delete payments[month];
-      return { ...f, payments };
+      return { ...f, payments, pending: withoutPending(f.pending, month, memberId) };
     });
+
+  /** Admin confirms a member who said they paid: they move from "waiting" to the paid list. */
+  const confirmPending = (fundId: string, memberId: string, month: string) =>
+    updateOneFund(fundId, (f) => {
+      const ids = f.payments[month] || [];
+      return { ...f, payments: { ...f.payments, [month]: ids.includes(memberId) ? ids : [...ids, memberId] }, pending: withoutPending(f.pending, month, memberId) };
+    });
+
+  const rejectPending = (fundId: string, memberId: string, month: string) =>
+    updateOneFund(fundId, (f) => ({ ...f, pending: withoutPending(f.pending, month, memberId) }));
 
   const today = () => {
     const d = new Date();
@@ -334,6 +369,11 @@ const SoccerPage = () => {
     notify("Đã khóa quỹ.");
   };
 
+  // members waiting for the admin to confirm a fund payment (shown on the Quỹ tab)
+  const waitingCount = data && fundUnlocked
+    ? data.funds.filter((f) => f.status === "open").reduce((sum, f) => sum + Object.entries(f.pending || {}).reduce((n, [month, ids]) => n + ids.filter((id) => !(f.payments[month] || []).includes(id)).length, 0), 0)
+    : 0;
+
   if (!data) {
     return (
       <div className="sc-page">
@@ -383,6 +423,7 @@ const SoccerPage = () => {
               >
                 <i className={`bx ${t.icon}`} aria-hidden="true"></i>
                 {t.label}
+                {t.key === "fund" && waitingCount > 0 && <span className="sc-tab-badge" aria-label={`${waitingCount} chờ xác nhận`}>{waitingCount}</span>}
               </button>
             ))}
           </nav>
@@ -464,6 +505,8 @@ const SoccerPage = () => {
             onUnlock={() => setPinOpen(true)}
             onLock={lock}
             onTogglePaid={togglePaid}
+            onConfirmPending={confirmPending}
+            onRejectPending={rejectPending}
             onSetFee={(fundId, fee) => {
               updateOneFund(fundId, (f) => ({ ...f, fee }));
               notify("Đã cập nhật tiền quỹ.");

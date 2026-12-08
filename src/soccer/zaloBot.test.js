@@ -1,5 +1,8 @@
 const { normalize, replyFor, isMentioned, isBotMentioned, replyForMessage } = require('../../api/_lib/zaloBot');
 const webhook = require('../../api/zalo-webhook');
+const { resetMemoryRateLimit } = require('../../api/_lib/rateLimit');
+
+beforeEach(() => resetMemoryRateLimit());
 
 const evt = (text, over = {}) => ({
   event_name: 'message.text.received',
@@ -277,5 +280,373 @@ describe('member and fund questions (data from the website state)', () => {
 
   it('unrelated messages are left alone', () => {
     expect(ask('ReactJS là gì')).toBeNull();
+  });
+});
+
+describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { paidIntent, confirmIntent, isAdminSender, numbersIn } = require('../../api/_lib/zaloFund');
+  const NOW = Date.parse('2026-12-03T03:00:00Z'); // 2026-12 in Vietnam
+  const state = () => ({
+    version: 4,
+    members: [
+      { id: 'hung', name: 'Nguyễn Văn Hùng', number: 7 },
+      { id: 'nam', name: 'Trần Nam', number: 10 },
+      { id: 'an1', name: 'Lê Bình', number: 3 },
+      { id: 'an2', name: 'Phạm Bình', number: 4 },
+      { id: 'dung', name: 'Đặng Dũng', number: 12, zaloName: 'Cao Minh Quân' },
+      { id: 'cho', name: 'Anh Bảy Chọ', number: 14 },
+      { id: 'nhan', name: 'Lê Nhân', number: 15 },
+      { id: 'ban', name: 'Vũ Tuấn', number: 13, zaloName: 'Bạn' },
+    ],
+    matches: [], videos: [], venues: [],
+    funds: [
+      { id: 'old', name: 'Quỹ cũ', startDate: '2025-01-01', status: 'closed', fee: 100000, payments: {}, expenses: [] },
+      { id: 'f1', name: 'Quỹ 2026', startDate: '2026-01-01', status: 'open', fee: 100000, payments: { '2026-12': ['nam'] }, expenses: [] },
+    ],
+  });
+  const fundOf = (s) => s.funds.find((f) => f.id === 'f1');
+  const run = async (text, over = {}) => {
+    process.env.ZALO_GROUP_CHAT_ID = 'g1';
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    delete process.env.ZALO_ADMIN_IDS;
+    const saved = [];
+    const event = {
+      event_name: 'message.text.received',
+      message: { message_id: 'p' + Math.random(), from: { id: over.id || 'u1', display_name: over.name || 'Hùng', is_bot: false }, chat: { id: over.chatId || 'g1', chat_type: 'GROUP' }, text },
+    };
+    const out = await webhook.handleEvent(event, {
+      dedupe: jest.fn().mockResolvedValue({ allowed: true }), loadState: async () => over.state || state(), saveState: async (x) => { saved.push(x); }, fundLimit: async () => ({ allowed: true }), now: NOW,
+    });
+    return { out, saved };
+  };
+  const ADMIN = { name: 'Hoàng Phương', id: 'admin1' };
+
+  it('recognises statements, confirmations and not questions', () => {
+    for (const t of ['7 đã đóng quỹ', 'Hùng đóng quỹ rồi', 'tôi đã nộp quỹ', 'tôi đã đóng quỹ gì đó', '10 vừa chuyển quỹ']) expect(paidIntent(t)).toBe(true);
+    for (const t of ['Hùng đóng quỹ chưa', 'ai đã đóng quỹ', 'ai đã đóng quỹ?', 'quỹ còn bao nhiêu', 'đóng quỹ bao nhiêu', 'help']) expect(paidIntent(t)).toBe(false);
+    expect(confirmIntent('xác nhận 7')).toBe(true);
+    expect(confirmIntent('duyệt tất cả')).toBe(true);
+    expect(confirmIntent('7 đã đóng quỹ')).toBe(false);
+    expect(numbersIn('7 da dong quy thang 12 100k')).toEqual([7]);
+  });
+
+  it('only the Zalo user "Hoàng Phương" is the admin (or the ids in ZALO_ADMIN_IDS)', () => {
+    delete process.env.ZALO_ADMIN_IDS;
+    expect(isAdminSender({ id: 'x', display_name: 'Hoàng Phương' })).toBe(true);
+    expect(isAdminSender({ id: 'x', display_name: 'hoang phuong' })).toBe(true);
+    expect(isAdminSender({ id: 'x', display_name: 'Hoangphuong' })).toBe(true);
+    expect(isAdminSender({ id: 'x', display_name: 'Hoangphuong 2' })).toBe(false);
+    expect(isAdminSender({ id: 'x', display_name: 'Hùng' })).toBe(false);
+    process.env.ZALO_ADMIN_IDS = 'abc, def';
+    expect(isAdminSender({ id: 'def', display_name: 'Ai đó' })).toBe(true);
+    expect(isAdminSender({ id: 'x', display_name: 'Hoàng Phương' })).toBe(false);
+    delete process.env.ZALO_ADMIN_IDS;
+  });
+
+  it('asks for a name or shirt number when the message has none', async () => {
+    for (const t of ['@Bot David Truong tôi đã đóng quỹ', '@Bot David Truong đã đóng quỹ rồi nhé', '@Bot David Truong tôi đã đóng quỹ gì đó']) {
+      const { out, saved } = await run(t);
+      expect(saved).toHaveLength(0);
+      expect(out.text).toContain('điền thông tin tên hoặc số áo');
+    }
+  });
+
+  it('"tôi đã đóng quỹ" without a name uses the sender Zalo name when it matches exactly one member', async () => {
+    const s = state(); s.members.find((m) => m.id === 'nam').zaloName = 'Namnam';
+    const ok = await run('@Bot David Truong tôi đã đóng quỹ', { state: s, name: 'Namnam' });
+    expect(ok.saved).toHaveLength(0); // Nam already paid in the fixture: found through the Zalo name, nothing new to save
+    expect(ok.out.text).toContain('Trần Nam');
+    expect(ok.out.text).toContain('Đã có trong danh sách đã đóng');
+  });
+
+  it('sender Zalo name: waiting for a matching member, asks when no member matches', async () => {
+    const s = state(); s.members.find((m) => m.id === 'hung').zaloName = 'Hungpro';
+    const ok = await run('@Bot David Truong tôi đã đóng quỹ', { state: s, name: 'hung pro' });
+    expect(ok.out.text).toContain('chờ admin');
+    expect(fundOf(ok.saved[0]).pending['2026-12']).toEqual(['hung']);
+    const none = await run('@Bot David Truong đã đóng quỹ', { state: s, name: 'Ai đó lạ' });
+    expect(none.saved).toHaveLength(0);
+    expect(none.out.text).toContain('chưa khớp thành viên nào');
+  });
+
+  it('asks for the exact name or number when it is not in the member list', async () => {
+    for (const t of ['@Bot David Truong 99 đã đóng quỹ', '@Bot David Truong Tùng đã đóng quỹ']) {
+      const { out, saved } = await run(t);
+      expect(saved).toHaveLength(0);
+      expect(out.text).toContain('nhập chính xác');
+    }
+    const amb = await run('@Bot David Truong Bình đã đóng quỹ');
+    expect(amb.saved).toHaveLength(0);
+    expect(amb.out.text).toContain('trùng tên');
+  });
+
+  it('a member with a correct name or number goes to WAITING, not to the paid list', async () => {
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ');
+    expect(out.text).toContain('chờ admin');
+    expect(out.text).toContain('Nguyễn Văn Hùng');
+    expect(saved).toHaveLength(1);
+    const f = fundOf(saved[0]);
+    expect(f.pending['2026-12']).toEqual(['hung']);
+    expect(f.payments['2026-12']).toEqual(['nam']);
+    expect(saved[0].version).toBe(5);
+    const byName = await run('@Bot David Truong Nam và 3 đã đóng quỹ');
+    expect(byName.out.text).toContain('Đã có trong danh sách đã đóng');
+    expect(fundOf(byName.saved[0]).pending['2026-12']).toEqual(['an1']);
+  });
+
+  it('also finds the member by the name set in their detail (Zalo name), for payments and for approval', async () => {
+    const a = await run('@Bot David Truong cao minh quân đã đóng quỹ');
+    expect(fundOf(a.saved[0]).pending['2026-12']).toEqual(['dung']);
+    expect(a.out.text).toContain('Đặng Dũng');
+    const b = await run('@Bot David Truong Duyệt Cao Minh Quân', { state: a.saved[0], ...ADMIN });
+    expect(fundOf(b.saved[0]).payments['2026-12']).toEqual(['nam', 'dung']);
+  });
+
+  it('a Zalo name that is a common word ("Bạn") does not match ordinary sentences', async () => {
+    const { out, saved } = await run('@Bot David Truong bạn ơi mình đã đóng quỹ rồi');
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('điền thông tin tên hoặc số áo');
+  });
+
+  it('everyday words are not names: "duyệt cho 12" must not pick the member called Chọ', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['cho', 'dung'] };
+    const { out, saved } = await run('@Bot David Truong duyệt cho 12', { state: s, ...ADMIN });
+    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam', 'dung']);
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['cho']);
+    expect(out.text).not.toContain('Chọ');
+    // the full name still works
+    const full = await run('@Bot David Truong duyệt anh bảy chọ', { state: s, ...ADMIN });
+    expect(fundOf(full.saved[0]).payments['2026-12']).toEqual(['nam', 'cho']);
+  });
+
+  it('command words are not names: "xác nhận 12" does not pick the member called Nhân', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['nhan', 'dung'] };
+    const { saved } = await run('@Bot David Truong xác nhận 12', { state: s, ...ADMIN });
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['nhan']);
+    const byName = await run('@Bot David Truong duyệt Nhân', { state: s, ...ADMIN });
+    expect(fundOf(byName.saved[0]).payments['2026-12']).toEqual(['nam', 'nhan']);
+  });
+
+  it('does not queue someone twice', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['hung'] };
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { state: s });
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('Đang chờ admin xác nhận');
+  });
+
+  it('only the admin can confirm: everyone waiting, or one person', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['hung', 'an1'] };
+    const stranger = await run('@Bot David Truong xác nhận', { state: s });
+    expect(stranger.saved).toHaveLength(0);
+    expect(stranger.out.text).toContain('Chỉ admin Hoàng Phương');
+
+    const all = await run('@Bot David Truong xác nhận', { state: s, ...ADMIN });
+    expect(fundOf(all.saved[0]).payments['2026-12']).toEqual(['nam', 'hung', 'an1']);
+    expect(fundOf(all.saved[0]).pending).toEqual({});
+
+    const one = await run('@Bot David Truong xác nhận 7', { state: s, ...ADMIN });
+    expect(fundOf(one.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+    expect(fundOf(one.saved[0]).pending['2026-12']).toEqual(['an1']);
+
+    const nothing = await run('@Bot David Truong xác nhận', { ...ADMIN });
+    expect(nothing.saved).toHaveLength(0);
+    expect(nothing.out.text).toContain('không có yêu cầu');
+  });
+
+  it('Hoangphuong approves with the keyword xác nhận or duyệt (any case, with or without accents)', async () => {
+    const s = state(); fundOf(s).pending = { '2026-12': ['hung', 'an1', 'an2'] };
+    const a = await run('@Bot David Truong Duyệt 7', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(a.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+    const b = await run('@Bot David Truong duyet 3 đã đóng quỹ rồi', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(b.saved[0]).payments['2026-12']).toEqual(['nam', 'an1']);
+    const c = await run('@Bot David Truong XÁC NHẬN tất cả', { state: s, name: 'Hoangphuong' });
+    expect(fundOf(c.saved[0]).payments['2026-12']).toEqual(['nam', 'hung', 'an1', 'an2']);
+    const d = await run('@Bot David Truong duyệt', { state: s, name: 'Hùng' });
+    expect(d.saved).toHaveLength(0);
+    expect(d.out.text).toContain('Chỉ admin');
+  });
+
+  it('even when the admin says someone paid, it is only saved as waiting until they confirm', async () => {
+    const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { ...ADMIN });
+    expect(out.text).toContain('chờ admin');
+    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam']);
+    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['hung']);
+    const done = await run('@Bot David Truong xác nhận 7', { state: saved[0], ...ADMIN });
+    expect(fundOf(done.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+  });
+
+  it('refuses outside the group and says so when no fund is open', async () => {
+    const other = await run('@Bot David Truong 7 đã đóng quỹ', { chatId: 'someone-else' });
+    expect(other.saved).toHaveLength(0);
+    expect(other.out.text).toContain('nhóm chính');
+    const s = state(); s.funds = s.funds.map((f) => ({ ...f, status: 'closed' }));
+    const none = await run('@Bot David Truong 7 đã đóng quỹ', { state: s });
+    expect(none.saved).toHaveLength(0);
+    expect(none.out.text).toContain('chưa có quỹ nào đang mở');
+  });
+
+  it('the id command replies with the sender Zalo id', async () => {
+    const { out, saved } = await run('@Bot David Truong id', { id: 'u9' });
+    expect(saved).toHaveLength(0);
+    expect(out.text).toContain('Zalo ID: u9');
+  });
+
+  it('the same question a 3rd time gets the cheeky answer, per person and per question', async () => {
+    const ask = (text, over = {}) => run(text, over);
+    expect((await ask('@Bot David Truong lịch hẹn')).out.text).not.toContain('Hơi bị phiền');
+    expect((await ask('@Bot David Truong lịch hẹn')).out.text).not.toContain('Hơi bị phiền');
+    const third = (await ask('@Bot David Truong lịch hẹn')).out;
+    expect(third.text).toBe('Hơi bị phiền rồi đó bờ rô!!!');
+    expect(third.photo).toBe('/bo-ro.jpg');
+    expect((await ask('@Bot David Truong LỊCH HẸN')).out.text).toBe('Hơi bị phiền rồi đó bờ rô!!!'); // same question, other spelling
+    expect((await ask('@Bot David Truong lịch hẹn', { id: 'other', name: 'Nam' })).out.text).not.toContain('Hơi bị phiền'); // another person
+    expect((await ask('@Bot David Truong website')).out.text).not.toContain('Hơi bị phiền'); // another question
+  });
+
+  it('payment and approval messages are never teased', async () => {
+    for (let i = 0; i < 4; i += 1) {
+      const { out } = await run('@Bot David Truong 7 đã đóng quỹ');
+      expect(out.text).not.toContain('Hơi bị phiền');
+    }
+  });
+
+  it('still answers questions as before', async () => {
+    const { out, saved } = await run('@Bot David Truong Hùng đóng quỹ chưa');
+    expect(saved).toHaveLength(0);
+    expect(out.text).toBeTruthy();
+  });
+});
+
+describe('the cheeky repeat answer is sent with its picture', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const env = process.env;
+  beforeEach(() => {
+    process.env = { ...env, ZALO_BOT_TOKEN: 'T', ZALO_BOT_NAME: 'Bot David Truong', ZALO_SITE_URL: 'https://site.test/', ZALO_WEBHOOK_SECRET: 'secret-secret-1' };
+    resetMemoryRateLimit();
+  });
+  afterEach(() => { process.env = env; jest.restoreAllMocks(); });
+
+  const post = async (text, fetchMock) => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock;
+    try {
+      const res = { statusCode: 0, setHeader() {}, end() {} };
+      await webhook({ method: 'POST', headers: { 'x-bot-api-secret-token': 'secret-secret-1' }, body: { event_name: 'message.text.received', message: { message_id: 'x' + Math.random(), from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } } }, res);
+    } finally { globalThis.fetch = realFetch; }
+  };
+
+  it('3rd identical question within the window: photo + caption; the first two are plain text', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true });
+    for (let i = 0; i < 3; i += 1) await post('@Bot David Truong website', fetchMock);
+    const urls = fetchMock.mock.calls.map((c) => c[0]);
+    expect(urls[0]).toContain('/sendMessage');
+    expect(urls[1]).toContain('/sendMessage');
+    expect(urls[2]).toContain('/sendPhoto');
+    const body = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(body.photo).toBe('https://site.test/bo-ro.jpg');
+    expect(body.caption).toBe('Hơi bị phiền rồi đó bờ rô!!!');
+    expect(body.chat_id).toBe('g1');
+  });
+
+  it('falls back to the text alone when the picture cannot be sent', async () => {
+    const fetchMock = jest.fn().mockImplementation((url) => Promise.resolve({ ok: !String(url).includes('sendPhoto') }));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    for (let i = 0; i < 3; i += 1) await post('@Bot David Truong website', fetchMock);
+    const last = fetchMock.mock.calls.slice(-1)[0];
+    expect(String(last[0])).toContain('/sendMessage');
+    expect(JSON.parse(last[1].body).text).toBe('Hơi bị phiền rồi đó bờ rô!!!');
+  });
+});
+
+describe('Zalo: "Tạo lịch hẹn ..." creates a match', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { scheduleIntent, dateIn, timeIn } = require('../../api/_lib/zaloSchedule');
+  const NOW = Date.parse('2026-12-07T03:00:00Z'); // Monday 2026-12-07, 10:00 in Vietnam
+  const state = () => ({
+    version: 7, members: [], funds: [], videos: [],
+    venues: [{ id: 'gmi9wdfh', name: 'Sports Club', address: 'Nguyễn Văn Quỳ', mapUrl: 'https://maps.example/sc' }],
+    matches: [{ id: 'old', date: '2026-12-10T19:00', location: 'D7 Sports Park', venueId: 'd7-sports-park', note: '', score: '', teams: [] }],
+  });
+  const run = async (text, over = {}) => {
+    process.env.ZALO_GROUP_CHAT_ID = 'g1';
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    delete process.env.ZALO_ADMIN_IDS;
+    const saved = [];
+    const event = {
+      event_name: 'message.text.received',
+      message: { message_id: 'm' + Math.random(), from: { id: 'u1', display_name: over.name || 'Hoangphuong', is_bot: false }, chat: { id: over.chatId || 'g1', chat_type: 'GROUP' }, text },
+    };
+    const out = await webhook.handleEvent(event, {
+      dedupe: jest.fn().mockResolvedValue({ allowed: true }), loadState: async () => state(), saveState: async (x) => { saved.push(x); },
+      fundLimit: async () => ({ allowed: true }), repeat: async () => ({ allowed: true }), now: NOW, randomId: () => 'newmatch1',
+    });
+    return { out, saved };
+  };
+
+  it('recognises the request but not a question', () => {
+    expect(scheduleIntent('Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ đi')).toBe(true);
+    expect(scheduleIntent('tạo lịch đá')).toBe(true);
+    expect(scheduleIntent('lịch hẹn')).toBe(false);
+    expect(scheduleIntent('có tạo lịch hẹn không?')).toBe(false);
+  });
+
+  it('reads dates and times', () => {
+    expect(dateIn('ngay 9/12/2026', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('9-12-26', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('ngay 9 thang 12', NOW)).toEqual({ y: 2026, mo: 12, d: 9 });
+    expect(dateIn('ngay 3/12', NOW)).toEqual({ y: 2027, mo: 12 === 12 ? 12 : 12, d: 3 }); // already past this year: next year
+    expect(dateIn('ngay mai', NOW)).toEqual({ y: 2026, mo: 12, d: 8 });
+    expect(dateIn('thu 7', NOW)).toEqual({ y: 2026, mo: 12, d: 12 });
+    expect(dateIn('chu nhat', NOW)).toEqual({ y: 2026, mo: 12, d: 13 });
+    expect(dateIn('ngay 31/2/2026', NOW).invalid).toBeTruthy();
+    expect(timeIn('luc 18 gio')).toEqual({ h: 18, mi: 0 });
+    expect(timeIn('luc 18h30')).toEqual({ h: 18, mi: 30 });
+    expect(timeIn('luc 18:45')).toEqual({ h: 18, mi: 45 });
+    expect(timeIn('6 gio toi')).toEqual({ h: 18, mi: 0 });
+    expect(timeIn('6h sang')).toEqual({ h: 6, mi: 0 });
+    expect(timeIn('25 gio').invalid).toBeTruthy();
+  });
+
+  it('the admin creates the match from the example message and the bot answers with what was created', async () => {
+    const { out, saved } = await run('@Bot David Truong Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ đi');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].version).toBe(8);
+    const created = saved[0].matches.find((m) => m.id === 'newmatch1');
+    expect(created).toMatchObject({ date: '2026-12-09T18:00', location: 'Sports Club', address: 'Nguyễn Văn Quỳ', mapUrl: 'https://maps.example/sc', venueId: 'gmi9wdfh', teams: [] });
+    expect(saved[0].matches).toHaveLength(2);
+    expect(out.text).toContain('ĐÃ TẠO LỊCH HẸN');
+    expect(out.text).toContain('09/12/2026');
+    expect(out.text).toContain('18:00');
+    expect(out.text).toContain('Sports Club');
+  });
+
+  it('finds the built-in pitches too', async () => {
+    const { saved } = await run('@Bot David Truong tạo lịch sân hoàng kim ngày mai lúc 19h30');
+    expect(saved[0].matches.find((m) => m.id === 'newmatch1')).toMatchObject({ date: '2026-12-08T19:30', venueId: 'hoang-kim' });
+  });
+
+  it('asks for what is missing or wrong and creates nothing', async () => {
+    const cases = [
+      ['@Bot David Truong tạo lịch hẹn sân Không Có ngày 9/12/2026 lúc 18 giờ', 'chưa tìm thấy sân'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club lúc 18 giờ', 'ghi thêm ngày'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026', 'ghi thêm giờ'],
+      ['@Bot David Truong tạo lịch hẹn sân Sports club ngày 1/12/2026 lúc 18 giờ', 'đã qua'],
+      ['@Bot David Truong tạo lịch hẹn sân D7 ngày 10/12/2026 lúc 19 giờ', 'Đã có lịch hẹn này'],
+    ];
+    for (const [text, expected] of cases) {
+      const { out, saved } = await run(text);
+      expect(saved).toHaveLength(0);
+      expect(out.text).toContain(expected);
+    }
+  });
+
+  it('only the admin, only in the main group', async () => {
+    const stranger = await run('@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026 lúc 18 giờ', { name: 'Hùng' });
+    expect(stranger.saved).toHaveLength(0);
+    expect(stranger.out.text).toContain('Chỉ admin');
+    const other = await run('@Bot David Truong tạo lịch hẹn sân Sports club ngày 9/12/2026 lúc 18 giờ', { chatId: 'else' });
+    expect(other.saved).toHaveLength(0);
+    expect(other.out.text).toContain('nhóm chính');
   });
 });

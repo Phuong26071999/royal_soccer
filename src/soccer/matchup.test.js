@@ -90,3 +90,14 @@ describe('"David số 30 trận gần nhất"', () => {
     expect(out).toContain('Đội 1');
   });
 });
+
+describe('why is X tier A', () => {
+  const { dataReply, memberPhoto } = require('../../api/_lib/zaloData');
+  const st = { ...state, funds: [], venues: [], videos: [] };
+  it('explains the tier and shows the card', () => {
+    const out = dataReply('tại sao Hùng lại hạng A', st, { now: 0 });
+    expect(out).toContain('Hạng');
+    expect(out).toContain('admin');
+    expect(memberPhoto('tại sao Hùng lại hạng A', st)).toContain('/api/member-card?m=a');
+  });
+});

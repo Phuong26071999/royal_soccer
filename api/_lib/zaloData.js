@@ -146,6 +146,7 @@ const TOPICS = {
   balance: /\b(con (du |lai )?(bao nhieu|may)|so du|du quy|con quy|no quy|tien quy|quy cua|tai khoan|dong (bao nhieu|may)|da dong (bao nhieu|may))\b/,
   paid: /\b(dong|nop)\b.*\b(chua|roi|khong|ko)\b|\bchua (dong|nop)\b|\bda (dong|nop)\b/,
   next: /\b(co (di|tham gia|da|ten)|di (khong|ko|k)|tham gia|diem danh|tran (toi|tiep theo|sap toi|ke tiep|nay)|toi nay|cuoi tuan)\b/,
+  tier: /\b(tai sao|vi sao|sao lai|why)\b.*\b(hang|tier)\b|\b(hang|tier)\b.*\b(tai sao|vi sao)\b/,
   info: /\b(info|thong tin|chi tiet|ho so|the cau thu|profile|ra sao|the nao|nhu nao|thanh tich|chi so|so ao|ao so|dang cap|xep hang)\b/,
 };
 const topicsOf = (input) => Object.keys(TOPICS).filter((key) => TOPICS[key].test(input));
@@ -188,13 +189,14 @@ function memberAnswer(state, query, now, senderName) {
     return `Mình chưa nhận ra bạn trong danh sách thành viên (tên Zalo “${senderName || '?'}” khác tên trên web). Bạn hỏi kiểu “Hùng đóng quỹ chưa” để mình tra theo tên nha.`;
   }
   const { member, topics } = query;
-  const all = topics.includes('info');
+  const all = topics.includes('info') || topics.includes('tier');
   const want = (t) => all || topics.includes(t);
   const lines = [`👤 ${member.name}${member.number != null ? ` — áo số ${member.number}` : ''}`];
 
   if (all) {
     const tier = ({ 5: 'S · Xuất sắc', 4: 'A · Khá', 3: 'B · Trung bình', 2: 'C · Đang lên', 1: 'D · Mới chơi' })[member.tier];
     if (tier) lines.push(`🎖️ Hạng ${tier}`);
+    if (topics.includes('tier')) lines.push('ℹ️ Hạng do admin đội chấm tay theo trình độ (S/A/B/C/D), không tự tính từ số bàn. Muốn đổi thì nhờ admin sửa trong hồ sơ thành viên.');
   }
   if (want('goals')) {
     const goalsOf = (m) => careerOf(state, m).goals;
@@ -540,7 +542,7 @@ function dataReply(raw, state, options = {}) {
 function memberPhoto(raw, state, senderName) {
   if (!state || !Array.isArray(state.members)) return '';
   const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName);
-  return q && q.member && q.topics.includes('info') ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
+  return q && q.member && (q.topics.includes('info') || q.topics.includes('tier')) ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
 }
 
 /** Leaderboard picture for a ranking question ("ranking top goals", "top assists"): /api/ranking?t=..., '' when nobody has a count yet. */

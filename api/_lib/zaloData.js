@@ -251,6 +251,12 @@ const findVenue = (state, input) => knownVenues(state).find((v) => {
 
 // ---- intents; each returns text, or null when it does not apply ----
 
+/** The member a question is about: shirt number ("David số 30") first, else the one member named. */
+function memberOf(state, input) {
+  const num = /\bso (\d{1,3})\b/.exec(input);
+  return (num && state.members.find((m) => String(m.number) === num[1])) || findMember(state, input);
+}
+
 const INTENTS = [
   {
     id: 'memberDetail',
@@ -403,6 +409,25 @@ const INTENTS = [
       const names = participants(m).map((id) => nameOf(state, id)).filter(Boolean);
       if (!names.length) return `Trận ${whenText(m.date)} chưa có ai điểm danh. Vào website để chọn người tham gia nha ✅`;
       return `✅ ĐIỂM DANH ${whenText(m.date)}\n${names.length} người: ${names.join(', ')}\n${names.length >= 10 ? 'Đủ quân số rồi, ra sân thôi! ⚽' : `Hiện ${names.length} người, ai đi thêm báo admin nha.`}`;
+    },
+  },
+  {
+    // "David số 30 trận gần nhất": how that member did in the latest match they played
+    id: 'memberLastMatch',
+    test: (i, { state }) => has(i, /\b(tran|da) (gan nhat|vua roi|vua qua|gan day|truoc)\b/) && Boolean(memberOf(state, i)),
+    run: ({ state, input, now }) => {
+      const me = memberOf(state, input);
+      const m = split(state, now).past.find((x) => participants(x).includes(me.id));
+      if (!m) return `${me.name} chưa có trận nào đã đá trên website nha 🙌`;
+      const team = (m.teams || []).findIndex((ids) => ids.includes(me.id));
+      const st = (m.stats || {})[me.id] || {};
+      return [
+        `⚽ ${me.name}${me.number != null ? ` (số ${me.number})` : ''} — trận gần nhất: ${whenText(m.date)}`,
+        m.location ? `🏟️ ${m.location}` : null,
+        team >= 0 ? `👕 Đội ${team + 1}` : null,
+        m.score ? `🔢 Tỉ số: ${m.score}` : null,
+        `🥅 ${st.g || 0} bàn · 🅰️ ${st.a || 0} kiến tạo${m.mvp === me.id ? ' · 👑 MVP trận này' : ''}`,
+      ].filter(Boolean).join('\n');
     },
   },
   {

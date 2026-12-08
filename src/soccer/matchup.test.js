@@ -68,3 +68,21 @@ describe('"đội 2 hợp với David số 30 hơn hả"', () => {
     expect(out).toMatch(/Đúng rồi|Chưa chắc/);
   });
 });
+
+describe('"David số 30 trận gần nhất"', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'e', name: 'David', number: 30, tier: 5 }, { id: 'f', name: 'David', number: 7, tier: 1 }],
+    matches: [
+      { id: 'm1', date: '2020-01-01T18:00', location: 'Sân A', teams: [['e'], ['f']], score: '3-2', stats: { e: { g: 2, a: 1 } }, mvp: 'e' },
+      { id: 'm2', date: '2020-02-01T18:00', location: 'Sân B', teams: [['f'], []], stats: {} },
+    ],
+  };
+  it('reports the latest match that member played', () => {
+    const out = dataReply('David số 30 trận gần nhất', st, { now: Date.parse('2021-01-01T00:00:00Z') });
+    expect(out).toContain('Sân A');
+    expect(out).toContain('2 bàn');
+    expect(out).toContain('MVP');
+    expect(out).toContain('Đội 1');
+  });
+});

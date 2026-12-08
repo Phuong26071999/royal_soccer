@@ -134,7 +134,7 @@ describe('Gemini without search (Gemini API mocked, no real Zalo or network)', (
 });
 
 describe('time-sensitive questions: search under a daily budget, never a guess', () => {
-  const base = { GEMINI_API_KEY: 'SECRET-KEY', GEMINI_SEARCH_ENABLED: 'true', GEMINI_SEARCH_DAILY_LIMIT: '30' };
+  const base = { GEMINI_API_KEY: 'SECRET-KEY', GEMINI_SEARCH_ENABLED: 'true', GEMINI_SEARCH_DAILY_LIMIT: '30', GEMINI_SEARCH_MODEL: 'gemini-2.5-flash-lite' };
   const call = (text, over = {}) => aiReply(text, { env: base, chatId: 'g', userId: 'u', limit: allow, ...over });
   const NOW = Date.UTC(2026, 10, 27, 7, 5); // 14:05 on 27/11/2026 in Vietnam
   beforeEach(() => { resetMemoryContext(); resetMemoryRateLimit(); jest.spyOn(console, 'error').mockImplementation(() => {}); });
@@ -301,5 +301,40 @@ describe('wider search: people and events', () => {
   });
   it('plain knowledge and questions about the bot are not', () => {
     ['bạn là ai', 'thủ đô của Pháp là gì', 'giải thích đệ quy'].forEach((q) => expect(classify(q)).toBe('AI_ONLY'));
+  });
+});
+
+describe('free search: news headlines + a plain Gemini summary', () => {
+  const { aiReply } = require('../../api/_lib/zaloAi');
+  const { searchQuery, parseFeed } = require('../../api/_lib/zaloNews');
+  const rss = '<rss><channel><item><title>Vụ kiện của A tại Mỹ - Báo X</title><link>https://news.google.com/rss/articles/abc</link><pubDate>Tue, 07 Jul 2026 07:00:00 GMT</pubDate><source url="https://x.vn">Báo X</source></item></channel></rss>';
+  const env = { GEMINI_API_KEY: 'SECRET-KEY', GEMINI_SEARCH_ENABLED: 'true' }; // no GEMINI_SEARCH_MODEL -> the free route
+  const gemini = (text) => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) });
+
+  it('builds the search words and reads the feed', () => {
+    expect(searchQuery('Drama gần nhất của Đàm Vĩnh Hưng?')).toBe('Drama của Đàm Vĩnh Hưng');
+    expect(parseFeed(rss)).toEqual([{ title: 'Vụ kiện của A tại Mỹ', source: 'Báo X', link: 'https://news.google.com/rss/articles/abc', date: 'Tue, 07 Jul 2026 07:00:00 GMT' }]);
+  });
+
+  it('answers from the headlines, with a timestamp and links; Google Search is not used', async () => {
+    const calls = [];
+    const fetchImpl = jest.fn(async (url, init) => {
+      calls.push(String(url));
+      if (String(url).includes('news.google.com')) return { ok: true, text: async () => rss };
+      expect(JSON.parse(init.body).tools).toBeUndefined();
+      return gemini('Gần nhất là vụ kiện tại Mỹ (7/2026).');
+    });
+    const out = await aiReply('Drama gần nhất của A?', { env, fetchImpl, now: 1e12, limit: async () => ({ allowed: true }) });
+    expect(out).toContain('vụ kiện tại Mỹ');
+    expect(out).toContain('🕒 Tra cứu lúc');
+    expect(out).toContain('🔗 Báo X: https://news.google.com/rss/articles/abc');
+    expect(calls.some((u) => u.includes('news.google.com'))).toBe(true);
+  });
+
+  it('no headlines: says so instead of guessing, and does not call Gemini', async () => {
+    const fetchImpl = jest.fn(async () => ({ ok: true, text: async () => '<rss><channel></channel></rss>' }));
+    const out = await aiReply('Drama gần nhất của A?', { env, fetchImpl, now: 1e12, limit: async () => ({ allowed: true }) });
+    expect(out).toContain('không dám trả lời');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

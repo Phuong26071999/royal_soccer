@@ -7,6 +7,7 @@
  */
 
 const fs = require('fs');
+const { crestHref } = require('./crests');
 const path = require('path');
 
 const TEAM_SIZE = 5;
@@ -58,11 +59,10 @@ function whenText(date) {
 
 /** team = { name, members: [{ name, number, tier }] }: the first TEAM_SIZE are starters, the rest are subs. */
 function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '', teams, background = null }) {
-  const starterRows = Math.max(...teams.map((t) => Math.min(TEAM_SIZE, t.members.length)), 1);
-  const subRows = Math.max(...teams.map((t) => Math.max(0, t.members.length - TEAM_SIZE)), 0);
+  const rows = Math.max(...teams.map((t) => t.members.length), 1);
   const top = 330;
   const rowH = 84;
-  const H = top + 90 + starterRows * rowH + (subRows ? 22 + subRows * 66 : 0) + 70;
+  const H = top + 90 + rows * rowH + 70;
   const colW = 480;
   const xs = [48, W - 48 - colW];
   const accents = ['#c6f432', '#f2f5f2'];
@@ -84,17 +84,13 @@ function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', subtitle = '
 
   const column = (t, i) => {
     const x = xs[i];
-    const first = t.members.slice(0, TEAM_SIZE);
-    const gk = first[GK_INDEX];
-    const starters = gk ? [gk, ...first.filter((m) => m !== gk).sort(byTier)] : first;
-    const subs = t.members.slice(TEAM_SIZE).sort(byTier);
+    // one list, no starters/subs split: the goalkeeper first, everyone else by tier
+    const gk = t.members[GK_INDEX];
+    const list = gk ? [gk, ...t.members.filter((m) => m !== gk).sort(byTier)] : [...t.members].sort(byTier);
     let y = top + 70;
     let out = `<text x="${x}" y="${top + 38}" font-size="64" fill="${accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
-    starters.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
-    if (subs.length) {
-      y += 22;
-      subs.forEach((m) => { out += row(m, x, y, true); y += 66; });
-    }
+    if (t.logo) out += `<image href="${t.logo}" x="${x + colW - 72}" y="${top - 22}" width="72" height="72" preserveAspectRatio="xMidYMid meet"/>`;
+    list.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
     return out;
   };
 
@@ -140,6 +136,8 @@ function lineupOf(state, match) {
     name: `Đội ${i + 1}`,
     members: ids.map((id) => byId.get(id)).filter(Boolean).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
   }));
+  const poster = state.poster || {};
+  teams.forEach((t, i) => { t.logo = crestHref(poster[`logo${i + 1}`]); });
   return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', subtitle: [whenText(match.date), match.location].filter(Boolean).join(' · '), teams };
 }
 

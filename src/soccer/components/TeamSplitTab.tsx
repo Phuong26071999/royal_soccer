@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Member, SoccerState } from '../types';
+import { Member, PosterStyle, SoccerState } from '../types';
 import { shuffle, splitTeams, tierCounts } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
 import { POSTER_BGS } from '../posterBg';
 import Avatar from './Avatar';
+import { CLUBS } from '../clubs';
 import { renderLineupSheet } from '../lineupSheet';
 
 interface Props {
@@ -14,8 +15,12 @@ interface Props {
   onSaveHistory: (teams: string[][]) => void;
   /** Match opened from its card ("Chia đội"): its lineup/attendance seeds the split and it is preselected for saving. */
   focusMatchId?: string;
+  /** Saves the poster look (background + team logos) so the Zalo picture matches. */
+  onPosterStyle: (style: PosterStyle) => void;
 }
 
+/** Local copy of a club's crest (a canvas can't use the hot-linked ones). */
+const crestSrc = (clubId: string) => CLUBS.find((c) => c.id === clubId)?.crest.replace('https://crests.football-data.org/', '/crests/');
 const TEAM_SIZE = 5; // 5v5 pitch
 const GK_SLOT = 4;   // pitch slot 'TM': the goalkeeper
 // Formation 1-2-2, strongest players first: [depth from own goal %, lateral %] + label. Overflow (>5) lines up at the back.
@@ -73,7 +78,7 @@ const Jersey = ({ number, id }: { number: number | null; id: string }) => (
   </svg>
 );
 
-const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatchId }: Props) => {
+const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatchId, onPosterStyle }: Props) => {
   const [matchId, setMatchId] = useState(() => defaultMatchId(state, focusMatchId));
   const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state, matchId));
   const pickMatch = (id: string) => { setMatchId(id); setZones(initialZones(state, id)); setSlots(initialSlots(state, id)); setSelected(null); };
@@ -94,8 +99,14 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   useEffect(() => () => stopShuffle.current(), []);
   const pitchRef = useRef<HTMLDivElement>(null);
   const [poster, setPoster] = useState(false);
-  const [posterBg, setPosterBg] = useState('');
-  const [logos, setLogos] = useState<{ team1: string; team2: string }>({ team1: '', team2: '' });
+  const [posterBg, setPosterBg] = useState(state.poster?.bg || '');
+  const [logos, setLogos] = useState<{ team1: string; team2: string }>({ team1: state.poster?.logo1 || '', team2: state.poster?.logo2 || '' });
+  // every change of the look is kept on the site (admins), so the Zalo bot draws the same picture
+  const setLook = (bg: string, next: { team1: string; team2: string }) => {
+    setPosterBg(bg);
+    setLogos(next);
+    if (isAdmin) onPosterStyle({ bg, logo1: next.team1, logo2: next.team2 });
+  };
   const [posterMsg, setPosterMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [posterBusy, setPosterBusy] = useState(false);
 
@@ -107,7 +118,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     subtitle: posterInfo, bg: posterBg,
     teams: (['team1', 'team2'] as const).map((z) => ({
       name: ZONE_LABEL[z],
-      logo: logos[z] || undefined,
+      logo: crestSrc(logos[z]),
       members: squad(z).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
     })),
   }, type);
@@ -532,22 +543,17 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
             <button type="button" className="sc-close" onClick={() => setPoster(false)} aria-label="Đóng"><i className="bx bx-x"></i></button>
             <div className="sc-poster-tools">
               <label className="sc-select"><span>Nền</span>
-                <select value={posterBg} onChange={(e) => setPosterBg(e.target.value)}>
+                <select value={posterBg} onChange={(e) => setLook(e.target.value, logos)}>
                   <option value="">Màu xanh sân cỏ</option>
                   {POSTER_BGS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
                 </select>
               </label>
               {(['team1', 'team2'] as const).map((z) => (
-                <label className="sc-btn ghost sc-logo-pick" key={z}>
-                  <i className="bx bx-image-add" aria-hidden="true"></i>Logo {z === "team1" ? 1 : 2}{logos[z] ? ' ✓' : ''}
-                  <input type="file" accept="image/*" hidden onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = '';
-                    if (!f) return;
-                    const r = new FileReader();
-                    r.onload = () => setLogos((cur) => ({ ...cur, [z]: String(r.result) }));
-                    r.readAsDataURL(f);
-                  }} />
+                <label className="sc-select" key={z}><span>{ZONE_LABEL[z]}</span>
+                  <select value={logos[z]} onChange={(e) => setLook(posterBg, { ...logos, [z]: e.target.value })}>
+                    <option value="">Không</option>
+                    {CLUBS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
                 </label>
               ))}
             </div>

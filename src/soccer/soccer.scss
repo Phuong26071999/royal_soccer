@@ -1822,3 +1822,6 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-slot.over-slot i, .sc-token.over-slot { border-color: $accent; box-shadow: 0 0 1.4rem $accent; background: rgba(var(--sc-accent-rgb), .25); }
 .sc-slot.gk i::before { content: 'GK'; }
 .sc-tokens .sc-token.gk::after { content: 'GK'; position: absolute; top: -.2rem; right: .6rem; z-index: 3; font-family: $display; font-weight: 700; font-size: 1.1rem; letter-spacing: .06em; padding: 0 .5rem; border-radius: .4rem; background: $accent; color: #0b1a14; }
+
+.sc-poster-tools .sc-select > span { white-space: nowrap; }
+.sc-lineup-btn { align-self: flex-start; margin: .4rem 0; }

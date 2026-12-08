@@ -459,6 +459,7 @@ const SoccerPage = () => {
             focusMatchId={splitFocus || undefined}
             state={data}
             isAdmin={canEdit}
+            onPosterStyle={(poster) => update((s) => ({ ...s, poster }))}
             onSaveToMatch={(matchId, teams) => {
               update((s) => ({
                 ...s,

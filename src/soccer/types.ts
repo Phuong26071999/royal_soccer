@@ -136,7 +136,11 @@ export interface SoccerState {
   /** YouTube links of the sessions, saved by day. */
   videos: VideoItem[];
   matches: Match[];
+  /** Look of the lineup picture (web poster + Zalo bot): background id ('' = plain green) and a club id per team ('' = none). */
+  poster?: PosterStyle;
 }
+
+export interface PosterStyle { bg: string; logo1: string; logo2: string }
 
 export interface Venue {
   id: string;

@@ -1,3 +1,4 @@
+import LineupDialog from './LineupDialog';
 import React, { useState } from 'react';
 import { Match, SoccerState, Venue } from '../types';
 import { formatMatchDate, formatMoney, matchCostTotal, matchShare, matchStatOf, participantsOf, randomId, videosOfMatch } from '../utils';
@@ -289,6 +290,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
   const [editing, setEditing] = useState(false);
   const [mvpOpen, setMvpOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [lineupOpen, setLineupOpen] = useState(false);
   const [remind, setRemind] = useState<{ status: 'idle' | 'sending' | 'ok' | 'error'; text?: string }>({ status: 'idle' });
   const venue = allVenues(state).find((v) => v.id === match.venueId);
   const roadmapVenue = venue || allVenues(state).find((v) => v.name === match.location);
@@ -382,6 +384,11 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           ))}
         </div>
       )}
+      {match.teams.length === 2 && match.teams.some((t) => t.length) && (
+        <button type="button" className="sc-btn ghost small sc-lineup-btn" onClick={() => setLineupOpen(true)}>
+          <i className="bx bx-image" aria-hidden="true"></i>Xem đội hình
+        </button>
+      )}
       <StatsPanel match={match} state={state} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (
@@ -405,6 +412,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
           </button>
         </div>
       )}
+      {lineupOpen && <LineupDialog match={match} state={state} onClose={() => setLineupOpen(false)} />}
       {statsOpen && <StatsDialog match={match} state={state} onUpdate={onUpdate} onClose={() => setStatsOpen(false)} />}
       {mvpOpen && <MvpDialog match={match} state={state} onClose={() => setMvpOpen(false)}
         onPick={(id) => { const { mvp: _old, ...rest } = match; onUpdate(id ? { ...rest, mvp: id } : rest); setMvpOpen(false); }} />}

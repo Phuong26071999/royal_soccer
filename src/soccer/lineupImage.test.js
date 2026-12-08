@@ -34,6 +34,21 @@ describe('lineup picture', () => {
   });
 });
 
+describe('poster style saved on the site', () => {
+  const { validateState } = require('../../api/_lib/soccerStore');
+  it('draws the saved team logos on the sheet', () => {
+    const withLogos = lineupOf({ ...state, poster: { bg: '', logo1: 'barcelona', logo2: '' } }, state.matches[1]);
+    expect(withLogos.teams[0].logo).toMatch(/^data:image\/png;base64,/);
+    expect(withLogos.teams[1].logo).toBe('');
+    expect(buildLineupSvg(withLogos)).toContain('<image href="data:image/png');
+  });
+  it('keeps the poster look when the state is saved, and rejects junk', () => {
+    const base = { members: [], funds: [], matches: [], venues: [], videos: [] };
+    expect(validateState({ ...base, poster: { bg: 'shards-navy', logo1: 'psg', logo2: '' } }).poster).toEqual({ bg: 'shards-navy', logo1: 'psg', logo2: '' });
+    expect(() => validateState({ ...base, poster: { bg: '../x', logo1: '', logo2: '' } })).toThrow();
+  });
+});
+
 describe('"show đội hình" on the bot', () => {
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });

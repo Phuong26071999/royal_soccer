@@ -4,7 +4,6 @@ import { bgById, bgUrl } from './posterBg';
 export interface SheetTeam { name: string; logo?: string; members: { name: string; number: number | null; tier: number }[] }
 export interface SheetData { title?: string; tag?: string; subtitle?: string; teams: SheetTeam[]; bg?: string }
 
-const TEAM_SIZE = 5;
 const byTier = (a: { tier: number }, b: { tier: number }) => (b.tier || 0) - (a.tier || 0);
 const GK_INDEX = 4;   // the 5th starter stands in goal (same slot as the pitch)
 const W = 1080;
@@ -44,11 +43,10 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
 
   const brand = await loadImage('/bg/xsofts.png');
   const logos = await Promise.all(teams.map((t) => (t.logo ? loadImage(t.logo) : Promise.resolve(null))));
-  const starterRows = Math.max(...teams.map((t) => Math.min(TEAM_SIZE, t.members.length)), 1);
-  const subRows = Math.max(...teams.map((t) => Math.max(0, t.members.length - TEAM_SIZE)), 0);
+  const rows = Math.max(...teams.map((t) => t.members.length), 1);
   const top = 330;
   const rowH = 84;
-  const H = top + 90 + starterRows * rowH + (subRows ? 22 + subRows * 66 : 0) + 70;
+  const H = top + 90 + rows * rowH + 70;
   const colW = 480;
   const xs = [48, W - 48 - colW];
 
@@ -159,15 +157,10 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
       ctx.drawImage(logo, x + colW - logo.width * k, top + 38 - 60 + (72 - logo.height * k) / 2, logo.width * k, logo.height * k);
     }
     let y = top + 70;
-    const first = t.members.slice(0, TEAM_SIZE);
-    const gk = first[GK_INDEX];
-    const starters = gk ? [gk, ...first.filter((m) => m !== gk).sort(byTier)] : first;
-    starters.forEach((m, k) => { row(m, x, y, false, k === 0 && !!gk); y += rowH; });
-    const subs = t.members.slice(TEAM_SIZE).sort(byTier);
-    if (subs.length) {
-      y += 22;
-      subs.forEach((m) => { row(m, x, y, true); y += 66; });
-    }
+    // one list, no starters/subs split: the goalkeeper first, everyone else by tier
+    const gk = t.members[GK_INDEX];
+    const list = gk ? [gk, ...t.members.filter((m) => m !== gk).sort(byTier)] : [...t.members].sort(byTier);
+    list.forEach((m, k) => { row(m, x, y, false, k === 0 && !!gk); y += rowH; });
   });
 
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không tạo được ảnh.'))), type, 0.9));

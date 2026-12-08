@@ -3,7 +3,7 @@
   "functions": {
     "api/soccer.js": { "maxDuration": 10 },
     "api/zalo-webhook.js": { "maxDuration": 10 },
-    "api/lineup.js": { "maxDuration": 10, "includeFiles": "api/_lib/{fonts,bg}/**" }
+    "api/lineup.js": { "maxDuration": 10, "includeFiles": "api/_lib/{fonts,bg,crests}/**" }
   },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }

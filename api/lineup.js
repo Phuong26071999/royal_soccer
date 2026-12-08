@@ -14,7 +14,10 @@ async function handler(req, res) {
     const state = await loadState();
     const match = pickMatch(state, Date.now(), id);
     if (!match) return send(res, 404, { error: { code: 'not_found' } });
-    const jpg = renderJpg(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(backgroundKeyFor(match.id, params.get('bg'))) }));
+    // ?bg= previews another background; otherwise the style saved on the site, else one picked per match
+    const wanted = params.get('bg');
+    const bgKey = wanted ? backgroundKeyFor(match.id, wanted) : state.poster ? state.poster.bg : backgroundKeyFor(match.id);
+    const jpg = renderJpg(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(bgKey) }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpg.length));

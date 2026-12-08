@@ -275,7 +275,7 @@ function applyMemberPatch(existing, patch) {
 /** Returns a clean copy of the client's state or throws ValidationError. */
 function validateState(input) {
   if (!isObj(input)) fail('state must be an object');
-  const { members, funds, matches, venues = [], videos = [] } = migrateFunds(input);
+  const { members, funds, matches, venues = [], videos = [], poster } = migrateFunds(input);
 
   if (!Array.isArray(members) || members.length > LIMITS.members) fail('members must be an array');
   const memberIds = new Set();
@@ -328,7 +328,16 @@ function validateState(input) {
     };
   });
 
+  const slug = (v, field) => {
+    if (v === undefined || v === '') return '';
+    if (typeof v !== 'string' || !/^[a-z0-9-]{1,40}$/.test(v)) fail(`${field} is invalid`);
+    return v;
+  };
+  const cleanPoster = poster === undefined ? undefined
+    : (isObj(poster) ? { bg: slug(poster.bg, 'poster.bg'), logo1: slug(poster.logo1, 'poster.logo1'), logo2: slug(poster.logo2, 'poster.logo2') } : fail('poster is invalid'));
+
   return {
+    ...(cleanPoster ? { poster: cleanPoster } : {}),
     members: cleanMembers,
     funds: cleanFunds,
     venues: cleanVenues,

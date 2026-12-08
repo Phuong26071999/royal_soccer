@@ -173,9 +173,11 @@ export function resizeLogo(file: File, size = 192): Promise<string> {
 export const ratingOf = (m: { tier: number; goals: number }): number =>
   Math.min(99, 50 + (m.tier - 1) * 10 + Math.min(9, Math.floor(m.goals / 2)));
 
-/** Short display name for tight spots: "Phí Võ Quang Vinh" -> "Vinh Phí" (given name first); 1-2 words stay as written. */
+/** Short display name for tight spots: "Phí Võ Quang Vinh" -> "Vinh Phí" (given name first); names up to 12 characters stay as written. */
 export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
+  const full = name.trim();
+  if (full.length <= 12) return full;   // fits as written: "Anh Bảy Chọ" must not turn into "Chọ Anh"
+  const parts = full.split(/\s+/);
   return parts.length > 2 ? `${parts[parts.length - 1]} ${parts[0]}` : name.trim();
 }
 

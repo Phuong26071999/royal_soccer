@@ -24,3 +24,12 @@ describe('per-match goals and assists', () => {
     expect(() => validateState(base([member('an')], [match('m1', { an: { g: 500, a: 0 } })]))).toThrow();
   });
 });
+
+describe('shortName', () => {
+  const { shortName } = require('./utils');
+  test('short names stay as written, long ones put the given name first', () => {
+    expect(shortName('Anh Bảy Chọ')).toBe('Anh Bảy Chọ');
+    expect(shortName('Phí Võ Quang Vinh')).toBe('Vinh Phí');
+    expect(shortName('Cp Cường')).toBe('Cp Cường');
+  });
+});

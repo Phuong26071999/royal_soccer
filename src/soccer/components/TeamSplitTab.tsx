@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Member, SoccerState } from '../types';
 import { shuffle, splitTeams, tierCounts } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
-import Avatar, { ClubBackdrop } from './Avatar';
+import Avatar from './Avatar';
 import LineupPoster from './LineupPoster';
 import { renderPosterBlob } from '../posterImage';
 import { CLUBS } from '../clubs';
@@ -28,19 +28,23 @@ type Zone = 'team1' | 'team2' | 'sub1' | 'sub2' | 'bench' | 'absent';
 const ZONE_LABEL: Record<Zone, string> = { team1: 'Đội 1', team2: 'Đội 2', sub1: 'Dự bị Đội 1', sub2: 'Dự bị Đội 2', bench: 'Chưa xếp', absent: 'Vắng' };
 const isUpcoming = (date: string) => new Date(date).getTime() >= Date.now() - 3 * 3600 * 1000;
 
-/** Starts from the chosen (or next) match: its saved lineup, else who is marked as attending (the others sit out). */
-function initialZones(state: SoccerState, focusMatchId?: string): Record<string, Zone> {
-  const next = state.matches.find((m) => m.id === focusMatchId)
-    || state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0];
+/** The chosen match's lineup: its saved teams, and anyone not marked as attending sits out. */
+function initialZones(state: SoccerState, matchId?: string): Record<string, Zone> {
+  const match = state.matches.find((m) => m.id === matchId);
   const zones: Record<string, Zone> = {};
-  if (next && next.teams.length === 2) {
-    next.teams[0].forEach((id) => { zones[id] = 'team1'; });
-    next.teams[1].forEach((id) => { zones[id] = 'team2'; });
-  } else if (next && focusMatchId && next.attendees) {
-    state.members.forEach((m) => { if (!next.attendees!.includes(m.id)) zones[m.id] = 'absent'; });
+  if (!match) return zones;
+  if (match.attendees) state.members.forEach((m) => { if (!match.attendees!.includes(m.id)) zones[m.id] = 'absent'; });
+  if (match.teams.length === 2) {
+    // saved teams list starters first, then subs
+    match.teams[0].forEach((id, i) => { zones[id] = i < TEAM_SIZE ? 'team1' : 'sub1'; });
+    match.teams[1].forEach((id, i) => { zones[id] = i < TEAM_SIZE ? 'team2' : 'sub2'; });
   }
   return zones;
 }
+
+/** Match the tab opens on: the one asked for, else the next upcoming. */
+const defaultMatchId = (state: SoccerState, focus?: string) =>
+  focus || state.matches.filter((m) => isUpcoming(m.date)).sort((a, b) => a.date.localeCompare(b.date))[0]?.id || '';
 
 const SKIN = ['#f1c9a5', '#e0ac82', '#c68a63', '#8d5a3b'];
 const skinOf = (id: string) => SKIN[Array.from(id).reduce((h, c) => h + c.charCodeAt(0), 0) % SKIN.length];
@@ -62,12 +66,13 @@ const Jersey = ({ number, id }: { number: number | null; id: string }) => (
 );
 
 const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatchId }: Props) => {
-  const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state, focusMatchId));
+  const [matchId, setMatchId] = useState(() => defaultMatchId(state, focusMatchId));
+  const [zones, setZones] = useState<Record<string, Zone>>(() => initialZones(state, matchId));
+  const pickMatch = (id: string) => { setMatchId(id); setZones(initialZones(state, id)); setSelected(null); };
   const [selected, setSelected] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overZone, setOverZone] = useState<Zone | null>(null);
   const [copied, setCopied] = useState(false);
-  const [matchId, setMatchId] = useState(focusMatchId || '');
   const ghostRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; x: number; y: number; active: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -315,7 +320,7 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       }}>
       <span className="sc-grip" aria-hidden="true"><i className="bx bx-grid-vertical"></i></span>
       {variant === 'token'
-        ? <span className="sc-token-avatar sc-figure"><ClubBackdrop club={m.club} logo={m.clubLogo} /><Avatar member={m} size={36} /><Jersey number={m.number} id={m.id} /></span>
+        ? <span className="sc-token-avatar sc-figure"><Avatar member={m} size={36} /><Jersey number={m.number} id={m.id} /></span>
         : <span className="sc-token-avatar"><Avatar member={m} size={30} /><span className={`sc-tier t${m.tier}`}>{TIERS[m.tier].label}</span></span>}
       <span className="sc-token-name">{shortName(m.name)}</span>
     </button>
@@ -385,15 +390,39 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   return (
     <section ref={sectionRef} aria-label="Chia đội" className="sc-split">
       <div className="sc-split-bar">
-        <div>
-          <h2 className="sc-h2">Chia đội</h2>
-          <p className="sc-muted">Kéo cầu thủ vào sân, hoặc bấm chọn một người rồi bấm khu vực muốn chuyển tới.</p>
-        </div>
+        <h2 className="sc-h2">Chia đội</h2>
+      </div>
+
+      <div className="sc-split-tools">
+        <label className="sc-select sc-split-match">
+          <select aria-label="Trận đấu" value={matchId} onChange={(e) => pickMatch(e.target.value)}>
+            <option value="">Chia tự do (không chọn trận)</option>
+            {upcoming.map((m) => <option key={m.id} value={m.id}>{formatMatchDate(m.date)} - {m.location}</option>)}
+          </select>
+        </label>
         <div className="sc-row-gap">
-          <button type="button" className="sc-btn" onClick={randomize} disabled={playing.length < 2 || shuffling}>
-            <i className={`bx bx-shuffle${shuffling ? ' bx-flashing' : ''}`} aria-hidden="true"></i>{shuffling ? 'Đang chia...' : 'Chia ngẫu nhiên'}
+          <button type="button" className="sc-btn icon" title="Chia ngẫu nhiên" aria-label="Chia ngẫu nhiên" onClick={randomize} disabled={playing.length < 2 || shuffling}>
+            <i className={`bx bx-shuffle${shuffling ? ' bx-flashing' : ''}`} aria-hidden="true"></i>
           </button>
-          <button type="button" className="sc-btn ghost" onClick={reset}><i className="bx bx-reset" aria-hidden="true"></i>Xếp lại</button>
+          <button type="button" className="sc-btn ghost icon" title="Xếp lại" aria-label="Xếp lại" onClick={reset}><i className="bx bx-reset" aria-hidden="true"></i></button>
+          <button type="button" className="sc-btn ghost icon" title="Poster đội hình" aria-label="Poster đội hình" onClick={() => { setPoster('team1'); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
+            <i className="bx bx-image-alt" aria-hidden="true"></i>
+          </button>
+          <button type="button" className="sc-btn ghost icon" title="Sao chép gửi nhóm" aria-label="Sao chép gửi nhóm" onClick={copy}>
+            <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} aria-hidden="true"></i>
+          </button>
+          {isAdmin && (
+            <button type="button" className="sc-btn ghost icon" title="Lưu vào lịch sử đấu" aria-label="Lưu vào lịch sử đấu" disabled={!byZone.team1.length || !byZone.team2.length}
+              onClick={() => onSaveHistory([squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
+              <i className="bx bx-history" aria-hidden="true"></i>
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className="sc-btn ghost icon" title={matchId ? 'Lưu đội hình vào trận' : 'Chọn trận để lưu đội hình'} aria-label="Lưu đội hình vào trận" disabled={!matchId || !byZone.team1.length || !byZone.team2.length}
+              onClick={() => onSaveToMatch(matchId, [squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
+              <i className="bx bx-save" aria-hidden="true"></i>
+            </button>
+          )}
         </div>
       </div>
 
@@ -419,36 +448,6 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
       <div className="sc-sidelines">
         {sideline('bench', 'bx-list-ul', 'Mọi người đã có đội')}
         {sideline('absent', 'bx-user-x', 'Kéo người không đi đá vào đây')}
-      </div>
-
-      <div className="sc-split-actions">
-        <button type="button" className="sc-btn ghost" onClick={() => { setPoster('team1'); setPosterMsg(null); }} disabled={!byZone.team1.length && !byZone.team2.length}>
-          <i className="bx bx-image-alt" aria-hidden="true"></i>Poster đội hình
-        </button>
-        <button type="button" className="sc-btn ghost" onClick={copy}>
-          <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} aria-hidden="true"></i>{copied ? 'Đã sao chép' : 'Sao chép gửi nhóm'}
-        </button>
-        {isAdmin && (
-          <button type="button" className="sc-btn ghost" disabled={!byZone.team1.length || !byZone.team2.length}
-            onClick={() => onSaveHistory([squad('team1'), squad('team2')].map((t) => t.map((m) => m.id)))}>
-            <i className="bx bx-history" aria-hidden="true"></i>Lưu vào lịch sử đấu
-          </button>
-        )}
-        {isAdmin && (upcoming.length ? (
-          <div className="sc-save-match">
-            <label className="sc-select">
-              <span>Lưu vào trận</span>
-              <select value={matchId} onChange={(e) => setMatchId(e.target.value)}>
-                <option value="">Chọn trận sắp đá</option>
-                {upcoming.map((m) => <option key={m.id} value={m.id}>{formatMatchDate(m.date)} - {m.location}</option>)}
-              </select>
-            </label>
-            <button type="button" className="sc-btn" disabled={!matchId || !byZone.team1.length || !byZone.team2.length}
-              onClick={() => { onSaveToMatch(matchId, [byZone.team1.map((m) => m.id), byZone.team2.map((m) => m.id)]); setMatchId(''); }}>
-              Lưu đội hình
-            </button>
-          </div>
-        ) : <small className="sc-muted">Tạo trận ở tab Lịch đá để lưu đội hình.</small>)}
       </div>
 
       {poster && (

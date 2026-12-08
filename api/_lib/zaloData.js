@@ -382,12 +382,15 @@ const INTENTS = [
   },
   {
     id: 'scorers',
-    test: (i) => has(i, /\b(vua pha luoi|top ghi ban|ai ghi nhieu|ghi nhieu nhat|top scorer|dan dau|bang xep hang|xep hang ghi ban|ai nhieu ban nhat|da hay nhat|da gioi nhat|xuat sac nhat|mvp|ai da hay|ai da gioi)\b/),
-    run: ({ state }) => {
-      const top = [...state.members].filter((m) => m.goals > 0).sort((a, b) => b.goals - a.goals).slice(0, 5);
-      if (!top.length) return 'Chưa ai ghi bàn trên bảng vua phá lưới cả 😄 Admin cập nhật bàn thắng trong chi tiết thành viên nha.';
-      const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
-      return `🏆 VUA PHÁ LƯỚI\n${top.map((m, i) => `${medals[i]} ${m.name} — ${m.goals} bàn`).join('\n')}`;
+    test: (i) => has(i, /\b(vua pha luoi|top ghi ban|ai ghi nhieu|ghi nhieu nhat|top scorers?|dan dau|bang xep hang|xep hang ghi ban|ai nhieu ban nhat|da hay nhat|da gioi nhat|xuat sac nhat|mvp|ai da hay|ai da gioi|ranking|top goals?|top ban thang|bxh|leaderboard|top assists?|top kien tao|xep hang kien tao)\b/),
+    run: ({ state, input }) => {
+      // goals and assists count the hand-entered base plus every match, like the site
+      const assists = /\b(assists?|kien tao)\b/.test(input);
+      const value = (m) => (assists ? careerOf(state, m).assists : careerOf(state, m).goals);
+      const top = [...state.members].filter((m) => value(m) > 0).sort((a, b) => value(b) - value(a) || a.name.localeCompare(b.name, 'vi')).slice(0, 10);
+      if (!top.length) return `Chưa ai có ${assists ? 'kiến tạo' : 'bàn thắng'} trên bảng xếp hạng cả 😄 Admin cập nhật số liệu trận hoặc chi tiết thành viên nha.`;
+      const medals = ['🥇', '🥈', '🥉'];
+      return `${assists ? '🅰️ TOP KIẾN TẠO' : '🏆 TOP GHI BÀN'}\n${top.map((m, i) => `${medals[i] || `${i + 1}.`} ${m.name} — ${value(m)} ${assists ? 'kiến tạo' : 'bàn'}`).join('\n')}`;
     },
   },
   {
@@ -470,7 +473,7 @@ const INTENTS = [
       const { upcoming, past } = split(state, now);
       const funds = state.funds.filter((f) => f.status === 'open').map(fundTotals);
       const left = funds.reduce((sum, t) => sum + t.balance, 0);
-      const top = [...state.members].sort((a, b) => b.goals - a.goals)[0];
+      const top = [...state.members].map((m) => ({ name: m.name, goals: careerOf(state, m).goals })).sort((a, b) => b.goals - a.goals)[0];
       return [
         '📊 TỔNG QUAN NHÓM',
         `👥 ${state.members.length} thành viên`,

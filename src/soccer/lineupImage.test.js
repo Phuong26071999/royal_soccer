@@ -160,3 +160,25 @@ describe('random GIF on the bot', () => {
     expect(out.text).toContain('Từ từ');
   });
 });
+
+describe('"ranking top goals" on the bot', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const people = [
+    { id: 'a', name: 'An', tier: 3, goals: 2, assists: 0, avatar: '' },
+    { id: 'b', name: 'Bình', tier: 3, goals: 0, assists: 5, avatar: '' },
+    { id: 'c', name: 'Cường', tier: 3, goals: 0, avatar: '' },
+  ];
+  const st = { members: people, funds: [], matches: [{ id: 'm', date: '2020-01-01T18:00', location: 'X', teams: [['a', 'b', 'c'], []], stats: { c: { g: 4, a: 1 }, a: { g: 1, a: 0 } } }] };
+  it('ranks goals (base + matches) best first', () => {
+    const out = dataReply('ranking top goals', st, { now: 0 });
+    expect(out).toContain('TOP GHI BÀN');
+    expect(out.indexOf('Cường — 4 bàn')).toBeGreaterThan(-1);
+    expect(out.indexOf('🥇 Cường — 4 bàn')).toBeLessThan(out.indexOf('🥈 An — 3 bàn'));
+    expect(out).not.toContain('Bình');
+  });
+  it('also ranks assists', () => {
+    const out = dataReply('top assists', st, { now: 0 });
+    expect(out).toContain('TOP KIẾN TẠO');
+    expect(out).toContain('🥇 Bình — 5 kiến tạo');
+  });
+});

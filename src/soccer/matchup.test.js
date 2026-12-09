@@ -107,6 +107,8 @@ describe('random pick for the rice run', () => {
   it('recognises and picks 2-3 distinct members', () => {
     expect(pickIntent('Chọn ra 2 hoặc 3 người trong team đi lấy cơm')).toBe(true);
     expect(pickIntent('lấy cơm')).toBe(true);
+    expect(pickIntent('lấy nước')).toBe(true);
+    expect(pickAnswer(state, 'lấy nước', 0, () => 0)).toContain('lấy nước');
     expect(pickIntent('ai đi lấy cơm đây')).toBe(true);
     expect(pickIntent('trận tới khi nào')).toBe(false);
     const out = pickAnswer(state, 'Chọn ra 2 hoặc 3 người trong team đi lấy cơm', 0, () => 0);

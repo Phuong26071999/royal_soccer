@@ -110,7 +110,7 @@ ${ending}`;
 /** "Chọn ra 2 hoặc 3 người trong team đi lấy cơm": pick random members from the whole member list. */
 const pickIntent = (body) => {
   const t = norm(body);
-  return (/\b(chon|random|boc|bat|rut|cu)\b/.test(t) && /\b\d+( hoac \d+)? nguoi\b/.test(t)) || /\b(lay com|mua com|di mua com|dat com)\b/.test(t);
+  return (/\b(chon|random|boc|bat|rut|cu)\b/.test(t) && /\b\d+( hoac \d+)? nguoi\b/.test(t)) || /\b(lay com|mua com|di mua com|dat com|lay nuoc|mua nuoc|di mua nuoc)\b/.test(t);
 };
 
 function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
@@ -124,7 +124,7 @@ function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
   const left = [...pool];
   const picked = [];
   while (picked.length < n) picked.push(left.splice(Math.floor(rand() * left.length), 1)[0]);
-  const task = /\b(lay com|mua com|di mua|dat com)\b/.test(t) ? 'đi lấy cơm 🍚' : 'được chọn 🎲';
+  const task = /\b(lay nuoc|mua nuoc|di mua nuoc)\b/.test(t) ? 'đi lấy nước 🥤' : /\b(lay com|mua com|di mua|dat com)\b/.test(t) ? 'đi lấy cơm 🍚' : 'được chọn 🎲';
   return `🎲 Bốc ngẫu nhiên ${n}/${pool.length} người: ${picked.map((m) => m.name).join(', ')} ${task}`;
 }
 

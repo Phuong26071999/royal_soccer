@@ -101,3 +101,17 @@ describe('why is X tier A', () => {
     expect(memberPhoto('tại sao Hùng lại hạng A', st)).toContain('/api/member-card?m=a');
   });
 });
+
+describe('random pick for the rice run', () => {
+  const { pickIntent, pickAnswer } = require('../../api/_lib/zaloMatchup');
+  it('recognises and picks 2-3 distinct members', () => {
+    expect(pickIntent('Chọn ra 2 hoặc 3 người trong team đi lấy cơm')).toBe(true);
+    expect(pickIntent('lấy cơm')).toBe(true);
+    expect(pickIntent('ai đi lấy cơm đây')).toBe(true);
+    expect(pickIntent('trận tới khi nào')).toBe(false);
+    const out = pickAnswer(state, 'Chọn ra 2 hoặc 3 người trong team đi lấy cơm', 0, () => 0);
+    expect(out).toContain('2/4');
+    expect(out).toContain('lấy cơm');
+    expect(pickAnswer(state, 'chọn 3 người đi lấy cơm', 0, () => 0.5)).toContain('3/4');
+  });
+});

@@ -138,3 +138,17 @@ describe('pitch picture', () => {
     expect(jpg.slice(0, 2).toString('hex')).toBe('ffd8');
   });
 });
+
+describe('which team is Đội N', () => {
+  const { teamIntent, teamAnswer } = require('../../api/_lib/zaloMatchup');
+  it('lists the members of the numbered team', () => {
+    expect(teamIntent('đội 2 là đội nào')).toBe(true);
+    expect(teamIntent('đội 1 gồm ai')).toBe(true);
+    expect(teamIntent('đội nào mạnh hơn')).toBe(false);
+    const out = teamAnswer(state, 'đội 2 là đội nào', 0);
+    expect(out).toContain('Đội 2');
+    expect(out).toContain('Thầy Quân');
+    expect(out).toContain('Tú');
+    expect(out).not.toContain('Hùng');
+  });
+});

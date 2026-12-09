@@ -17,7 +17,10 @@ async function handler(req, res) {
     // ?bg= previews another background; otherwise the style saved on the site, else one picked per match
     const wanted = params.get('bg');
     const bgKey = wanted ? backgroundKeyFor(match.id, wanted) : state.poster ? state.poster.bg : backgroundKeyFor(match.id);
-    const jpg = renderJpg(buildLineupSvg({ ...lineupOf(state, match), background: loadBackground(bgKey) }));
+    const data = lineupOf(state, match);
+    const only = Number(params.get('t'));   // ?t=1|2: just that team
+    if (only === 1 || only === 2) data.teams = [{ ...data.teams[only - 1], accent: only === 1 ? '#c6f432' : '#f2f5f2' }];
+    const jpg = renderJpg(buildLineupSvg({ ...data, background: loadBackground(bgKey) }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpg.length));

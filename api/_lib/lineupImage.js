@@ -66,7 +66,8 @@ function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', p
   const footerY = top + 70 + rows * rowH + 26;
   const H = footerY + 130;
   const colW = 480;
-  const xs = [48, W - 48 - colW];
+  const single = teams.length === 1; // one team: centred column, no VS
+  const xs = single ? [(W - colW) / 2] : [48, W - 48 - colW];
   const accents = ['#c6f432', '#f2f5f2'];
 
   const row = (m, x, y, small, gk = false) => {
@@ -93,7 +94,7 @@ function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', p
     // outer edges: logo + name on the left for team 1, mirrored for team 2, so the middle is free for "VS"
     const left = i === 0;
     const nx = left ? x + (t.logo ? 88 : 0) : x + colW - (t.logo ? 88 : 0);
-    let out = `<text x="${nx}" y="${top + 38}" text-anchor="${left ? 'start' : 'end'}" font-size="64" fill="${accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
+    let out = `<text x="${nx}" y="${top + 38}" text-anchor="${left ? 'start' : 'end'}" font-size="64" fill="${t.accent || accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
     if (t.logo) out += `<image href="${t.logo}" x="${left ? x : x + colW - 72}" y="${top - 22}" width="72" height="72" preserveAspectRatio="xMidYMid meet"/>`;
     list.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
     return out;
@@ -114,8 +115,8 @@ ${LOGO ? `<circle cx="88" cy="88" r="190" fill="url(#glow)"/>
   </g>
   <polygon points="${W / 2 - 150},186 ${W / 2 + 170},186 ${W / 2 + 150},194 ${W / 2 - 170},194" fill="#c6f432"/>
   <text x="${W / 2}" y="240" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.8)" letter-spacing="14">${esc(tag)}</text>
-  <line x1="${W / 2}" y1="${top + 6}" x2="${W / 2}" y2="${footerY - 12}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
-  <g transform="translate(${W / 2} ${top + 28})"><circle r="36" fill="#0b1a14" stroke="#c6f432" stroke-width="3"/><text y="14" text-anchor="middle" font-size="40" fill="#c6f432" transform="skewX(-10)">VS</text></g>
+  ${single ? '' : `<line x1="${W / 2}" y1="${top + 6}" x2="${W / 2}" y2="${footerY - 12}" stroke="rgba(255,255,255,.12)" stroke-width="2"/>
+  <g transform="translate(${W / 2} ${top + 28})"><circle r="36" fill="#0b1a14" stroke="#c6f432" stroke-width="3"/><text y="14" text-anchor="middle" font-size="40" fill="#c6f432" transform="skewX(-10)">VS</text></g>`}
   <line x1="48" y1="${footerY}" x2="${W - 48}" y2="${footerY}" stroke="rgba(198,244,50,.5)" stroke-width="2"/>
   <text x="${W / 2}" y="${footerY + 52}" text-anchor="middle" font-size="44" fill="#c6f432" letter-spacing="3">${esc(when)}</text>
   <text x="${W / 2}" y="${footerY + 96}" text-anchor="middle" font-size="34" fill="#fff" letter-spacing="2">${esc(place)}</text>

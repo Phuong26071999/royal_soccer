@@ -26,6 +26,7 @@ const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
+const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { memberPhoto, rankingPhoto } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer } = require('./_lib/zaloMatchup');
@@ -35,6 +36,7 @@ const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, AD
 const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
 const FLOOD = { limit: 30, windowSeconds: 60 };
+const IMAGE_SEARCHES = { limit: 40, windowSeconds: 60 * 60 }; // Unsplash demo plan: 50 requests an hour
 const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
 // The same person may ask the same thing twice in 15 minutes; the third time gets a cheeky answer with a picture (public/bo-ro.jpg).
 const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
@@ -136,6 +138,15 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
 
   // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
   const { body } = parse(text);
+  // "img con mèo": one random Unsplash photo for the keyword
+  const keyword = imageKeyword(body);
+  if (keyword !== null) {
+    if (keyword) {
+      const limit = await (deps.imageLimit || (() => hitLimit('zalo-image', 'all', IMAGE_SEARCHES)))();
+      if (!limit.allowed) return { chatId, text: 'Mình tìm ảnh nhiều quá rồi, đợi một lát rồi thử lại nha 🖼️' };
+    }
+    return { chatId, ...(await imageAnswer(keyword, { fetchImpl: deps.fetchImpl, random: deps.random, key: deps.unsplashKey })) };
+  }
   if (goldIntent(body)) return { chatId, text: await goldAnswer({ fetchImpl: deps.fetchImpl, now: deps.now }) };
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
@@ -211,7 +222,7 @@ async function handler(req, res) {
       try {
         const base = siteUrl().replace(/\/+$/, '');
         let sent = false;
-        if (action.photo && base) {
+        if (action.photo && (base || /^https:\/\//.test(action.photo))) {
           try { sent = await sendPhoto(/^https:\/\//.test(action.photo) ? action.photo : `${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
         }
         if (!sent) await sendText(action.fallback || action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone

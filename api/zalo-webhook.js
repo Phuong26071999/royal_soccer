@@ -43,7 +43,7 @@ const REPEAT_PHOTO = '/bo-ro.jpg';
 const GIF_LIMIT = { limit: 12, windowSeconds: 10 * 60 };
 
 /** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
-const lineupIntent = (body) => normalize(body).includes('doihinh');
+const lineupIntent = (body) => { const t = normalize(body); return t.includes('doihinh') || t.includes('teammatch'); };
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');

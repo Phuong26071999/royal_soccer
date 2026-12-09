@@ -59,6 +59,8 @@ describe('"show đội hình" on the bot', () => {
     expect(webhook.lineupIntent('show đội hình đi')).toBe(true);
     expect(webhook.lineupIntent('xem Đội Hình')).toBe(true);
     expect(webhook.lineupIntent('chia đội giúp')).toBe(false);
+    expect(webhook.lineupIntent('teammatch')).toBe(true);
+    expect(webhook.lineupIntent('/team match')).toBe(true);
   });
 
   it('answers with the picture of the next match', async () => {

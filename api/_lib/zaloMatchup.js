@@ -143,14 +143,16 @@ Ngửa (Đội 1) ${heads} - Sấp (Đội 2) ${7 - heads}
 }
 
 /** "Đội 2 là đội nào" / "đội 1 gồm ai": who is in a numbered team of the next lined-up match. */
-const teamIntent = (body) => /\bdoi ([12]|mot|hai) (la doi nao|la ai|gom ai|gom nhung ai|co ai|co nhung ai|la nhung ai)\b/.test(norm(body));
+const teamIntent = (body) => /\bdoi (\d+|mot|hai|ba) (la doi nao|la ai|gom ai|gom nhung ai|co ai|co nhung ai|la nhung ai)\b/.test(norm(body));
 
 function teamAnswer(state, body, now = Date.now()) {
   const match = pickMatch(state, now);
   if (!match) return 'Chưa có trận nào được chia đội nên mình chưa trả lời được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const names = (ids) => ids.map((id) => byId.get(id)).filter(Boolean).map((m) => m.name);
-  const k = /\bdoi (1|mot)\b/.test(norm(body)) ? 0 : 1;
+  const w = /\bdoi (\d+|mot|hai|ba)\b/.exec(norm(body))[1];
+  const k = ({ mot: 1, hai: 2, ba: 3 }[w] || Number(w)) - 1;
+  if (!match.teams[k]) return `Trận này chỉ có ${match.teams.length} đội thôi, làm gì có Đội ${k + 1} 😅`;
   const list = names(match.teams[k] || []);
   return `👥 Đội ${k + 1} (${list.length} người) ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}:
 ${list.join(', ') || 'chưa có ai'}`;

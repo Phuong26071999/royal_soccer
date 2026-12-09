@@ -145,6 +145,8 @@ describe('which team is Đội N', () => {
     expect(teamIntent('đội 2 là đội nào')).toBe(true);
     expect(teamIntent('đội 1 gồm ai')).toBe(true);
     expect(teamIntent('đội nào mạnh hơn')).toBe(false);
+    expect(teamIntent('đội 3 là đội nào')).toBe(true);
+    expect(teamAnswer(state, 'đội 3 là đội nào', 0)).toContain('chỉ có 2 đội');
     const out = teamAnswer(state, 'đội 2 là đội nào', 0);
     expect(out).toContain('Đội 2');
     expect(out).toContain('Thầy Quân');

@@ -168,7 +168,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     const at = deps.now ? new Date(deps.now).getTime() : Date.now();
     const text = teamAnswer(st, body, at);
     const m = pickMatch(st, at);
-    return m ? { chatId, text: '', photo: `/api/lineup?m=${encodeURIComponent(m.id)}&t=${/\bdoi (1|mot)\b/.test(norm(body)) ? 1 : 2}`, fallback: text } : { chatId, text };
+    return m && /\bdoi (1|2|mot|hai)\b/.test(norm(body)) ? { chatId, text: '', photo: `/api/lineup?m=${encodeURIComponent(m.id)}&t=${/\bdoi (1|mot)\b/.test(norm(body)) ? 1 : 2}`, fallback: text } : { chatId, text };
   }
   if (placeIntent(body)) return { chatId, text: placeAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
   if (matchupIntent(body)) {

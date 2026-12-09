@@ -107,7 +107,7 @@ Chênh lệch sau khi xếp vào ${best.team.name}: ${best.gap.toFixed(1)} đi�
 ${ending}`;
 }
 
-/** "Chọn ra 2 hoặc 3 người trong team đi lấy cơm": pick random members from the lined-up match (else everyone). */
+/** "Chọn ra 2 hoặc 3 người trong team đi lấy cơm": pick random members from the whole member list. */
 const pickIntent = (body) => {
   const t = norm(body);
   return (/\b(chon|random|boc|bat|rut|cu)\b/.test(t) && /\b\d+( hoac \d+)? nguoi\b/.test(t)) || /\b(lay com|mua com|di mua com|dat com)\b/.test(t);
@@ -118,10 +118,7 @@ function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
   const nums = [...t.matchAll(/\b(\d{1,2})\b/g)].map((m) => Number(m[1])).filter((n) => n > 0);
   const lo = nums.length ? Math.min(nums[0], nums[1] || nums[0]) : 2;
   const hi = nums.length ? Math.max(nums[0], nums[1] || nums[0]) : 2;
-  const match = pickMatch(state, now);
-  const byId = new Map((state.members || []).map((m) => [m.id, m]));
-  let pool = match ? match.teams.flat().map((id) => byId.get(id)).filter(Boolean) : [];
-  if (!pool.length) pool = state.members || [];
+  const pool = state.members || [];
   if (!pool.length) return 'Chưa có thành viên nào để chọn 🙏';
   const n = Math.min(pool.length, lo + Math.floor(rand() * (hi - lo + 1)));
   const left = [...pool];

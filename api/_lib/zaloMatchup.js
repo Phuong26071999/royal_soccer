@@ -128,4 +128,18 @@ function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
   return `🎲 Bốc ngẫu nhiên ${n}/${pool.length} người: ${picked.map((m) => m.name).join(', ')} ${task}`;
 }
 
-module.exports = { pickIntent, pickAnswer, matchupIntent, matchupAnswer, matchupData, matchupPhoto, powerLabel, placeIntent, placeAnswer };
+/** "Đội nào mặc áo pitch": flip a coin 7 times (heads = Đội 1, tails = Đội 2), the majority wears the pitch bibs. */
+const pitchIntent = (body) => { const t = norm(body); return /\bpitch\b/.test(t) && /\b(doi nao|ai|mac|ao|tung|boc|chon)\b/.test(t); };
+
+/** 7 random flips as a string: '1' = heads (Đội 1), '0' = tails (Đội 2). */
+const pitchFlips = (rand = Math.random) => Array.from({ length: 7 }, () => (rand() < 0.5 ? '1' : '0')).join('');
+
+function pitchAnswer(flips) {
+  const heads = [...flips].filter((c) => c === '1').length;
+  const winner = heads > 3 ? 'Đội 1' : 'Đội 2';
+  return `🪙 Tung đồng xu 7 lần: ${[...flips].map((c) => (c === '1' ? 'Ngửa' : 'Sấp')).join(' · ')}
+Ngửa (Đội 1) ${heads} - Sấp (Đội 2) ${7 - heads}
+👕 ${winner} mặc áo pitch!`;
+}
+
+module.exports = { pitchIntent, pitchAnswer, pitchFlips, pickIntent, pickAnswer, matchupIntent, matchupAnswer, matchupData, matchupPhoto, powerLabel, placeIntent, placeAnswer };

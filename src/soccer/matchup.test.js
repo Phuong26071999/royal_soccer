@@ -117,3 +117,24 @@ describe('random pick for the rice run', () => {
     expect(pickAnswer(state, 'chọn 3 người đi lấy cơm', 0, () => 0.5)).toContain('3/4');
   });
 });
+
+describe('coin toss for the pitch bibs', () => {
+  const { pitchIntent, pitchAnswer, pitchFlips } = require('../../api/_lib/zaloMatchup');
+  it('flips 7 times and names the majority', () => {
+    expect(pitchIntent('hôm nào đội nào mặc áo pitch')).toBe(true);
+    expect(pitchIntent('trận tới khi nào')).toBe(false);
+    const heads = pitchAnswer(pitchFlips(() => 0.1));
+    expect(heads).toContain('Ngửa (Đội 1) 7 - Sấp (Đội 2) 0');
+    expect(heads).toContain('Đội 1 mặc áo pitch');
+    expect(pitchAnswer(pitchFlips(() => 0.9))).toContain('Đội 2 mặc áo pitch');
+  });
+});
+
+describe('pitch picture', () => {
+  it('renders a JPEG for a flip string', () => {
+    const { renderJpg } = require('../../api/_lib/lineupImage');
+    const { buildPitchSvg } = require('../../api/_lib/pitchImage');
+    const jpg = renderJpg(buildPitchSvg({ flips: '1011001' }));
+    expect(jpg.slice(0, 2).toString('hex')).toBe('ffd8');
+  });
+});

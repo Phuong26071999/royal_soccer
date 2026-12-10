@@ -31,7 +31,7 @@ const PRESET_TITLES = [
   // vui vẻ, châm biếm
   'cá nhân', 'vua tốc độ', 'thú đẻo', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
   'thánh sút lên trời', 'chân gỗ quốc dân', 'ngã nghề nghiệp', 'luật sư cãi trọng tài', 'bình luận viên', 'đến muộn về sớm',
-  'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy',
+  'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy', 'vua bước 1', 'tiền đạo phòng ngự',
   // khen thật lòng
   'vua phá lưới', 'bậc thầy kiến tạo', 'máy chạy bất tận', 'sát thủ vòng cấm', 'hậu vệ thép', 'người hùng phút 90',
 ];

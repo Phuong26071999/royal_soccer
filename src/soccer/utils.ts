@@ -335,3 +335,12 @@ export function youtubeId(input: string): string {
   }
   return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
 }
+
+/** "xe tank cướp dò" -> "Xe Tank Cướp Dò" */
+export const titleCase = (text: string) => text.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+
+/** The member's current fun title: the one with the most votes (first listed wins a tie), or '' when nobody voted yet. */
+export function topTitle(member: { titles?: { text: string; votes: string[] }[] }): string {
+  const best = (member.titles || []).reduce<{ text: string; votes: string[] } | null>((a, t) => (t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
+  return best ? titleCase(best.text) : '';
+}

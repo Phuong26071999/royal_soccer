@@ -1,6 +1,6 @@
 import React from 'react';
 import { Member } from '../types';
-import { TIERS, ratingOf } from '../utils';
+import { TIERS, ratingOf, topTitle } from '../utils';
 import { clubColorOf, crestOf, inkFor } from '../clubs';
 import { lookOf, stageOf } from '../character';
 import { CardStyle } from '../cardStyle';
@@ -8,7 +8,7 @@ import { backdropUrl } from '../characterBackdrop';
 import Avatar from './Avatar';
 import Player3DImage from './Player3DImage';
 
-export type CardMember = Pick<Member, 'id' | 'name' | 'number' | 'tier' | 'goals' | 'assists' | 'avatar' | 'club' | 'clubName' | 'clubLogo' | 'clubColor' | 'character'>;
+export type CardMember = Pick<Member, 'id' | 'name' | 'number' | 'tier' | 'goals' | 'assists' | 'avatar' | 'club' | 'clubName' | 'clubLogo' | 'clubColor' | 'character' | 'titles'>;
 
 interface Props {
   member: CardMember;
@@ -41,6 +41,7 @@ const PlayerCard = ({ member, matches, variant = 'ultimate' }: Props) => {
             : <div className="sc-ucard-photo"><Avatar member={member} size={112} /></div>}
         </div>
         <div className="sc-ucard-name">{member.name}</div>
+        {topTitle(member) && <div className="sc-ucard-title">{topTitle(member)}</div>}
         <div className="sc-ucard-stats">
           <div><b>{member.goals}</b><span>BÀN</span></div>
           <div><b>{member.assists || 0}</b><span>KIẾN TẠO</span></div>

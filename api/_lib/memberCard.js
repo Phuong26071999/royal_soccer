@@ -17,6 +17,8 @@ const initials = (name) => String(name || '?').trim().split(/\s+/).slice(-2).map
 function buildMemberSvg({ member, goals = 0, assists = 0, mvps = 0, played = 0, avatar = '', crest = '', background = null }) {
   const [letter, label, color] = TIER[member.tier] || TIER[3];
   const name = String(member.name || '').toUpperCase();
+  const top = (member.titles || []).reduce((a, t) => (t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
+  const title = top ? top.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).toUpperCase() : '';
   const stat = (x, value, caption) => `<g transform="translate(${x} 950)">
     <rect width="216" height="210" rx="22" fill="rgba(6,18,12,.72)" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
     <text x="108" y="124" text-anchor="middle" font-size="108" fill="#c6f432">${value}</text>
@@ -43,6 +45,7 @@ function buildMemberSvg({ member, goals = 0, assists = 0, mvps = 0, played = 0, 
   ${member.number != null ? `<g transform="translate(700 560)"><circle r="58" fill="#c6f432"/><text y="22" text-anchor="middle" font-size="64" fill="#0b1a14">${esc(String(member.number))}</text></g>` : ''}
   ${crest ? `<image href="${crest}" x="${W - 190}" y="40" width="130" height="130" preserveAspectRatio="xMidYMid meet"/>` : ''}
   <text transform="translate(${W / 2 + 28} 780) skewX(-10)" text-anchor="middle" font-size="${name.length > 14 ? 96 : 120}" letter-spacing="4" fill="url(#tg)" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${esc(name)}</text>
+  ${title ? `<text x="${W / 2}" y="666" text-anchor="middle" font-size="${title.length > 22 ? 36 : 44}" letter-spacing="4" fill="#f5c542" stroke="rgba(0,0,0,.5)" stroke-width="2" paint-order="stroke">${esc(title)}</text>` : ''}
   <g transform="translate(${W / 2} 868)"><rect x="-170" y="-48" width="340" height="68" rx="34" fill="rgba(6,18,12,.72)" stroke="${color}" stroke-width="3"/>
     <text x="-110" y="2" text-anchor="middle" font-size="54" fill="${color}">${letter}</text>
     <text x="20" y="0" text-anchor="middle" font-size="32" fill="#fff" letter-spacing="4">${label}</text></g>

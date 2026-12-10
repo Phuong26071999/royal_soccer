@@ -212,6 +212,7 @@ function memberAnswer(state, query, now, senderName) {
   if (all) {
     const tier = ({ 5: 'S · Xuất sắc', 4: 'A · Khá', 3: 'B · Trung bình', 2: 'C · Đang lên', 1: 'D · Mới chơi' })[member.tier];
     if (tier) lines.push(`🎖️ Hạng ${tier}`);
+    if (rankedTitles(member)[0]) lines.push(`🏅 Danh hiệu: ${titleCase(rankedTitles(member)[0].text)}`);
     if (topics.includes('tier')) lines.push('ℹ️ Hạng do admin đội chấm tay theo trình độ (S/A/B/C/D), không tự tính từ số bàn. Muốn đổi thì nhờ admin sửa trong hồ sơ thành viên.');
   }
   if (want('goals')) {
@@ -302,6 +303,45 @@ function parseTeamScore(score, team) {
 /** "tôi là ai", "biết tôi là ai không", "tên tôi là gì" */
 const WHO_AM_I = /\b(toi|minh|em|tui|tao|tau|to|t) (la ai|ten gi|ten la gi|la thanh vien nao|la cau thu nao)\b|\b(biet|nho|nhan ra|nhan duoc) (toi|minh|em|tui|tao|tau)\b.*\b(la ai|khong|ko|chua)\b|\bten (toi|minh|em|tui|tao) la gi\b/;
 
+const titleCase = (t) => String(t).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+const rankedTitles = (m) => [...(m.titles || [])].filter((t) => t.votes.length).sort((a, b) => b.votes.length - a.votes.length);
+/** A title someone asked about ("ai là vua tốc độ") when it appears in the question. */
+const askedTitle = (state, input) => state.members.flatMap((m) => rankedTitles(m)).map((t) => t.text).find((t) => input.includes(norm(t)));
+
+/** What a titles question is about: a title ("ai là vua tốc độ"), one member ("của tôi", "của Kane"), or everyone. */
+function titlesTarget(state, input, who = {}) {
+  const asked = askedTitle(state, input);
+  if (asked) return { kind: 'title', text: asked };
+  const me = memberOf(state, input, who);
+  return me ? { kind: 'member', id: me.id } : { kind: 'all' };
+}
+
+/** { heading, sub, rows: [{ label, note, n }], empty } for the text answer and the picture alike. */
+function titlesView(state, target) {
+  const bye = 'Vào web, mở thẻ thành viên, tab Danh hiệu để bầu nha.';
+  if (target.kind === 'title') {
+    const rows = state.members.map((m) => ({ m, n: ((m.titles || []).find((t) => t.text === target.text) || { votes: [] }).votes.length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 10)
+      .map((x) => ({ label: tagged(x.m), note: '', n: x.n }));
+    return { heading: titleCase(target.text), sub: 'Ai đang giữ danh hiệu này', rows, empty: `Chưa ai được bầu ${titleCase(target.text)} 😄 ${bye}` };
+  }
+  if (target.kind === 'member') {
+    const me = state.members.find((m) => m.id === target.id);
+    return { heading: me.name, sub: 'Danh hiệu được bầu', rows: rankedTitles(me).slice(0, 10).map((t) => ({ label: titleCase(t.text), note: '', n: t.votes.length })), empty: `${me.name} chưa có ai bầu danh hiệu nào 😄 ${bye}` };
+  }
+  const rows = state.members.map((m) => ({ m, t: rankedTitles(m)[0] })).filter((x) => x.t).sort((a, b) => b.t.votes.length - a.t.votes.length).slice(0, 10)
+    .map((x) => ({ label: titleCase(x.t.text), note: x.m.name, n: x.t.votes.length }));
+  return { heading: 'Cả đội', sub: 'Mỗi người một danh hiệu cao phiếu nhất', rows, empty: `Chưa ai được bầu danh hiệu nào 😄 ${bye}` };
+}
+
+/** Picture URL for a titles question, '' when it is not one or nobody has votes to draw. */
+function titlesPhoto(raw, state, senderName, senderId) {
+  const input = norm(raw);
+  if (!state || !Array.isArray(state.members) || !(/\b(danh hieu|biet danh)\b/.test(input) || (/\b(ai|nguoi nao|thang nao)\b/.test(input) && askedTitle(state, input)))) return '';
+  const target = titlesTarget({ ...state, funds: state.funds || [] }, input, { senderName, senderId });
+  if (!titlesView(state, target).rows.length) return '';
+  return `/api/result?titles=${target.kind === 'member' ? encodeURIComponent(target.id) : target.kind === 'title' ? `t&q=${encodeURIComponent(target.text)}` : 'all'}`;
+}
+
 const INTENTS = [
   {
     id: 'whoAmI',
@@ -311,6 +351,16 @@ const INTENTS = [
       if (!me) return `Mình chưa nhận ra bạn 🤔 Tên Zalo của bạn là “${senderName || '?'}”. Gõ “liên kết tài khoản tôi” hoặc “tôi là <tên>” để mình nhớ nha.`;
       const tier = ({ 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' })[me.tier];
       return `Bạn là ${me.name}${me.number != null ? `, áo số ${me.number}` : ''}${tier ? `, hạng ${tier}` : ''} 😎 Tên Zalo “${senderName || me.zaloName || '?'}”${me.zaloId ? ' đã liên kết' : ' khớp tên trên web'}. Hỏi “thông tin của tôi” để xem chi tiết nha.`;
+    },
+  },
+  {
+    id: 'titles',
+    test: (i, ctx) => has(i, /\b(danh hieu|biet danh)\b/) || Boolean(has(i, /\b(ai|nguoi nao|thang nao)\b/) && askedTitle(ctx.state, i)),
+    run: ({ state, input, senderName, senderId }) => {
+      const v = titlesView(state, titlesTarget(state, input, { senderName, senderId }));
+      return v.rows.length
+        ? `🏅 ${v.heading}:\n${v.rows.map((r, i) => `${i === 0 ? '👑' : `${i + 1}.`} ${r.label}${r.note ? ` (${r.note})` : ''} — ${r.n} phiếu`).join('\n')}`
+        : v.empty;
     },
   },
   {
@@ -636,4 +686,4 @@ function rankingPhoto(raw, state) {
 
 const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
 
-module.exports = { lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+module.exports = { titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

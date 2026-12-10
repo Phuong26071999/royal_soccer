@@ -404,3 +404,52 @@ describe('title votes', () => {
     expect(() => applyTitleVote(base, { title: 'a', voter: A, on: true })).toThrow();
   });
 });
+
+describe('titles in the Zalo bot', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const V = (n) => `voter-${n}-000000`;
+  const st = {
+    members: [
+      { id: 'k', name: 'Kane', number: 9, tier: 4, zaloName: 'Thanh Phong', zaloId: 'u1', titles: [{ text: 'vua tốc độ', votes: [V(1), V(2)] }, { text: 'cá nhân', votes: [V(3)] }] },
+      { id: 'h', name: 'Hùng', tier: 3, titles: [{ text: 'vua tốc độ', votes: [V(4)] }] },
+      { id: 'q', name: 'Quân', tier: 3 },
+    ],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  const who = { senderName: 'Thanh Phong', senderId: 'u1', now: 0 };
+  it('lists a member\'s titles, mine included', () => {
+    expect(dataReply('danh hiệu của Kane', st, who)).toMatch(/Vua Tốc Độ — 2 phiếu[\s\S]*Cá Nhân — 1 phiếu/);
+    expect(dataReply('danh hiệu của tôi là gì', st, who)).toContain('Vua Tốc Độ');
+    expect(dataReply('danh hiệu của Quân', st, who)).toContain('chưa có ai bầu');
+  });
+  it('says who holds a title and lists everyone', () => {
+    const out = dataReply('ai là vua tốc độ', st, who);
+    expect(out.indexOf('Kane')).toBeLessThan(out.indexOf('Hùng'));
+    expect(dataReply('danh hiệu', st, who)).toMatch(/Kane[\s\S]*Hùng/);
+  });
+  it('adds the title to the member info', () => {
+    expect(dataReply('thông tin Kane', st, who)).toContain('Danh hiệu: Vua Tốc Độ');
+  });
+});
+
+describe('titles picture', () => {
+  const { titlesPhoto } = require('../../api/_lib/zaloData');
+  const { buildTitlesSvg } = require('../../api/_lib/titlesImage');
+  const V = (n) => `voter-${n}-000000`;
+  const st = {
+    members: [{ id: 'k', name: 'Kane', tier: 4, titles: [{ text: 'vua tốc độ', votes: [V(1)] }] }, { id: 'q', name: 'Quân', tier: 3 }],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  it('picks the right picture for each kind of question', () => {
+    expect(titlesPhoto('danh hiệu của Kane', st, '', '')).toBe('/api/result?titles=k');
+    expect(titlesPhoto('danh hiệu', st, '', '')).toBe('/api/result?titles=all');
+    expect(titlesPhoto('ai là vua tốc độ', st, '', '')).toBe('/api/result?titles=t&q=vua%20t%E1%BB%91c%20%C4%91%E1%BB%99');
+    expect(titlesPhoto('danh hiệu của Quân', st, '', '')).toBe('');
+    expect(titlesPhoto('thông tin Kane', st, '', '')).toBe('');
+  });
+  it('draws the rows', () => {
+    const svg = buildTitlesSvg({ heading: 'Kane', sub: 'x', rows: [{ label: 'Vua Tốc Độ', note: '', n: 3 }] });
+    expect(svg).toContain('VUA TỐC ĐỘ');
+    expect(svg).toContain('PHIẾU');
+  });
+});

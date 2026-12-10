@@ -37,6 +37,14 @@ describe('goal sheet from goal-tracker', () => {
     expect(clean.source).toBeUndefined();
   });
 
+  it('keeps each video\'s YouTube note with its line breaks', () => {
+    const videos = sheet().videos.map((v, k) => ({ ...v, youtubeNote: k ? '' : 'Tỉ số: 1 – 1\r\n\n0:00 Bắt đầu\n12:29 Bàn 1\u0007' }));
+    const clean = parseSheet(sheet({ videos }));
+    expect(clean.videos[0].youtubeNote).toBe('Tỉ số: 1 – 1\n\n0:00 Bắt đầu\n12:29 Bàn 1');
+    expect(clean.videos[1]).not.toHaveProperty('youtubeNote');
+    expect(() => parseSheet(sheet({ videos: [{ ...videos[0], youtubeNote: 'x'.repeat(5001) }] }))).toThrow(ValidationError);
+  });
+
   it('refuses clips outside the match, backwards or too long', () => {
     const bad = (goal) => () => parseSheet(sheet({ goals: [goal] }));
     expect(bad({ team: 'A', start: 7000, end: 7200 })).toThrow(ValidationError);

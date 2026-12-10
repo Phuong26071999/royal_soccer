@@ -287,6 +287,9 @@ function lastMatchOf(state, me, now) {
     .sort((x, y) => y.date.localeCompare(x.date))[0];
 }
 
+/** Zalo gives bots no real @mention, so a linked member is written as "Name (@zalo name)" in reminders. */
+const tagged = (m) => (m.zaloName && norm(m.zaloName) !== norm(m.name) ? `${m.name} (@${m.zaloName})` : m.zaloName ? `@${m.zaloName}` : m.name);
+
 /** "12-13" seen from team index 0|1: how that team did, '' when there is no score or no team. */
 function parseTeamScore(score, team) {
   const m = /(\d+)\s*[-–:]\s*(\d+)/.exec(String(score || ''));
@@ -322,7 +325,7 @@ const INTENTS = [
       const open = openFundsOf(state)[0];
       return [
         `💸 CẠN BALANCE — ${rows.length} người cần đóng quỹ`,
-        ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${r.m.name}: ${r.l.balance < 0 ? `nợ ${money(-r.l.balance)}` : 'hết sạch (0đ)'}`),
+        ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${tagged(r.m)}: ${r.l.balance < 0 ? `nợ ${money(-r.l.balance)}` : 'hết sạch (0đ)'}`),
         open ? `Quỹ ${open.name}: ${money(open.fee)}/người. Anh em nhớ đóng nha 🙏` : 'Anh em nhớ đóng quỹ nha 🙏',
       ].join('\n');
     },
@@ -361,7 +364,7 @@ const INTENTS = [
       return open.map((f) => {
         const { unpaid } = splitPaid(state, f, month);
         if (!unpaid.length) return `✅ ${f.name} — ${monthLabel(month)}: cả nhóm đã đóng đủ!`;
-        return `⏳ CHƯA ĐÓNG QUỸ — ${f.name} (${monthLabel(month)}, ${money(f.fee)}/người)\n${unpaid.length} người: ${unpaid.map((m) => m.name).join(', ')}\nCòn thiếu ${money(unpaid.length * f.fee)}. Anh em nhớ đóng nha 🙏`;
+        return `⏳ CHƯA ĐÓNG QUỸ — ${f.name} (${monthLabel(month)}, ${money(f.fee)}/người)\n${unpaid.length} người: ${unpaid.map(tagged).join(', ')}\nCòn thiếu ${money(unpaid.length * f.fee)}. Anh em nhớ đóng nha 🙏`;
       }).join('\n\n');
     },
   },

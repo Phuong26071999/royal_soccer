@@ -362,3 +362,21 @@ describe('my latest match', () => {
     expect(dataReply('Hùng trận gần nhất', st, who)).toContain('Hùng');
   });
 });
+
+describe('reminders write the linked Zalo name', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'a', name: 'Trần Đình Biển', tier: 3, zaloName: 'Biển Pro' }, { id: 'b', name: 'Khầy Quân', tier: 3 }],
+    matches: [{ id: 'm', date: '2020-01-01T18:00', teams: [['a'], ['b']], costs: [{ id: 'x', note: 'sân', amount: 200000 }] }],
+    funds: [{ id: 'f', name: 'Quỹ chung', fee: 100000, status: 'open', payments: {} }],
+    venues: [], videos: [],
+  };
+  const now = Date.parse('2026-12-09T15:00:00Z');
+  it('adds (@zalo name) for linked members only', () => {
+    const out = dataReply('còn ai chưa đóng', st, { now });
+    expect(out).toContain('Trần Đình Biển (@Biển Pro)');
+    expect(out).toContain('Khầy Quân');
+    expect(out).not.toContain('Khầy Quân (@');
+    expect(dataReply('ai cạn balance', st, { now })).toContain('Trần Đình Biển (@Biển Pro)');
+  });
+});

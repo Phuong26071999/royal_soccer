@@ -14,11 +14,11 @@ const linkIntent = (body) => {
 };
 
 /** "tôi là Kane" / "mình là Hùng": introduces themselves. Only counts as a link when it names a member (see resolveTarget). */
-const selfIntro = (body) => /^(toi|minh|em|tui|anh|chi) la\s+\S/.test(norm(body));
+const selfIntro = (body) => /^(toi|minh|em|tui|tao|tau|to|t|anh|chi) la\s+\S/.test(norm(body));
 
 const flat = (v) => norm(v).replace(/ /g, '');
 const HOW = 'Gõ “lk zalo <tên hoặc số áo>”, ví dụ “lk zalo Hùng” hoặc “lk zalo số 30” để mình nhớ tên Zalo của bạn nha 🙂';
-const FILLER = /\b(lk|lien ket|link|zalo|tai khoan|ten|voi|la|toi|minh|em|tui|anh|chi)\b/g;
+const FILLER = /\b(lk|lien ket|link|zalo|tai khoan|ten|voi|la|toi|minh|em|tui|tao|tau|to|t|anh|chi)\b/g;
 
 /** The member a message points at: by shirt number ("số 30") or by name. target is null when none or several match. */
 function resolveTarget(state, body) {

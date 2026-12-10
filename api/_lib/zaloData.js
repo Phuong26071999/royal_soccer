@@ -139,7 +139,8 @@ function ledgerOf(state, id) {
 
 // "tôi" and "tới" look the same once accents are gone, so "trận tới", "buổi tới"... must not count as "me".
 const NEXT_WORD = /\b(tran|lich|buoi|ngay|tuan|thang|sap|den|vao|luc|sang|chieu|cuoi|ke|gan) toi\b/g;
-const selfRef = (input) => /\b(toi|minh|em|tui|ban than)\b/.test(input.replace(NEXT_WORD, ' '));
+// first person in every register: tôi / mình / em / tui / tao / tớ / t ("người ta" is someone else)
+const selfRef = (input) => /\b(toi|minh|em|tui|tao|tau|to|t|ban than)\b/.test(input.replace(NEXT_WORD, ' ').replace(/\bnguoi ta\b/g, ' ')) || /\b(anh|chi|em) day\b/.test(input);
 const SCORERS_RE = /\b(vua pha luoi|top ghi ban|ai ghi nhieu|ghi nhieu nhat|top scorers?|dan dau|bang xep hang|xep hang ghi ban|ai nhieu ban nhat|da hay nhat|da gioi nhat|xuat sac nhat|mvp|ai da hay|ai da gioi|ranking|top goals?|top ban thang|bxh|leaderboard|top assists?|top kien tao|xep hang kien tao)\b/;
 const TOPICS = {
   goals: /\b(ban thang|ghi (duoc )?(bao nhieu |may )?ban|bao nhieu ban|may ban|so ban|da ghi|ghi ban)\b/,
@@ -395,7 +396,7 @@ const INTENTS = [
   },
   {
     id: 'me',
-    test: (i) => has(i, /\b(toi|minh|em|anh|chi|tui|t)\b.*\b(co|da|chua)\b.*\b(di|tham gia|diem danh|trong danh sach|ten)\b/) || has(i, /\bco ten (toi|minh|em|tui)\b/),
+    test: (i) => has(i, /\b(toi|minh|em|anh|chi|tui|tao|tau|to|t)\b.*\b(co|da|chua)\b.*\b(di|tham gia|diem danh|trong danh sach|ten)\b/) || has(i, /\bco ten (toi|minh|em|tui|tao|tau|to)\b/),
     run: ({ state, now, senderName, senderId }) => {
       const m = first(split(state, now).upcoming);
       if (!m) return 'Hiện chưa có trận sắp tới để mình kiểm tra nha 🙌';

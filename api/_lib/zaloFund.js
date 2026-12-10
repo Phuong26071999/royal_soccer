@@ -21,13 +21,13 @@ const ADMIN_DEFAULT = 'Hoàng Phương';
 
 /** Words that say "paid", "please", "ok"…: they are not part of a name. */
 const STOP = new Set((
-  'toi minh em tui ban than da dong nop chuyen khoan quy tien roi xong vua nhe nha nhen a ah ak oi cho gui thang nam nay luon voi va la cua '
+  'toi minh em tui tao tau to ta t ban than da dong nop chuyen khoan quy tien roi xong vua nhe nha nhen a ah ak oi cho gui thang nam nay luon voi va la cua '
   + 'anh chi mn moi nguoi ca nhom admin xin ok vang day do hom qua sang chieu k nghin ngan tr trieu d vnd vn bot david truong '
   + 'xac nhan duyet confirm tat het all giup lam on cam sao the nao dung gi do cai ay kia nua cung'
 ).split(' '));
 
 /** Small grammar words: never a member's short name ("duyệt cho 12" must not pick the member called Chọ). */
-const FUNCTION_WORDS = new Set('cho la cua voi nha nhe nhen roi xong vua luon nay qua hom ok giup em toi tui ban mn moi nguoi ca'.split(' '));
+const FUNCTION_WORDS = new Set('cho la cua voi nha nhe nhen roi xong vua luon nay qua hom ok giup em toi tui tao tau to ban mn moi nguoi ca'.split(' '));
 
 /** The command words themselves ("xác nhận", "đã đóng quỹ") are not names either ("Nhân" is not in "xác nhận"). */
 function withoutCommandWords(input) {

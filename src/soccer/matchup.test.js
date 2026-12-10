@@ -280,3 +280,28 @@ describe('linked sender sees their own info', () => {
     expect(dataReply('thông tin trận tới', st, who) || '').not.toContain('Kane —');
   });
 });
+
+describe('every way to say "I"', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const { paidIntent } = require('../../api/_lib/zaloFund');
+  const { selfIntro } = require('../../api/_lib/zaloLink');
+  const st = {
+    members: [{ id: 'k', name: 'Kane', number: 9, tier: 4, goals: 5, zaloName: 'Thanh Phong', zaloId: 'u1' }, { id: 'h', name: 'Hùng', tier: 3 }],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  const who = { senderName: 'Thanh Phong', senderId: 'u1', now: 0 };
+  it('answers goals questions for tao / tớ / tui / mình / em / t', () => {
+    for (const w of ['tao', 'tớ', 'tui', 'mình', 'em', 'tôi', 't']) {
+      expect(dataReply(`${w} ghi mấy bàn đồ á`, st, who)).toContain('5 bàn');
+    }
+    expect(dataReply('ghi mấy bàn rồi, bản thân tao', st, who)).toContain('Kane');
+  });
+  it('keeps "người ta" as someone else', () => {
+    expect(dataReply('người ta ghi mấy bàn', st, who) || '').not.toContain('Kane');
+  });
+  it('understands the other pronouns for paying and introducing', () => {
+    expect(paidIntent('tao đã đóng quỹ')).toBe(true);
+    expect(selfIntro('tao là Kane')).toBe(true);
+    expect(selfIntro('tớ là Kane')).toBe(true);
+  });
+});

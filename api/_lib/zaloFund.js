@@ -14,7 +14,7 @@
  * are never matched; they keep their normal answers.
  */
 
-const { norm, findMembers } = require('./zaloData');
+const { norm, findMembers, ledgerOf } = require('./zaloData');
 const { migrate, fundView, paidIds } = require('./fundModel');
 
 const MAX_PEOPLE = 10;
@@ -65,6 +65,47 @@ function confirmIntent(body) {
   const raw = String(body || '');
   const input = norm(raw);
   return Boolean(input) && !raw.includes('?') && /\b(xac nhan|duyet|confirm)\b/.test(input);
+}
+
+// punctuation matters for money ("1,5tr", "200.000"), so amounts are read from the message with accents removed but NOT from norm()
+// months and dates are removed first, so "tháng 12 năm 2026" or "15/12" are not money
+const plain = (raw) => String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+  .replace(/\bthang\s*\d+(\s*nam\s*\d+)?|\bnam\s*\d{4}\b|\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g, ' ');
+const AMOUNT_RES = [
+  /(?<!\d)(\d+)\s*(?:tr|trieu)\s*(\d{1,3})(?!\d)/g,                      // 2tr5 = 2.500.000
+  /(?<!\d)(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|tr|trieu)(?![a-z])/g,   // 200k, 1,5tr, 200 nghin
+  /(?<!\d)(\d{1,3}(?:[.,]\d{3})+)(?:d|vnd)?(?!\d)/g,                  // 200.000, 1,000,000
+  /(?<!\d)(\d{5,9})(?:d|vnd)?(?!\d)/g,                                 // 200000
+];
+const MIN_AMOUNT = 1000;
+const MAX_AMOUNT = 100000000;
+
+/** Money in a message: "200k", "1,5tr", "2tr5", "200 nghìn", "200.000đ", "200000". A shirt number (1-2 digits, no unit) is never money. null when none. */
+function amountIn(body) {
+  const text = plain(body);
+  for (const [i, re] of AMOUNT_RES.entries()) {
+    const m = [...text.matchAll(re)][0];
+    if (!m) continue;
+    let value;
+    if (i === 0) value = Number(m[1]) * 1000000 + Number(m[2]) * 10 ** (6 - m[2].length);
+    else if (i === 1) value = Number(m[1].replace(',', '.')) * (/^(tr|trieu)$/.test(m[2]) ? 1000000 : 1000);
+    else value = Number(m[1].replace(/[.,]/g, ''));
+    value = Math.round(value);
+    if (value >= MIN_AMOUNT && value <= MAX_AMOUNT) return value;
+  }
+  return null;
+}
+
+/** The message without its money amounts (accents removed), so "200k" or "200.000" are never read as shirt numbers or names. */
+const withoutAmounts = (body) => AMOUNT_RES.reduce((text, re) => text.replace(re, ' '), plain(body));
+
+const fmt = (n) => `${new Intl.NumberFormat('vi-VN').format(Math.round(n))}đ`;
+
+/** Admin adds money to members directly: "thêm quỹ 200k cho Hùng", "nạp quỹ 7 500k". */
+function addFundIntent(body) {
+  const raw = String(body || '');
+  const input = norm(raw);
+  return Boolean(input) && !raw.includes('?') && /\b(them|nap|cong|bo sung|ghi nhan)\s+(tien\s+)?quy\b/.test(input);
 }
 
 /** Remove months and money amounts, so "tháng 12" or "200k" are never read as shirt numbers or names. */
@@ -131,9 +172,11 @@ function memberOfSender(state, senderName) {
 
 function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '' } = {}) {
   const state = migrate(rawState);
-  const fee = state.fundFee;
-  let { members } = targetsOf(state, body);
-  const { ambiguous, unknown } = targetsOf(state, body);
+  const given = amountIn(body);
+  const fee = given || state.fundFee;
+  const text = withoutAmounts(body);
+  let { members } = targetsOf(state, text);
+  const { ambiguous, unknown } = targetsOf(state, text);
   if (ambiguous) return { reply: askWhich(ambiguous), state: null };
   // No name or number typed ("tôi đã đóng quỹ"): use the sender's own Zalo name, when it matches exactly one member
   let bySender = false;
@@ -153,11 +196,12 @@ function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminNa
   const lines = [];
   let next = null;
 
-  const add = members.filter((m) => !paid.has(m.id) && !waiting.has(m.id));
-  const already = members.filter((m) => paid.has(m.id));
+  // a second payment in the same month is fine when the amount is said (top-up); without an amount it is a duplicate
+  const add = members.filter((m) => (given || !paid.has(m.id)) && !waiting.has(m.id));
+  const already = members.filter((m) => !given && paid.has(m.id));
   const queued = members.filter((m) => waiting.has(m.id));
   if (add.length) {
-    lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${new Intl.NumberFormat('vi-VN').format(fee)}đ):`, ...add.map((m) => `• ${label(m)}`));
+    lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fmt(fee)}):`, ...add.map((m) => `• ${label(m)}`));
     next = { ...state, pending: [...state.pending, ...add.map((m) => ({ id: uid('p', now, m.id), memberId: m.id, amount: fee, month, at: new Date(now).toISOString() }))] };
   }
   if (queued.length) lines.push(`ℹ️ Đang chờ admin xác nhận từ trước: ${queued.map(label).join(', ')}`);
@@ -175,21 +219,21 @@ function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminNa
 function confirmPending(rawState, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
   if (!admin) return { reply: `Chỉ admin ${adminName} mới xác nhận đóng quỹ được nha 🙏`, state: null };
   const state = migrate(rawState);
-  const { members, ambiguous, unknown } = targetsOf(state, body);
+  const given = amountIn(body);
+  const { members, ambiguous, unknown } = targetsOf(state, withoutAmounts(body));
   if (ambiguous) return { reply: askWhich(ambiguous), state: null };
   if (unknown.length && !members.length) return { reply: askExact(unknown), state: null };
 
-  // who is confirmed: the named members (their waiting request, or a new payment for this month), else everyone waiting
+  // who is confirmed (an amount in the message, "xác nhận 7 300k", replaces the amount they reported): the named members (their waiting request, or a new payment for this month), else everyone waiting
   const picked = members.length
-    ? members.map((m) => { const p = state.pending.find((x) => x.memberId === m.id); return { member: m, month: p ? p.month : vnMonth(now), amount: p ? p.amount : state.fundFee, pendingId: p ? p.id : '' }; })
-    : state.pending.map((p) => ({ member: state.members.find((m) => m.id === p.memberId), month: p.month, amount: p.amount, pendingId: p.id })).filter((x) => x.member);
+    ? members.map((m) => { const p = state.pending.find((x) => x.memberId === m.id); return { member: m, month: p ? p.month : vnMonth(now), amount: given || (p ? p.amount : state.fundFee), pendingId: p ? p.id : '' }; })
+    : state.pending.map((p) => ({ member: state.members.find((m) => m.id === p.memberId), month: p.month, amount: given || p.amount, pendingId: p.id })).filter((x) => x.member);
   if (!picked.length) return { reply: 'Hiện không có yêu cầu đóng quỹ nào đang chờ xác nhận.', state: null };
 
   const deposits = [...state.deposits];
   const done = [];
   const already = [];
   picked.forEach(({ member, month, amount }, i) => {
-    if (deposits.some((d) => d.memberId === member.id && d.month === month)) { already.push(member); return; }
     deposits.push({ id: uid('d', now + i, member.id), memberId: member.id, amount, month, at: new Date(now).toISOString() });
     done.push({ member, month, amount });
   });
@@ -197,7 +241,7 @@ function confirmPending(rawState, body, { admin = false, now = Date.now(), websi
   const pending = state.pending.filter((p) => !handled.has(p.id) && !picked.some((x) => x.member.id === p.memberId && x.month === p.month));
   const lines = [];
   if (done.length) {
-    lines.push('✅ Đã xác nhận đóng quỹ:', ...done.map(({ member, month, amount }) => `• ${label(member)} · ${monthText(month)} · ${new Intl.NumberFormat('vi-VN').format(amount)}đ`));
+    lines.push('✅ Đã xác nhận đóng quỹ:', ...done.map(({ member, month, amount }) => `• ${label(member)} · ${monthText(month)} · ${fmt(amount)}`));
   }
   if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng: ${already.map(label).join(', ')}`);
   if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào.`);
@@ -205,4 +249,30 @@ function confirmPending(rawState, body, { admin = false, now = Date.now(), websi
   return { reply: lines.join('\n'), state: { ...state, deposits, pending } };
 }
 
-module.exports = { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, currentFund, vnMonth, monthText, label, ADMIN_DEFAULT };
+/**
+ * The admin adds money straight to members ("thêm quỹ 200k cho Hùng", "nạp quỹ 7 và 9 mỗi người 500k"): saved at once, no waiting list.
+ * Anyone else is told only the admin can, and how to report their own payment.
+ */
+function addFund(rawState, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
+  if (!admin) return { reply: `Chỉ admin ${adminName} mới thêm tiền quỹ trực tiếp được nha 🙏\nBạn đã chuyển khoản thì nhắn “@Bot David Truong Hùng đã đóng quỹ 200k” để chờ admin xác nhận.`, state: null };
+  const state = migrate(rawState);
+  const amount = amountIn(body);
+  if (!amount) return { reply: `Bạn ghi thêm số tiền (từ ${fmt(MIN_AMOUNT)}) nha 🙏\nVí dụ: “@Bot David Truong thêm quỹ 200k cho Hùng” hoặc “… nạp quỹ 7 500k”.`, state: null };
+  const text = withoutAmounts(body).replace(/\b(them|nap|cong|bo sung|ghi nhan)\s+(tien\s+)?quy\b/g, ' ');
+  const { members, ambiguous, unknown } = targetsOf(state, text);
+  if (ambiguous) return { reply: askWhich(ambiguous), state: null };
+  if (!members.length) return { reply: unknown.length ? askExact(unknown) : 'Bạn thêm quỹ cho ai vậy? Ghi kèm tên hoặc số áo nha 🙏', state: null };
+
+  const month = vnMonth(now);
+  const at = new Date(now).toISOString();
+  const deposits = [...state.deposits, ...members.map((m, i) => ({ id: uid('d', now + i, m.id), memberId: m.id, amount, month, at, note: 'Thêm qua bot Zalo' }))];
+  // whoever was waiting for approval this month is settled by this payment
+  const pending = state.pending.filter((p) => !(p.month === month && members.some((m) => m.id === p.memberId)));
+  const next = { ...state, deposits, pending };
+  const lines = [`✅ Đã thêm ${fmt(amount)} vào quỹ cho:`, ...members.map((m) => `• ${label(m)} → số dư ${fmt(ledgerOf(next, m.id).balance)}`)];
+  if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào.`);
+  if (websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
+  return { reply: lines.join('\n'), state: next };
+}
+
+module.exports = { addFund, addFundIntent, amountIn, paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, currentFund, vnMonth, monthText, label, ADMIN_DEFAULT };

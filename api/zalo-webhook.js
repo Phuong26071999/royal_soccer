@@ -35,7 +35,7 @@ const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pi
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { linkIntent, selfIntro, resolveTarget, linkMember } = require('./_lib/zaloLink');
-const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
+const { paidIntent, confirmIntent, addFundIntent, isAdminSender, recordPaid, confirmPending, addFund, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
 const DEDUPE = { limit: 1, windowSeconds: 60 * 60 };
@@ -67,7 +67,7 @@ function secretOk(req) {
  * (Zalo name "Hoàng Phương", see zaloFund.js) can confirm, which moves them to the paid list ("@Bot xác nhận", "@Bot xác nhận 7").
  * Only accepted from the group chat the bot is set up for (ZALO_GROUP_CHAT_ID), and rate limited.
  */
-async function recordFundPayment(body, message, deps, confirming) {
+async function recordFundPayment(body, message, deps, mode) {
   const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
   const chatId = str(message.chat && message.chat.id, 100);
   if (!group || chatId !== group) return 'Mình chỉ ghi nhận đóng quỹ trong nhóm chính thôi nha.';
@@ -78,7 +78,7 @@ async function recordFundPayment(body, message, deps, confirming) {
   try {
     const state = await (deps.loadState || loadState)();
     const opts = { admin: isAdminSender(message.from), senderName: message.from && message.from.display_name, now: deps.now, websiteUrl: siteUrl(), adminName: (process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT };
-    const out = (confirming ? confirmPending : recordPaid)(state, body, opts);
+    const out = ({ confirm: confirmPending, add: addFund }[mode] || recordPaid)(state, body, opts);
     if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     return out.reply;
   } catch (err) {
@@ -203,8 +203,9 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
   if (selfIntro(body) && resolveTarget(await (deps.loadState || loadState)(), body).target) return { chatId, text: await linkZaloName(body, message, deps) };
   if (linkIntent(body)) return { chatId, text: await linkZaloName(body, message, deps) };
-  if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
-  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
+  if (addFundIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, 'add') };
+  if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, 'confirm') };
+  if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, 'paid') };
 
   // "show đội hình": send the picture of both teams of the next match
   if (lineupIntent(body)) {

@@ -484,6 +484,56 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     expect(other.out.text).toContain('nhóm chính');
   });
 
+  it('money in a message: 200k, 1,5tr, 2tr5, 200.000đ; never a shirt number, month or year', () => {
+    const { amountIn } = require('../../api/_lib/zaloFund');
+    expect(['200k', '1,5tr', '2tr5', '500 nghìn', '200.000đ', '200000', '1.000.000 vnd'].map(amountIn)).toEqual([200000, 1500000, 2500000, 500000, 200000, 200000, 1000000]);
+    ['7 đóng quỹ', 'tháng 12 năm 2026', '15/12', 'Hùng số 10', '500đ'].forEach((t) => expect(amountIn(t)).toBeNull());
+    expect(amountIn('7 đã đóng quỹ tháng 12 300k')).toBe(300000);
+  });
+
+  it('a member reports an amount: it waits for the admin with that amount, and the admin confirms it (or changes it)', async () => {
+    const reported = await run('@Bot David Truong Hùng đã đóng quỹ 300k');
+    expect(reported.out.text).toContain('300.000đ');
+    expect(reported.saved[0].deposits.find((d) => d.memberId === 'hung')).toBeUndefined();
+    expect(reported.saved[0].pending[0]).toMatchObject({ memberId: 'hung', amount: 300000, month: '2026-12' });
+    const ok = await run('@Bot David Truong xác nhận 7', { state: reported.saved[0], ...ADMIN });
+    expect(ok.out.text).toContain('300.000đ');
+    expect(ok.saved[0].deposits.find((d) => d.memberId === 'hung')).toMatchObject({ amount: 300000, month: '2026-12', at: new Date(NOW).toISOString() });
+    expect(ok.saved[0].pending).toHaveLength(0);
+    const changed = await run('@Bot David Truong xác nhận 7 250k', { state: reported.saved[0], ...ADMIN });
+    expect(changed.saved[0].deposits.find((d) => d.memberId === 'hung').amount).toBe(250000);
+    const plain = await run('@Bot David Truong Hùng đã đóng quỹ');
+    expect(plain.saved[0].pending[0].amount).toBe(100000); // no amount: the monthly fee
+  });
+
+  it('a second payment in a month needs an amount (top-up); without one it is a duplicate', async () => {
+    expect((await run('@Bot David Truong Nam đã đóng quỹ')).saved).toHaveLength(0);
+    const top = await run('@Bot David Truong Nam đã đóng quỹ thêm 200k');
+    expect(top.saved[0].pending[0]).toMatchObject({ memberId: 'nam', amount: 200000 });
+  });
+
+  it('only the admin adds money straight to a member: "thêm quỹ 200k cho Hùng"', async () => {
+    const denied = await run('@Bot David Truong thêm quỹ 200k cho Hùng');
+    expect(denied.saved).toHaveLength(0);
+    expect(denied.out.text).toContain('Chỉ admin');
+    const added = await run('@Bot David Truong thêm quỹ 200k cho Hùng', ADMIN);
+    expect(added.out.text).toContain('Đã thêm 200.000đ');
+    expect(added.out.text).toContain('số dư 200.000đ');
+    expect(added.saved[0].deposits.find((d) => d.memberId === 'hung')).toMatchObject({ amount: 200000, month: '2026-12', at: new Date(NOW).toISOString() });
+    const byNumber = await run('@Bot David Truong nạp quỹ 7 và 3 mỗi người 1,5tr', ADMIN);
+    expect(byNumber.saved[0].deposits.filter((d) => d.amount === 1500000).map((d) => d.memberId).sort()).toEqual(['an1', 'hung']);
+  });
+
+  it('adding money asks for the amount and the member when they are missing, and settles a waiting request', async () => {
+    expect((await run('@Bot David Truong thêm quỹ cho Hùng', ADMIN)).out.text).toContain('số tiền');
+    expect((await run('@Bot David Truong thêm quỹ 200k', ADMIN)).out.text).toContain('cho ai');
+    expect((await run('@Bot David Truong thêm quỹ 200k cho Zzz', ADMIN)).out.text).toContain('không thấy');
+    const waiting = await run('@Bot David Truong Hùng đã đóng quỹ');
+    const settled = await run('@Bot David Truong thêm quỹ 100k cho Hùng', { state: waiting.saved[0], ...ADMIN });
+    expect(settled.saved[0].pending).toHaveLength(0);
+    expect(settled.saved[0].deposits.filter((d) => d.memberId === 'hung')).toHaveLength(1);
+  });
+
   it('the id command replies with the sender Zalo id', async () => {
     const { out, saved } = await run('@Bot David Truong id', { id: 'u9' });
     expect(saved).toHaveLength(0);

@@ -38,9 +38,13 @@ function linkMember(state, body, { senderName = '', senderId = '', admin = false
   const id = String(senderId || '').trim().slice(0, 100);
   const isMe = (m) => (id && m.zaloId === id) || (m.zaloName && flat(m.zaloName) === flat(who));
   const mine = members.filter(isMe);
-  const { rest, target } = resolveTarget(state, body);
+  let { rest, target } = resolveTarget(state, body);
   if (!rest) {
-    return { reply: mine.length ? `Tên Zalo “${who}” đang liên kết với ${mine[0].name} rồi 👍` : HOW, state: null };
+    // "liên kết tài khoản tôi": no name given, so match the Zalo display name against the member names
+    if (mine.length) return { reply: `Tên Zalo “${who}” đang liên kết với ${mine[0].name} rồi 👍`, state: null };
+    target = resolveTarget(state, who).target;
+    if (!target) return { reply: `Mình chưa đoán ra bạn là ai từ tên Zalo “${who}”. ${HOW}`, state: null };
+    rest = who;
   }
   if (!target) {
     return { reply: `Mình chưa tìm ra thành viên nào khớp “${rest}” (hoặc trùng tên nhiều người). ${HOW}`, state: null };

@@ -225,7 +225,7 @@ describe('lk zalo', () => {
     expect(linkMember(st, 'lk zalo Nam', { senderName: 'Kẻ Lạ', admin: true }).state.members[1].zaloName).toBe('Kẻ Lạ');
   });
   it('explains how when no name is given', () => {
-    expect(linkMember(st, 'lk zalo', { senderName: 'Hùng Pro' }).reply).toContain('lk zalo <tên');
+    expect(linkMember(st, 'lk zalo', { senderName: 'Người Lạ' }).reply).toContain('lk zalo <tên');
   });
 });
 
@@ -242,5 +242,20 @@ describe('tôi là Kane', () => {
     const linked = out.state;
     expect(linkMember(linked, 'tôi là Kane', { senderName: 'Kẻ Lạ', senderId: 'u999' }).state).toBe(null);
     expect(linkMember(linked, 'tôi là Hùng', { senderName: 'Thanh Phong', senderId: 'u123' }).state).toBe(null);
+  });
+});
+
+describe('liên kết tài khoản tôi', () => {
+  const { linkIntent, linkMember } = require('../../api/_lib/zaloLink');
+  const st = { members: [{ id: 'k', name: 'Kane', number: 9 }, { id: 'h', name: 'Hùng', number: 30 }], matches: [], funds: [] };
+  it('works without a name when the Zalo name matches one member', () => {
+    expect(linkIntent('liên kết tài khoản tôi')).toBe(true);
+    const out = linkMember(st, 'liên kết tài khoản tôi', { senderName: 'Kane', senderId: 'u1' });
+    expect(out.state.members[0]).toMatchObject({ zaloName: 'Kane', zaloId: 'u1' });
+  });
+  it('asks for the name when the Zalo name matches nobody', () => {
+    const out = linkMember(st, 'liên kết tài khoản tôi', { senderName: 'Thanh Phong', senderId: 'u2' });
+    expect(out.state).toBe(null);
+    expect(out.reply).toContain('lk zalo <tên');
   });
 });

@@ -30,8 +30,9 @@ function resultData(state, matchId) {
     .map(([id, s]) => ({ name: (byId.get(id) || {}).name, team: teamOf(id), g: s.g || 0, a: s.a || 0 }))
     .filter((r) => r.name && r.g + r.a > 0)
     .sort((x, y) => y.g - x.g || y.a - x.a)
-    .slice(0, 8);
-  const mvp = match.mvp && byId.get(match.mvp) ? { name: byId.get(match.mvp).name, team: teamOf(match.mvp) } : null;
+    ;
+  const star = match.mvp && byId.get(match.mvp);
+  const mvp = star ? { name: star.name, team: teamOf(star.id), number: star.number, g: ((match.stats || {})[star.id] || {}).g || 0, a: ((match.stats || {})[star.id] || {}).a || 0, member: star } : null;
   const teams = [0, 1].map((i) => ({ name: `Đội ${i + 1}`, count: ((match.teams || [])[i] || []).length }));
   return { match, score: parseScore(match.score), teams, scorers, mvp };
 }

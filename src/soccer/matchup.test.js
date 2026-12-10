@@ -188,3 +188,20 @@ describe('match result picture', () => {
     expect(jpg.slice(0, 2).toString('hex')).toBe('ffd8');
   });
 });
+
+describe('who is out of balance', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'a', name: 'Hùng', tier: 3 }, { id: 'b', name: 'Nam', tier: 3 }, { id: 'c', name: 'Tú', tier: 3 }],
+    matches: [{ id: 'm', date: '2020-01-01T18:00', teams: [['a', 'b'], ['c']], costs: [{ id: 'x', note: 'sân', amount: 300000 }] }],
+    funds: [{ id: 'f', name: 'Quỹ T1', fee: 100000, status: 'open', payments: { '2020-01': ['a'] } }],
+    venues: [], videos: [],
+  };
+  it('lists members with zero or negative balance', () => {
+    const out = dataReply('lên danh sách ai cạn balance để đóng quỹ đi', st, { now: Date.parse('2026-12-09T15:00:00Z') });
+    expect(out).toContain('CẠN BALANCE');
+    expect(out).toContain('Nam');
+    expect(out).toContain('Tú');
+    expect(dataReply('ai chưa đóng quỹ', st, { now: 0 })).not.toContain('CẠN BALANCE');
+  });
+});

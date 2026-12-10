@@ -261,6 +261,23 @@ function memberOf(state, input) {
 
 const INTENTS = [
   {
+    id: 'lowBalance',
+    test: (i) => has(i, /\b(can|het|am|thap|it|thieu) (balance|so du)\b|\b(balance|so du) (can|am|thap|it|het)\b|\bai (can|het) (tien|quy)\b/),
+    run: ({ state }) => {
+      const rows = state.members
+        .map((m) => ({ m, l: ledgerOf(state, m.id) }))
+        .filter((r) => r.l.balance <= 0 && (r.l.played > 0 || r.l.contributed > 0))
+        .sort((a, b) => a.l.balance - b.l.balance);
+      if (!rows.length) return 'Không ai cạn balance cả, cả nhóm còn dư quỹ 🎉';
+      const open = openFundsOf(state)[0];
+      return [
+        `💸 CẠN BALANCE — ${rows.length} người cần đóng quỹ`,
+        ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${r.m.name}: ${r.l.balance < 0 ? `nợ ${money(-r.l.balance)}` : 'hết sạch (0đ)'}`),
+        open ? `Quỹ ${open.name}: ${money(open.fee)}/người. Anh em nhớ đóng nha 🙏` : 'Anh em nhớ đóng quỹ nha 🙏',
+      ].join('\n');
+    },
+  },
+  {
     id: 'memberDetail',
     test: (i, ctx) => Boolean(memberQuery(ctx.state, i, ctx.senderName)),
     run: ({ state, input, now, senderName }) => memberAnswer(state, memberQuery(state, input, senderName), now, senderName),

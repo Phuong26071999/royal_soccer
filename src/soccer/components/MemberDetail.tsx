@@ -26,6 +26,16 @@ interface Props {
   onClose: () => void;
 }
 
+/** Fun titles everyone can vote for, no typing needed. */
+const PRESET_TITLES = [
+  // vui vẻ, châm biếm
+  'cá nhân', 'vua tốc độ', 'thú đẻo', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
+  'thánh sút lên trời', 'chân gỗ quốc dân', 'ngã nghề nghiệp', 'luật sư cãi trọng tài', 'bình luận viên', 'đến muộn về sớm',
+  'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy',
+  // khen thật lòng
+  'vua phá lưới', 'bậc thầy kiến tạo', 'máy chạy bất tận', 'sát thủ vòng cấm', 'hậu vệ thép', 'người hùng phút 90',
+];
+
 type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 
 const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onTogglePaid, onRemove, onClose }: Props) => {
@@ -39,9 +49,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
   const [tab, setTab] = useState<DetailTab>('card');
-  const [newTitle, setNewTitle] = useState('');
-  const titleList = [...(member.titles || [])].sort((a, b) => b.votes.length - a.votes.length);
-  const addTitle = () => { const t = newTitle.trim(); if (t.length >= 2) { void onVoteTitle(member.id, t, true); setNewTitle(''); } };
+  // the ready-made titles are always listed (0 votes at first); most votes first, ties keep the list order
+  const voted = member.titles || [];
+  const titleList = [...PRESET_TITLES.map((text) => voted.find((t) => t.text.toLowerCase() === text) || { text, votes: [] as string[] }), ...voted.filter((t) => !PRESET_TITLES.includes(t.text.toLowerCase()))]
+    .sort((a, b) => b.votes.length - a.votes.length);
   const fromMatches = matchTotals(state.matches, member.id);
   // goals/assists are not edited here: they come from the match history (plus any older hand-entered base)
   const goals = member.goals;
@@ -424,12 +435,11 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
         <div className="sc-dpane" hidden={tab !== 'titles'}>
           <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu, danh hiệu nhiều phiếu nhất là của {member.name}.</p>
           <ul className="sc-titles">
-            {titleList.length === 0 && <li className="sc-muted">Chưa có danh hiệu nào. Đề xuất cái đầu tiên bên dưới.</li>}
-            {titleList.map((t, i) => {
+                        {titleList.map((t, i) => {
               const mine = t.votes.includes(voterId());
               return (
-                <li key={t.text} className={i === 0 ? 'top' : ''}>
-                  <span>{i === 0 && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text}</span>
+                <li key={t.text} className={i === 0 && t.votes.length ? 'top' : ''}>
+                  <span>{i === 0 && t.votes.length > 0 && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</span>
                   <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
                     <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
                   </button>
@@ -437,12 +447,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
               );
             })}
           </ul>
-          {isAdmin && (
-            <div className="sc-title-add">
-              <input value={newTitle} maxLength={30} placeholder="Đề xuất danh hiệu, VD: vua tốc độ" onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTitle()} />
-              <button type="button" className="sc-btn" disabled={newTitle.trim().length < 2} onClick={addTitle}>Đề xuất + bầu</button>
-            </div>
-          )}
         </div>
 
         <div className="sc-dpane" hidden={tab !== 'fund'}>

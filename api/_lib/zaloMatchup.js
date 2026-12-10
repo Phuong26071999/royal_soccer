@@ -7,6 +7,7 @@
 
 const { norm, careerOf, findMembers } = require('./zaloData');
 const { pickMatch, whenText } = require('./lineupImage');
+const { pitchResult } = require('./pitchImage');
 
 /** Asks to rate / compare the two teams or to name who will shine. */
 const matchupIntent = (body) => {
@@ -131,15 +132,15 @@ function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
 /** "Đội nào mặc áo pitch": flip a coin 7 times (heads = Đội 1, tails = Đội 2), the majority wears the pitch bibs. */
 const pitchIntent = (body) => { const t = norm(body); return /\bpitch\b/.test(t) && /\b(doi nao|ai|mac|ao|tung|boc|chon)\b/.test(t); };
 
-/** 7 random flips as a string: '1' = heads (Đội 1), '0' = tails (Đội 2). */
-const pitchFlips = (rand = Math.random) => Array.from({ length: 7 }, () => (rand() < 0.5 ? '1' : '0')).join('');
+/** Random toss as 'T' + 7 flips: T = team ('1'|'2') that owns heads, flips '1' = heads. */
+const pitchFlips = (rand = Math.random) => (rand() < 0.5 ? '1' : '2') + Array.from({ length: 7 }, () => (rand() < 0.5 ? '1' : '0')).join('');
 
-function pitchAnswer(flips) {
-  const heads = [...flips].filter((c) => c === '1').length;
-  const winner = heads > 3 ? 'Đội 1' : 'Đội 2';
-  return `🪙 Tung đồng xu 7 lần: ${[...flips].map((c) => (c === '1' ? 'Ngửa' : 'Sấp')).join(' · ')}
-Ngửa (Đội 1) ${heads} - Sấp (Đội 2) ${7 - heads}
-👕 ${winner} mặc áo pitch!`;
+function pitchAnswer(f) {
+  const { headsTeam, flips, heads, tails, winner } = pitchResult(f);
+  return `🪙 Ngửa = Đội ${headsTeam}, Sấp = Đội ${3 - headsTeam}
+Tung 7 lần: ${[...flips].map((c) => (c === '1' ? 'Ngửa' : 'Sấp')).join(' · ')}
+Ngửa ${heads} - Sấp ${tails}
+👕 Đội ${winner} mặc áo pitch!`;
 }
 
 /** "Đội 2 là đội nào" / "đội 1 gồm ai": who is in a numbered team of the next lined-up match. */

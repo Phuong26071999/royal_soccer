@@ -120,13 +120,15 @@ describe('random pick for the rice run', () => {
 
 describe('coin toss for the pitch bibs', () => {
   const { pitchIntent, pitchAnswer, pitchFlips } = require('../../api/_lib/zaloMatchup');
-  it('flips 7 times and names the majority', () => {
+  it('flips 7 times, heads belongs to a random team, majority wears the bibs', () => {
     expect(pitchIntent('hôm nào đội nào mặc áo pitch')).toBe(true);
     expect(pitchIntent('trận tới khi nào')).toBe(false);
-    const heads = pitchAnswer(pitchFlips(() => 0.1));
-    expect(heads).toContain('Ngửa (Đội 1) 7 - Sấp (Đội 2) 0');
-    expect(heads).toContain('Đội 1 mặc áo pitch');
-    expect(pitchAnswer(pitchFlips(() => 0.9))).toContain('Đội 2 mặc áo pitch');
+    expect(pitchAnswer('11111111')).toContain('Đội 1 mặc áo pitch');   // team 1 owns heads, 7 heads
+    expect(pitchAnswer('21111111')).toContain('Đội 2 mặc áo pitch');   // team 2 owns heads, 7 heads
+    expect(pitchAnswer('10000000')).toContain('Đội 2 mặc áo pitch');   // team 1 owns heads, 7 tails
+    expect(pitchAnswer('11111111')).toContain('Ngửa 7 - Sấp 0');
+    const seen = new Set(Array.from({ length: 60 }, () => pitchFlips()[0]));
+    expect(seen.size).toBe(2);
   });
 });
 
@@ -134,7 +136,7 @@ describe('pitch picture', () => {
   it('renders a JPEG for a flip string', () => {
     const { renderJpg } = require('../../api/_lib/lineupImage');
     const { buildPitchSvg } = require('../../api/_lib/pitchImage');
-    const jpg = renderJpg(buildPitchSvg({ flips: '1011001' }));
+    const jpg = renderJpg(buildPitchSvg({ f: '21011001' }));
     expect(jpg.slice(0, 2).toString('hex')).toBe('ffd8');
   });
 });
@@ -152,5 +154,37 @@ describe('which team is Đội N', () => {
     expect(out).toContain('Thầy Quân');
     expect(out).toContain('Tú');
     expect(out).not.toContain('Hùng');
+  });
+});
+
+describe('match result picture', () => {
+  const { resultIntent, resultText, resultPhoto, resultData } = require('../../api/_lib/zaloResult');
+  const st = {
+    members: state.members,
+    matches: [
+      { id: 'old', date: '2020-01-01T18:00', location: 'Sân B', score: '1-0', teams: [['a'], ['b']], stats: { a: { g: 1, a: 0 } } },
+      { id: 'new', date: '2026-12-09T18:00', location: 'Sân A', score: '12-13', teams: [['a', 'b'], ['c', 'd']], stats: { a: { g: 2, a: 0 }, d: { g: 1, a: 3 } }, mvp: 'c' },
+    ],
+  };
+  it('recognises the command', () => {
+    expect(resultIntent('show kết quả trận')).toBe(true);
+    expect(resultIntent('xem tỉ số trận vừa rồi')).toBe(true);
+    expect(resultIntent('trận tới khi nào')).toBe(false);
+  });
+  it('reports the latest match that has a score', () => {
+    const d = resultData(st);
+    expect(d.match.id).toBe('new');
+    expect(d.score).toEqual([12, 13]);
+    expect(d.mvp.name).toBe('Thầy Quân');
+    expect(resultText(st)).toContain('Đội 1 12 - 13 Đội 2 (Đội 2 thắng)');
+    expect(resultPhoto(st)).toBe('/api/result?m=new');
+    expect(resultPhoto({ members: [], matches: [] })).toBe('');
+  });
+  it('renders a JPEG', () => {
+    const { renderJpg } = require('../../api/_lib/lineupImage');
+    const { buildResultSvg } = require('../../api/_lib/resultImage');
+    const d = resultData(st);
+    const jpg = renderJpg(buildResultSvg({ when: 'x', place: 'y', teams: d.teams, score: d.score, scorers: d.scorers, mvp: d.mvp }));
+    expect(jpg.slice(0, 2).toString('hex')).toBe('ffd8');
   });
 });

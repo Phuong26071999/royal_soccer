@@ -1,0 +1,58 @@
+'use strict';
+
+/** "Show kết quả trận": the latest match that has a score or stats entered, as text and as a picture (/api/result). */
+
+const { norm, findMembers } = require('./zaloData');
+const { whenText } = require('./lineupImage');
+
+/** "show kết quả trận", "xem tỉ số trận", "kết quả trận vừa rồi"... */
+const resultIntent = (body) => {
+  const t = norm(body);
+  return /\b(ket qua|ti so|ty so)\b/.test(t) && /\btran\b/.test(t);
+};
+
+const parseScore = (s) => { const m = /(\d+)\s*[-–:]\s*(\d+)/.exec(String(s || '')); return m ? [Number(m[1]), Number(m[2])] : null; };
+
+/** Latest match (by date) with a score or per-player stats; optional id. */
+function pickResult(state, matchId) {
+  const has = (m) => m.score || (m.stats && Object.keys(m.stats).length);
+  const list = (state.matches || []).filter((m) => (matchId ? m.id === matchId : has(m)));
+  return [...list].sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+}
+
+/** { match, score: [a, b] | null, teams: [{ name, count }], scorers: [{ name, team, g, a }], mvp } or null. */
+function resultData(state, matchId) {
+  const match = pickResult(state, matchId);
+  if (!match) return null;
+  const byId = new Map((state.members || []).map((m) => [m.id, m]));
+  const teamOf = (id) => (match.teams || []).findIndex((ids) => ids.includes(id)) + 1;
+  const scorers = Object.entries(match.stats || {})
+    .map(([id, s]) => ({ name: (byId.get(id) || {}).name, team: teamOf(id), g: s.g || 0, a: s.a || 0 }))
+    .filter((r) => r.name && r.g + r.a > 0)
+    .sort((x, y) => y.g - x.g || y.a - x.a)
+    .slice(0, 8);
+  const mvp = match.mvp && byId.get(match.mvp) ? { name: byId.get(match.mvp).name, team: teamOf(match.mvp) } : null;
+  const teams = [0, 1].map((i) => ({ name: `Đội ${i + 1}`, count: ((match.teams || [])[i] || []).length }));
+  return { match, score: parseScore(match.score), teams, scorers, mvp };
+}
+
+function resultText(state) {
+  const d = resultData(state);
+  if (!d) return 'Chưa có trận nào được nhập tỉ số hay thành tích trên website nha 🙌';
+  const { match, score } = d;
+  const verdict = !score ? '' : score[0] === score[1] ? ' (hòa)' : ` (Đội ${score[0] > score[1] ? 1 : 2} thắng)`;
+  return [
+    `🏁 KẾT QUẢ ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`,
+    score ? `🔢 Đội 1 ${score[0]} - ${score[1]} Đội 2${verdict}` : '🔢 Chưa nhập tỉ số',
+    d.mvp ? `👑 MVP: ${d.mvp.name}` : null,
+    d.scorers.length ? `⚽ ${d.scorers.map((r) => `${r.name} ${r.g}b${r.a ? `+${r.a}kt` : ''}`).join(', ')}` : null,
+  ].filter(Boolean).join('\n');
+}
+
+/** Picture URL, '' when there is nothing to show. */
+const resultPhoto = (state) => { const d = resultData(state); return d ? `/api/result?m=${encodeURIComponent(d.match.id)}` : ''; };
+
+/** True when the question names a member (then it is that member's question, not the match result). */
+const namesMember = (state, body) => findMembers(state, norm(body)).length > 0;
+
+module.exports = { resultIntent, resultData, resultText, resultPhoto, namesMember };

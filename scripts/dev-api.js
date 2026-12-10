@@ -40,6 +40,7 @@ const memberCardHandler = require('../api/member-card');
 const rankingHandler = require('../api/ranking');
 const matchupHandler = require('../api/matchup');
 const pitchHandler = require('../api/pitch');
+const resultHandler = require('../api/result');
 
 http
   .createServer((req, res) => {
@@ -55,6 +56,7 @@ http
     if (pathname === '/api/ranking') return rankingHandler(req, res);
     if (pathname === '/api/matchup') return matchupHandler(req, res);
     if (pathname === '/api/pitch') return pitchHandler(req, res);
+    if (pathname === '/api/result') return resultHandler(req, res);
     res.statusCode = 404;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: { code: 'not_found', message: 'Not found.' } }));

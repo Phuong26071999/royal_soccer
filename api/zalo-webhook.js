@@ -30,6 +30,7 @@ const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { memberPhoto, rankingPhoto, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
+const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
@@ -161,6 +162,10 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   }
 
   // "đánh giá sức mạnh 2 đội, ai toả sáng": scouting report of the next lined-up match
+  if (resultIntent(body)) {
+    const st = await (deps.loadState || loadState)();
+    if (!namesMember(st, body)) { const photo = resultPhoto(st); return photo ? { chatId, text: '', photo, fallback: resultText(st) } : { chatId, text: resultText(st) }; }
+  }
   if (pitchIntent(body)) { const f = pitchFlips(); const text = pitchAnswer(f); return { chatId, text: '', photo: `/api/pitch?f=${f}`, fallback: text }; }
   if (pickIntent(body)) return { chatId, text: pickAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
   if (teamIntent(body)) {

@@ -1,6 +1,6 @@
 'use strict';
 
-/** GET /api/pitch?f=1010011 — the coin-toss picture (JPEG) the Zalo bot sends for "đội nào mặc áo pitch". */
+/** GET /api/pitch?f=21010011 — the coin-toss picture (JPEG) the Zalo bot sends for "đội nào mặc áo pitch". */
 
 const { send } = require('./_lib/http');
 const { renderJpg, randomBackground } = require('./_lib/lineupImage');
@@ -10,8 +10,8 @@ function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { code: 'method_not_allowed' } }, { Allow: 'GET' });
   try {
     const f = new URL(req.url, 'http://x').searchParams.get('f') || '';
-    if (!/^[01]{7}$/.test(f)) return send(res, 400, { error: { code: 'bad_flips' } });
-    const jpg = renderJpg(buildPitchSvg({ flips: f, background: randomBackground() }));
+    if (!/^[12][01]{7}$/.test(f)) return send(res, 400, { error: { code: 'bad_flips' } });
+    const jpg = renderJpg(buildPitchSvg({ f, background: randomBackground() }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpg.length));

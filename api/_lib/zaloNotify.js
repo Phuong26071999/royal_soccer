@@ -18,6 +18,7 @@
 
 const API_BASE = 'https://bot-api.zaloplatforms.com';
 const TIMEOUT_MS = 4000;
+const PHOTO_TIMEOUT_MS = 8000;
 const MAX_MESSAGES_PER_SAVE = 5;
 
 const enabled = () => Boolean((process.env.ZALO_BOT_TOKEN || '').trim() && (process.env.ZALO_GROUP_CHAT_ID || '').trim());
@@ -139,7 +140,7 @@ async function sendReminder(match, members, fetchImpl = globalThis.fetch) {
 async function sendPhoto(photoUrl, caption, fetchImpl, chatId) {
   const token = process.env.ZALO_BOT_TOKEN.trim();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), PHOTO_TIMEOUT_MS); // Zalo downloads the picture first, so it answers slower than for text
   try {
     const res = await fetchImpl(`${API_BASE}/bot${token}/sendPhoto`, {
       method: 'POST',

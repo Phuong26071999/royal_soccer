@@ -265,7 +265,11 @@ async function handler(req, res) {
         const base = siteUrl().replace(/\/+$/, '');
         let sent = false;
         if (action.photo && (base || /^https:\/\//.test(action.photo))) {
-          try { sent = await sendPhoto(/^https:\/\//.test(action.photo) ? action.photo : `${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] photo reply failed'); }
+          try { sent = await sendPhoto(/^https:\/\//.test(action.photo) ? action.photo : `${base}${action.photo}`, action.text, globalThis.fetch, action.chatId); } catch (err) {
+            console.error('[zalo-webhook] photo reply failed');
+            // Timed out: Zalo already has the request and usually still posts the picture, so no duplicate text
+            if (err && err.name === 'AbortError') sent = true;
+          }
         }
         if (!sent) await sendText(action.fallback || action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
       } catch (err) {

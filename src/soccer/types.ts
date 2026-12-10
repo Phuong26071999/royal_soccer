@@ -3,6 +3,8 @@ export interface Member {
   name: string;
   /** The member's name on Zalo: the bot also finds the member by it (fund payments, questions). */
   zaloName?: string;
+  /** Zalo user id, set when the member links themselves with the bot ("lk zalo" / "tôi là Kane"). */
+  zaloId?: string;
   /** Shirt number 0-99, null when not set. */
   number: number | null;
   /** 1 (D) to 5 (S). */

@@ -247,6 +247,7 @@ function parseMember(m, i) {
     id: memberId,
     name: str(m.name, 60, `members[${i}].name`),
     zaloName: typeof m.zaloName === 'string' ? m.zaloName.trim().slice(0, 60) : '',
+    zaloId: typeof m.zaloId === 'string' ? m.zaloId.trim().slice(0, 100) : '',   // set by the bot's "lk zalo", not editable on the site
     number: shirtNumber(m.number, `members[${i}].number`),
     tier: int(m.tier, 1, 5, `members[${i}].tier`),
     goals: int(m.goals, 0, 9999, `members[${i}].goals`),

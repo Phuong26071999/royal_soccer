@@ -32,6 +32,7 @@ const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloG
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
+const { linkIntent, selfIntro, resolveTarget, linkMember } = require('./_lib/zaloLink');
 const { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -79,6 +80,26 @@ async function recordFundPayment(body, message, deps, confirming) {
   } catch (err) {
     console.error('[zalo-webhook] could not record the fund payment');
     return 'Mình chưa ghi nhận được lúc này, bạn thử lại sau hoặc cập nhật trên website nha.';
+  }
+}
+
+/** "lk zalo Hùng": link the sender's Zalo name to a member. Group chat only, rate limited, saved like a fund payment. */
+async function linkZaloName(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ liên kết tên Zalo trong nhóm chính thôi nha.';
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa liên kết được.';
+  const limit = await (deps.fundLimit || (() => hitLimit('zalo-link', 'all', FUND_WRITES)))();
+  if (!limit.allowed) return 'Mình vừa liên kết khá nhiều lượt rồi, đợi một lát rồi thử lại nha.';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const out = linkMember(state, body, { senderName: message.from && message.from.display_name, senderId: str(message.from && message.from.id, 100), admin: isAdminSender(message.from) });
+    if (out.state) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] could not link the zalo name');
+    return 'Mình chưa liên kết được lúc này, bạn thử lại sau hoặc nhờ admin sửa trên website nha.';
   }
 }
 
@@ -150,6 +171,9 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   }
   if (goldIntent(body)) return { chatId, text: await goldAnswer({ fetchImpl: deps.fetchImpl, now: deps.now }) };
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
+  // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
+  if (selfIntro(body) && resolveTarget(await (deps.loadState || loadState)(), body).target) return { chatId, text: await linkZaloName(body, message, deps) };
+  if (linkIntent(body)) return { chatId, text: await linkZaloName(body, message, deps) };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, true) };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, false) };
 

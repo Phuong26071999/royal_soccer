@@ -102,12 +102,15 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
           const m = shown(base);
           const paid = paidNow.has(m.id);
           const matches = state.matches.filter((x) => participantsOf(x).includes(m.id)).length;
-          const label = `${m.name}${m.number !== null ? `, số áo ${m.number}` : ''}, tier ${TIERS[m.tier].label}, ${m.goals} bàn, ${paid ? 'đã đóng quỹ' : 'chưa đóng quỹ'}`;
+          const label = `${m.name}${m.number !== null ? `, số áo ${m.number}` : ''}, tier ${TIERS[m.tier].label}, ${m.goals} bàn, ${paid ? 'đã đóng quỹ' : 'chưa đóng quỹ'}${m.zaloName ? `, Zalo ${m.zaloName}` : ''}`;
           return (
             <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(base)} aria-label={label}>
               <PlayerCard member={m} matches={matches} variant={cardStyle} />
               <span className={`sc-paid-flag${paid ? ' yes' : ''}`}>
                 <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>{paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
+              </span>
+              <span className={`sc-zalo-tag${m.zaloName ? ' on' : ''}`} title="Tên trên Zalo (liên kết bằng “lk zalo” với bot)">
+                <i className="bx bx-chat" aria-hidden="true"></i>{m.zaloName || 'Chưa liên kết Zalo'}
               </span>
             </button>
           );

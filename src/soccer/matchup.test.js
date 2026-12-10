@@ -205,3 +205,42 @@ describe('who is out of balance', () => {
     expect(dataReply('ai chưa đóng quỹ', st, { now: 0 })).not.toContain('CẠN BALANCE');
   });
 });
+
+describe('lk zalo', () => {
+  const { linkIntent, linkMember } = require('../../api/_lib/zaloLink');
+  const st = { members: [{ id: 'a', name: 'Hùng', number: 30 }, { id: 'b', name: 'Nam', number: 7, zaloName: 'Nam Béo' }], matches: [], funds: [] };
+  it('recognises the command', () => {
+    expect(linkIntent('lk zalo Hùng')).toBe(true);
+    expect(linkIntent('liên kết zalo số 30')).toBe(true);
+    expect(linkIntent('liên kết')).toBe(true);
+    expect(linkIntent('trận tới khi nào')).toBe(false);
+  });
+  it('links the sender to a member by name or shirt number', () => {
+    const a = linkMember(st, 'lk zalo Hùng', { senderName: 'Hùng Pro' });
+    expect(a.state.members[0].zaloName).toBe('Hùng Pro');
+    expect(linkMember(st, 'liên kết zalo số 30', { senderName: 'X Y' }).state.members[0].zaloName).toBe('X Y');
+  });
+  it('does not take over a member linked to another Zalo name, unless admin', () => {
+    expect(linkMember(st, 'lk zalo Nam', { senderName: 'Kẻ Lạ' }).state).toBe(null);
+    expect(linkMember(st, 'lk zalo Nam', { senderName: 'Kẻ Lạ', admin: true }).state.members[1].zaloName).toBe('Kẻ Lạ');
+  });
+  it('explains how when no name is given', () => {
+    expect(linkMember(st, 'lk zalo', { senderName: 'Hùng Pro' }).reply).toContain('lk zalo <tên');
+  });
+});
+
+describe('tôi là Kane', () => {
+  const { selfIntro, resolveTarget, linkMember } = require('../../api/_lib/zaloLink');
+  const st = { members: [{ id: 'k', name: 'Kane', number: 9 }, { id: 'h', name: 'Hùng', number: 30 }], matches: [], funds: [] };
+  it('links the sender id and name when the sentence names a member', () => {
+    expect(selfIntro('tôi là Kane')).toBe(true);
+    expect(resolveTarget(st, 'tôi là Kane').target.id).toBe('k');
+    expect(resolveTarget(st, 'tôi là fan MU').target).toBe(null);
+    const out = linkMember(st, 'tôi là Kane', { senderName: 'Thanh Phong', senderId: 'u123' });
+    expect(out.state.members[0]).toMatchObject({ zaloName: 'Thanh Phong', zaloId: 'u123' });
+    // a second account cannot take Kane, the same account cannot take a second member
+    const linked = out.state;
+    expect(linkMember(linked, 'tôi là Kane', { senderName: 'Kẻ Lạ', senderId: 'u999' }).state).toBe(null);
+    expect(linkMember(linked, 'tôi là Hùng', { senderName: 'Thanh Phong', senderId: 'u123' }).state).toBe(null);
+  });
+});

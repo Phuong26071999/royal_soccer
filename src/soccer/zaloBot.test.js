@@ -469,13 +469,24 @@ describe('Zalo: "đã đóng quỹ" waits for the admin to confirm', () => {
     expect(d.out.text).toContain('Chỉ admin');
   });
 
-  it('even when the admin says someone paid, it is only saved as waiting until they confirm', async () => {
+  it('when the admin says someone paid it is saved as a payment at once (a member still waits for the admin)', async () => {
     const { out, saved } = await run('@Bot David Truong 7 đã đóng quỹ', { ...ADMIN });
-    expect(out.text).toContain('chờ admin');
-    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam']);
-    expect(fundOf(saved[0]).pending['2026-12']).toEqual(['hung']);
-    const done = await run('@Bot David Truong xác nhận 7', { state: saved[0], ...ADMIN });
-    expect(fundOf(done.saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+    expect(out.text).toContain('Đã ghi nhận đóng quỹ');
+    expect(fundOf(saved[0]).payments['2026-12']).toEqual(['nam', 'hung']);
+    expect(saved[0].pending).toHaveLength(0);
+    expect(saved[0].deposits.find((d) => d.memberId === 'hung')).toMatchObject({ amount: 100000, at: new Date(NOW).toISOString() });
+    const withAmount = await run('@Bot David Truong Hùng đã đóng quỹ 100k', { ...ADMIN });
+    expect(withAmount.saved[0].deposits.find((d) => d.memberId === 'hung').amount).toBe(100000);
+    const already = await run('@Bot David Truong Nam đã đóng quỹ', { ...ADMIN });
+    expect(already.saved).toHaveLength(0);
+    // a member's own report is still only a request
+    const member = await run('@Bot David Truong 7 đã đóng quỹ');
+    expect(member.out.text).toContain('chờ admin');
+    expect(member.saved[0].deposits.find((d) => d.memberId === 'hung')).toBeUndefined();
+    // the admin saying it settles a request that was waiting
+    const settled = await run('@Bot David Truong 7 đã đóng quỹ', { state: member.saved[0], ...ADMIN });
+    expect(settled.saved[0].pending).toHaveLength(0);
+    expect(settled.saved[0].deposits.filter((d) => d.memberId === 'hung')).toHaveLength(1);
   });
 
   it('refuses outside the group', async () => {

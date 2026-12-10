@@ -1404,62 +1404,6 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
 @media (max-width: 760px) { .sc-rm { padding: 1rem 1rem .9rem; border-radius: 1.6rem; } .sc-rm-title b { font-size: 2rem; } .sc-rm-frame img { max-height: calc(100dvh - 20rem); } .sc-rm-foot > span { display: none; } .sc-rm-maps { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { .sc-rm-overlay, .sc-rm { animation: none; } }
 
-/* Xây tháp (tower game): HUD row above the board, card overlays inside it */
-.sc-tower { display: grid; gap: 1.2rem; width: min(100%, 46rem); margin: 0 auto; padding: 1.2rem 0 3.2rem; }
-.sc-tower-hud { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; align-items: stretch;
-    > div { background: $surface; border: .1rem solid $line; border-radius: $r-sm; padding: .8rem 1.2rem; min-width: 0;
-        small { display: block; font-size: 1.1rem; letter-spacing: .12em; text-transform: uppercase; color: $soft; }
-        b { display: block; font-family: $display; font-weight: 800; font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; em { font-size: 1.3rem; font-style: normal; color: $soft; font-weight: 600; } } } }
-.sc-tower-board { position: relative; height: min(68dvh, 64rem); min-height: 38rem; border-radius: $r; overflow: hidden; background: #0b1230; box-shadow: 0 0 0 .1rem $line, 0 1.6rem 4rem rgba(0, 0, 0, .35); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
-    &.live { cursor: pointer; }
-    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } }
-.sc-tower-stage, .sc-tower-tip { position: absolute; left: 50%; translate: -50% 0; padding: .5rem 1.4rem; border-radius: 99rem; background: rgba(0, 0, 0, .45); color: #fff; font-family: $display; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; pointer-events: none; white-space: nowrap; }
-.sc-tower-stage { top: 1.2rem; font-size: 1.4rem; }
-.sc-tower-tip { bottom: 1.6rem; font-size: 1.5rem; animation: sc-tower-blink 1.4s ease-in-out infinite; }
-.sc-tower-combo { position: absolute; right: 1.4rem; top: 1.2rem; font-family: $display; font-weight: 800; font-size: 3.4rem; color: #ffe27a; text-shadow: 0 .2rem 0 rgba(0, 0, 0, .5); pointer-events: none; animation: sc-tower-pop .35s $ease; }
-.sc-tower-card { position: absolute; inset: 0; margin: auto; width: min(32rem, calc(100% - 3.2rem)); height: fit-content; max-height: calc(100% - 3.2rem); overflow: auto; display: grid; gap: 1.2rem; padding: 2.4rem 2rem; text-align: center; background: rgba(var(--sc-bg-rgb), .88); backdrop-filter: blur(1rem); -webkit-backdrop-filter: blur(1rem); border: .1rem solid $line; border-radius: $r; animation: sc-tower-in .4s $ease;
-    h2 { font-family: $display; font-weight: 800; font-size: 4.4rem; line-height: .95; text-transform: uppercase; letter-spacing: .02em; span { color: $accent; } }
-    &.compact h2 { font-size: 3.4rem; }
-    ol { list-style: none; display: grid; gap: .6rem; text-align: left; font-size: 1.4rem; color: $soft; counter-reset: s; li { counter-increment: s; display: grid; grid-template-columns: 2.4rem 1fr; gap: .8rem; &::before { content: counter(s); display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: $surface-2; color: $accent; font-weight: 700; font-size: 1.2rem; } } }
-    .sc-btn { width: 100%; justify-content: center; min-height: 4.8rem; } }
-.sc-tower-best { font-size: 1.5rem; color: $soft; b { color: $text; font-family: $display; font-size: 2rem; } }
-.sc-tower-why { font-size: 1.4rem; color: $soft; }
-.sc-tower-result { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; text-align: left;
-    div { background: $surface; border-radius: $r-sm; padding: .8rem 1.2rem; }
-    dt { font-size: 1.1rem; letter-spacing: .1em; text-transform: uppercase; color: $soft; }
-    dd { font-family: $display; font-weight: 800; font-size: 2.2rem; font-variant-numeric: tabular-nums; } }
-@keyframes sc-tower-in { from { opacity: 0; transform: translateY(1.6rem) scale(.96); } }
-@keyframes sc-tower-pop { from { transform: scale(1.8); opacity: 0; } }
-@keyframes sc-tower-blink { 50% { opacity: .5; } }
-@media (max-width: 520px) { .sc-tower-hud > div { padding: .6rem .9rem; b { font-size: 2.2rem; } } .sc-tower-board { height: min(66dvh, 60rem); min-height: 34rem; } }
-@media (prefers-reduced-motion: reduce) { .sc-tower-card, .sc-tower-combo, .sc-tower-tip { animation: none; } }
-
-/* tower UI polish: glass HUD, glowing frame, bolder cards */
-.sc-tower-hud > div { position: relative; overflow: hidden; background: linear-gradient(160deg, rgba(var(--sc-accent-rgb), .12), rgba(var(--sc-surface-rgb), .9) 60%); border-color: rgba(var(--sc-accent-rgb), .22);
-    b { background: linear-gradient(180deg, #fff, rgba(var(--sc-accent-rgb), 1)); -webkit-background-clip: text; background-clip: text; color: transparent; } }
-.sc-tower-board { box-shadow: 0 0 0 .2rem rgba(var(--sc-accent-rgb), .35), 0 0 4rem rgba(var(--sc-accent-rgb), .18), 0 1.6rem 4rem rgba(0, 0, 0, .4); }
-.sc-tower-card { background: linear-gradient(180deg, rgba(var(--sc-surface-rgb), .92), rgba(var(--sc-bg-rgb), .94)); box-shadow: 0 2rem 5rem rgba(0, 0, 0, .5), inset 0 .1rem 0 rgba(255, 255, 255, .12);
-    h2 { text-shadow: 0 .3rem 0 rgba(0, 0, 0, .35); } }
-.sc-tower-play { font-size: 1.8rem; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 .8rem 2rem rgba(var(--sc-accent-rgb), .35); }
-.sc-tower-stage { background: rgba(0, 0, 0, .55); box-shadow: inset 0 0 0 .1rem rgba(255, 255, 255, .25); backdrop-filter: blur(.6rem); }
-.sc-tower-combo { padding: .2rem 1.2rem; border-radius: 99rem; background: rgba(0, 0, 0, .45); }
-
-.sc-tower-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem;
-    button { display: grid; gap: .2rem; justify-items: center; padding: .8rem .4rem; min-height: 5.2rem; border-radius: $r-sm; border: .1rem solid $line; background: $surface; color: $soft; cursor: pointer; transition: transform .15s $ease, background .15s;
-        b { font-family: $display; font-weight: 800; font-size: 1.8rem; text-transform: uppercase; letter-spacing: .05em; color: $text; }
-        small { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-        &:active { transform: scale(.96); }
-        &.on { background: $accent; border-color: transparent; color: $accent-ink; b { color: $accent-ink; } }
-        &.on.hard { background: var(--sc-danger); } &.on.easy { background: var(--sc-mint); color: #06210f; b { color: #06210f; } } } }
-
-/* tower UI v3: icon buttons on the board, progress to the next district, bigger bolder stats */
-.sc-tower-tools { position: absolute; left: 1rem; top: 1rem; z-index: 3; display: grid; gap: .8rem;
-    button { width: 4.4rem; height: 4.4rem; border-radius: 50%; border: .1rem solid rgba(255, 255, 255, .3); background: rgba(0, 0, 0, .45); backdrop-filter: blur(.6rem); display: grid; place-items: center; cursor: pointer; transition: transform .15s $ease, background .15s; &:hover { background: rgba(0, 0, 0, .6); } &:active { transform: scale(.9); }
-        svg { width: 2.2rem; height: 2.2rem; fill: #fff; .s { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; } } } }
-.sc-tower-stage { display: grid; gap: .5rem; justify-items: center; padding: .6rem 1.6rem .8rem;
-    i { display: block; width: 9rem; height: .4rem; border-radius: 1rem; background: rgba(255, 255, 255, .25); position: relative; overflow: hidden; &::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: #ffe27a; border-radius: inherit; transition: width .4s $ease; } } }
-.sc-tower-hud > div { padding: 1rem 1.4rem; small { font-size: 1.2rem; } b { font-size: 3.2rem; } }
-
 /* ---------- "Nhân vật" card: a customised player figure instead of the photo ---------- */
 .sc-ucard-fig { position: absolute; right: 2cqw; top: 1cqw; bottom: 0; width: 58cqw; z-index: 1; pointer-events: none;
     svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1.2cqw 2cqw rgba(0, 0, 0, .35)); } }

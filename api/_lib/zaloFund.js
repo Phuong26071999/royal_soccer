@@ -170,7 +170,7 @@ function memberOfSender(state, senderName) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '' } = {}) {
+function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '', admin = false } = {}) {
   const state = migrate(rawState);
   const given = amountIn(body);
   const fee = given || state.fundFee;
@@ -199,8 +199,18 @@ function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminNa
   // a second payment in the same month is fine when the amount is said (top-up); without an amount it is a duplicate
   const add = members.filter((m) => (given || !paid.has(m.id)) && !waiting.has(m.id));
   const already = members.filter((m) => !given && paid.has(m.id));
-  const queued = members.filter((m) => waiting.has(m.id));
-  if (add.length) {
+  const queued = admin ? [] : members.filter((m) => waiting.has(m.id));
+  if (admin) {
+    // the admin says someone paid: that IS the confirmation, so it is saved as a payment now (also settles a waiting request)
+    const direct = members.filter((m) => given || !paid.has(m.id));
+    if (direct.length) {
+      const at = new Date(now).toISOString();
+      const deposits = [...state.deposits, ...direct.map((m, i) => ({ id: uid('d', now + i, m.id), memberId: m.id, amount: fee, month, at, note: 'Thêm qua bot Zalo' }))];
+      const pending = state.pending.filter((p) => !(p.month === month && direct.some((m) => m.id === p.memberId)));
+      next = { ...state, deposits, pending };
+      lines.push(`✅ Đã ghi nhận đóng quỹ ${monthText(month)} (${fmt(fee)}):`, ...direct.map((m) => `• ${label(m)} → số dư ${fmt(ledgerOf(next, m.id).balance)}`));
+    }
+  } else if (add.length) {
     lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fmt(fee)}):`, ...add.map((m) => `• ${label(m)}`));
     next = { ...state, pending: [...state.pending, ...add.map((m) => ({ id: uid('p', now, m.id), memberId: m.id, amount: fee, month, at: new Date(now).toISOString() }))] };
   }

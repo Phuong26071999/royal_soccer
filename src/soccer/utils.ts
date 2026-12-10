@@ -337,7 +337,7 @@ export function youtubeId(input: string): string {
 }
 
 /** "xe tank cướp dò" -> "Xe Tank Cướp Dò" */
-export const titleCase = (text: string) => text.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+export const titleCase = (text: string) => text.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/\bGprs\b/g, 'GPRS');
 
 /** A member gets a fun title only once this many different people have voted for them (one vote each). */
 export const TITLE_MIN_VOTES = 10;

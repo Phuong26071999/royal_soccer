@@ -12,13 +12,13 @@ const crown = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" 
     <polygon points="0,70 8,10 36,40 60,0 84,40 112,10 120,70"/><rect x="0" y="76" width="120" height="14" rx="5"/></g>`;
 
 /** rows: [{ label, note, n }] sorted by votes, n = votes. */
-function buildTitlesSvg({ heading = '', sub = '', rows = [], background = null }) {
-  const shown = rows.slice(0, 9);
-  const [first, ...rest] = shown;
+function buildTitlesSvg({ heading = '', sub = '', rows = [], flat = false, background = null }) {
+  const shown = rows.slice(0, flat ? 25 : 9);
+  const [first, ...rest] = flat ? [undefined, ...shown] : shown;
   const max = Math.max(1, ...shown.map((r) => r.n));
   const champY = 340;
-  const listY = champY + 250;
-  const step = 98;
+  const listY = flat ? champY : champY + 250;
+  const step = flat ? 92 : 98;
   const H = Math.max(900, listY + rest.length * step + 150);
   const champ = first ? `<g transform="translate(50 ${champY})">
     <rect width="980" height="214" rx="36" fill="url(#gold)"/>
@@ -31,15 +31,15 @@ function buildTitlesSvg({ heading = '', sub = '', rows = [], background = null }
     <text y="58" text-anchor="middle" font-size="26" fill="${GOLD}" letter-spacing="3">PHIẾU</text></g></g>` : '';
   const row = (r, i) => {
     const y = listY + i * step;
-    const bar = Math.max(40, Math.round((r.n / max) * 980));
+    const bar = Math.max(40, Math.round((flat ? Math.min(1, r.n / 10) : r.n / max) * 980));
     return `<g transform="translate(50 ${y})">
-    <rect width="980" height="82" rx="24" fill="rgba(6,18,12,.72)" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
+    <rect width="980" height="82" rx="24" fill="rgba(6,18,12,.72)" stroke="${flat && r.held ? GOLD : 'rgba(255,255,255,.14)'}" stroke-width="${flat && r.held ? 3 : 2}"/>
     <rect width="${bar}" height="82" rx="24" fill="${GOLD}" fill-opacity=".14"/>
-    <circle cx="52" cy="41" r="28" fill="none" stroke="${GOLD}" stroke-width="3"/>
-    <text x="52" y="53" text-anchor="middle" font-size="36" fill="${GOLD}">${i + 2}</text>
+    <circle cx="52" cy="41" r="28" fill="${r.held && flat ? GOLD : 'none'}" stroke="${GOLD}" stroke-width="3"/>
+    <text x="52" y="53" text-anchor="middle" font-size="36" fill="${r.held && flat ? '#1a1400' : GOLD}">${i + (flat ? 1 : 2)}</text>
     <text x="104" y="${r.note ? 40 : 54}" font-size="44" fill="#fff" letter-spacing="2">${esc(clip(r.label, 24).toUpperCase())}</text>
-    ${r.note ? `<text x="106" y="70" font-size="26" fill="rgba(255,255,255,.65)" letter-spacing="3">${esc(clip(r.note, 24).toUpperCase())}</text>` : ''}
-    <text x="940" y="56" text-anchor="end" font-size="50" fill="${GOLD}">${r.n}<tspan font-size="24" fill="rgba(255,255,255,.7)" dx="8" letter-spacing="2">PHIẾU</tspan></text></g>`;
+    ${r.note ? `<text x="106" y="70" font-size="26" fill="rgba(255,255,255,.65)" letter-spacing="3">${esc(clip(r.note, 36).toUpperCase())}</text>` : ''}
+    <text x="940" y="56" text-anchor="end" font-size="50" fill="${GOLD}">${r.n}<tspan font-size="24" fill="rgba(255,255,255,.7)" dx="8" letter-spacing="2">${r.unit ? (r.held ? 'NGƯỜI BẦU' : `${r.unit} NGƯỜI`) : 'PHIẾU'}</tspan></text></g>`;
   };
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
   <defs>

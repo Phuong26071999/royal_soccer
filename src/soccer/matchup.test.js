@@ -427,7 +427,9 @@ describe('titles in the Zalo bot', () => {
     expect(out.indexOf('Kane')).toBeLessThan(out.indexOf('Hùng'));
     const all = dataReply('danh hiệu', st, who);
     expect(all).toContain('Kane');
-    expect(all).not.toContain('Hùng'); // only 1 vote: not a title yet
+    expect(all).toContain('Hùng: Vua Tốc Độ (dự kiến) — 1/10 người bầu'); // only 1 voter: expected, not official
+    expect(all).toContain('Quân: Chưa có ai bầu');
+    expect(all.indexOf('Kane')).toBeLessThan(all.indexOf('Hùng'));
   });
   it('adds the title to the member info', () => {
     expect(dataReply('thông tin Kane', st, who)).toContain('Danh hiệu: Vua Tốc Độ');
@@ -444,7 +446,8 @@ describe('titles picture', () => {
   };
   it('picks the right picture for each kind of question', () => {
     expect(titlesPhoto('danh hiệu của Kane', st, '', '')).toBe('/api/member-card?m=k');
-    expect(titlesPhoto('danh hiệu', st, '', '')).toBe(''); // 1 vote: no one holds a title yet
+    expect(titlesPhoto('danh hiệu', st, '', '')).toBe('/api/result?titles=all');
+    expect(titlesPhoto('danh hiệu', { ...st, members: st.members.map((m) => ({ ...m, titles: [] })) }, '', '')).toBe(''); // nobody voted at all
     const full = { ...st, members: [{ ...st.members[0], titles: [{ text: 'vua tốc độ', votes: Array.from({ length: 10 }, (_, i) => `voter-y${i}-000000`) }] }, st.members[1]] };
     expect(titlesPhoto('danh hiệu', full, '', '')).toBe('/api/result?titles=all');
     expect(titlesPhoto('ai là vua tốc độ', st, '', '')).toBe('/api/result?titles=t&q=vua%20t%E1%BB%91c%20%C4%91%E1%BB%99');

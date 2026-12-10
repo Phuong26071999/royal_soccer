@@ -303,7 +303,7 @@ function parseTeamScore(score, team) {
 /** "tôi là ai", "biết tôi là ai không", "tên tôi là gì" */
 const WHO_AM_I = /\b(toi|minh|em|tui|tao|tau|to|t) (la ai|ten gi|ten la gi|la thanh vien nao|la cau thu nao)\b|\b(biet|nho|nhan ra|nhan duoc) (toi|minh|em|tui|tao|tau)\b.*\b(la ai|khong|ko|chua)\b|\bten (toi|minh|em|tui|tao) la gi\b/;
 
-const titleCase = (t) => String(t).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+const titleCase = (t) => String(t).replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/\bGprs\b/g, 'GPRS');
 /** A member gets a title only once this many different people have voted for them (one vote each); then the title with most votes is theirs. */
 const TITLE_MIN_VOTES = 10;
 const votersOf = (m) => (m.titles || []).reduce((n, t) => n + t.votes.length, 0);
@@ -332,9 +332,19 @@ function titlesView(state, target) {
     const me = state.members.find((m) => m.id === target.id);
     return { heading: me.name, sub: `${votersOf(me)}/${TITLE_MIN_VOTES} người đã bầu`, rows: rankedTitles(me).slice(0, 10).map((t, i) => ({ label: titleCase(t.text), note: '', n: t.votes.length, held: i === 0 && votersOf(me) >= TITLE_MIN_VOTES })), empty: `${me.name} chưa có ai bầu danh hiệu nào 😄 ${bye}` };
   }
-  const rows = state.members.map((m) => ({ m, t: heldTitle(m) })).filter((x) => x.t).sort((a, b) => b.t.votes.length - a.t.votes.length).slice(0, 10)
-    .map((x) => ({ label: titleCase(x.t.text), note: x.m.name, n: x.t.votes.length, held: true }));
-  return { heading: 'Cả đội', sub: `Thành viên đủ ${TITLE_MIN_VOTES} người bầu`, rows, empty: `Chưa ai đủ ${TITLE_MIN_VOTES} người bầu để có danh hiệu 😄 ${bye}` };
+  // everyone: the title they hold (10+ people voted) or the one leading for now, and how many people voted for them
+  const rows = state.members.map((m) => {
+    const lead = rankedTitles(m)[0];
+    const n = votersOf(m);
+    return { m, lead, n, held: Boolean(lead) && n >= TITLE_MIN_VOTES };
+  }).sort((a, b) => (b.held - a.held) || (b.n - a.n) || a.m.name.localeCompare(b.m.name, 'vi')).slice(0, 25)
+    .map((x) => ({
+      label: x.m.name,
+      note: x.lead ? `${titleCase(x.lead.text)}${x.held ? '' : ' (dự kiến)'}` : 'Chưa có ai bầu',
+      n: x.n, unit: `/${TITLE_MIN_VOTES}`, held: x.held,
+    }));
+  const any = state.members.some((m) => votersOf(m) > 0);
+  return { heading: 'Cả đội', sub: 'Ai cầm danh hiệu gì, đã có bao nhiêu người bầu', flat: true, rows: any ? rows : [], empty: `Chưa ai được bầu danh hiệu nào 😄 ${bye}` };
 }
 
 /** Picture URL for a titles question, '' when it is not one or nobody has votes to draw. */
@@ -364,9 +374,9 @@ const INTENTS = [
     test: (i, ctx) => has(i, /\b(danh hieu|biet danh)\b/) || Boolean(has(i, /\b(ai|nguoi nao|thang nao)\b/) && askedTitle(ctx.state, i)),
     run: ({ state, input, senderName, senderId }) => {
       const v = titlesView(state, titlesTarget(state, input, { senderName, senderId }));
-      return v.rows.length
-        ? `🏅 ${v.heading}:\n${v.rows.map((r, i) => `${r.held ? '👑' : `${i + 1}.`} ${r.label}${r.note ? ` (${r.note})` : ''} — ${r.n} phiếu`).join('\n')}`
-        : v.empty;
+      if (!v.rows.length) return v.empty;
+      if (v.flat) return `🏅 Danh hiệu cả đội (đủ ${TITLE_MIN_VOTES} người bầu mới chính thức):\n${v.rows.map((r) => `${r.held ? '👑' : '•'} ${r.label}: ${r.note}${r.n ? ` — ${r.n}/${TITLE_MIN_VOTES} người bầu` : ''}`).join('\n')}`;
+      return `🏅 ${v.heading}:\n${v.rows.map((r, i) => `${r.held ? '👑' : `${i + 1}.`} ${r.label}${r.note ? ` (${r.note})` : ''} — ${r.n} phiếu`).join('\n')}`;
     },
   },
   {

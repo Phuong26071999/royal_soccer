@@ -1,4 +1,4 @@
-import { Member, SoccerState } from './types';
+import { HighlightSheet, Member, SoccerState } from './types';
 
 const ENDPOINT = '/api/soccer';
 
@@ -63,8 +63,9 @@ async function request<T>(method: string, body?: unknown, pin?: string): Promise
   return data as T;
 }
 
-/** writable: anyone can edit members/teams/schedule. fundPin: fund edits are possible with the PIN. */
-export const fetchState = () => request<{ state: SoccerState; writable: boolean; fundPin: boolean }>('GET');
+/** writable: anyone can edit members/teams/schedule. fundPin: fund edits are possible with the PIN.
+ *  highlights: goals published by goal-tracker, by video entry id. */
+export const fetchState = () => request<{ state: SoccerState; writable: boolean; fundPin: boolean; highlights?: Record<string, HighlightSheet> }>('GET');
 
 export const verifyPin = (pin: string) => request<{ ok: true }>('POST', { action: 'verify' }, pin);
 

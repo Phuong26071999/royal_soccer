@@ -3,8 +3,11 @@
 /**
  * /api/soccer — Vercel Serverless Function for the /soccer team page.
  *
- * GET                       -> 200 { state, writable, fundPin }
+ * GET                       -> 200 { state, writable, fundPin, highlights }
  * POST { action: "verify" } -> 200 { ok: true } when the X-Admin-Pin header is correct
+ * POST { action: "highlights", sheet } (admin PIN) -> 200 { ok, videoId, matchId, score, goals }
+ *                             goal-tracker publishes the goals of a match (see parseSheet); the video entry is
+ *                             the one holding its YouTube links, and the sheet's score replaces the match score.
  * PUT  { version, state }   -> 200 { state } (saved), 409 { state } if someone saved first
  *
  * Anyone can read and edit members, teams and the schedule. Changes to the
@@ -16,7 +19,7 @@
 const crypto = require('crypto');
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
-const { ValidationError, validateState, loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { ValidationError, validateState, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
 
 const { notifyMatchChanges, sendReminder, sendFundReminder, unpaidMembers, vnMonth } = require('./_lib/zaloNotify');
 
@@ -40,6 +43,7 @@ const MESSAGES = {
   rate_limited: 'Too many changes. Please wait a moment.',
   wrong_pin: 'Wrong PIN.',
   not_found: 'Match not found.',
+  video_not_found: 'No video entry has these YouTube links. Add them in the Video tab first.',
   zalo_not_configured: 'Zalo notifications are not set up.',
   zalo_failed: 'Could not send the Zalo message.',
   remind_cooldown: 'A reminder was just sent.',
@@ -84,10 +88,14 @@ async function requireAdmin(req) {
 async function handler(req, res) {
   try {
     if (req.method === 'GET') {
-      const state = await loadState();
+      // Highlights are an extra: the page still loads when they can't be read.
+      const [state, highlights] = await Promise.all([loadState(), loadHighlights().catch((err) => {
+        console.error('[soccer] could not read highlights:', err);
+        return {};
+      })]);
       const backend = getBackend();
       const writable = Boolean(backend);
-      const body = { state, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none' };
+      const body = { state, highlights, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none' };
       // Setup hint when storage is missing: names only, never values.
       if (!backend) body.redisEnvFound = redisEnvNames();
       return send(res, 200, body);
@@ -131,6 +139,21 @@ async function handler(req, res) {
         if (result === 'not_configured') throw new RequestError(503, 'zalo_not_configured');
         if (result === 'failed') throw new RequestError(502, 'zalo_failed');
         return send(res, 200, { ok: true });
+      }
+      if (body.action === 'highlights') {
+        await requireAdmin(req);
+        const sheet = parseSheet(body.sheet);
+        const current = await loadState();
+        const video = videoForSheet(current, sheet);
+        if (!video) throw new RequestError(404, 'video_not_found');
+        await saveHighlights(video.id, sheet);
+        const score = `${sheet.score.A}-${sheet.score.B}`;
+        const match = video.matchId && current.matches.find((m) => m.id === video.matchId);
+        if (match && match.score !== score) {
+          const matches = current.matches.map((m) => (m.id === match.id ? { ...m, score } : m));
+          await saveState({ ...current, version: current.version + 1, updatedAt: new Date().toISOString(), matches });
+        }
+        return send(res, 200, { ok: true, videoId: video.id, matchId: match ? match.id : null, score, goals: sheet.goals.length });
       }
       if (body.action !== 'verify') throw new RequestError(400, 'invalid_request');
       await requireAdmin(req);

@@ -435,6 +435,108 @@ async function loadAvatar(memberId, env = process.env) {
   return raw ? JSON.parse(raw) : null;
 }
 
+/* ---------- goal highlights from goal-tracker (kept out of the main state) ---------- */
+
+// One "sheet" per video entry: the goals of that match, the clip around each one and the score, in match time.
+// Time on video k = match time + videos[k].offset. The videos themselves stay on YouTube.
+const HIGHLIGHTS_KEY = 'soccer:highlights';
+const HIGHLIGHTS_FILE = path.join(path.dirname(LOCAL_FILE), 'highlights.json');
+const SHEET_LIMITS = { videos: 4, goals: 100, clip: 300, duration: 6 * 3600 };
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/** The YouTube video id of a link, or ''. */
+function youtubeIdOf(link) {
+  let url;
+  try { url = new URL(String(link).trim()); } catch (err) { return ''; }
+  const host = url.hostname.replace(/^www\.|^m\./, '');
+  let found = '';
+  if (host === 'youtu.be') found = url.pathname.split('/')[1] || '';
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    found = url.pathname === '/watch' ? url.searchParams.get('v') || '' : (url.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/) || [])[1] || '';
+  }
+  return YT_ID.test(found) ? found : '';
+}
+
+function num(v, min, max, field) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) fail(`${field} must be a number between ${min} and ${max}`);
+  return Math.round(v * 10) / 10;
+}
+
+/** Checks a sheet sent by goal-tracker; the score is counted again from the goals. */
+function parseSheet(input) {
+  if (!isObj(input)) fail('sheet must be an object');
+  if (input.version !== 1) fail('sheet.version must be 1');
+  const duration = num(input.duration, 1, SHEET_LIMITS.duration, 'sheet.duration');
+  if (!Array.isArray(input.videos) || !input.videos.length || input.videos.length > SHEET_LIMITS.videos) fail('sheet.videos is invalid');
+  const videos = input.videos.map((v, k) => {
+    if (!isObj(v) || typeof v.youtubeId !== 'string' || !YT_ID.test(v.youtubeId)) fail(`sheet.videos[${k}].youtubeId is invalid`);
+    return {
+      youtubeId: v.youtubeId,
+      offset: num(v.offset, -SHEET_LIMITS.duration, SHEET_LIMITS.duration, `sheet.videos[${k}].offset`),
+      duration: num(v.duration, 1, SHEET_LIMITS.duration, `sheet.videos[${k}].duration`),
+    };
+  });
+  if (new Set(videos.map((v) => v.youtubeId)).size !== videos.length) fail('sheet.videos has duplicates');
+  const teams = isObj(input.teams) ? input.teams : {};
+  if (!Array.isArray(input.goals) || input.goals.length > SHEET_LIMITS.goals) fail('sheet.goals is invalid');
+  const score = { A: 0, B: 0 };
+  const goals = input.goals.map((g, i) => {
+    const at = `sheet.goals[${i}]`;
+    if (!isObj(g) || (g.team !== 'A' && g.team !== 'B')) fail(`${at}.team must be A or B`);
+    const start = num(g.start, 0, duration, `${at}.start`);
+    const end = num(g.end, 0, duration, `${at}.end`);
+    if (end <= start || end - start > SHEET_LIMITS.clip) fail(`${at} must end after it starts, at most ${SHEET_LIMITS.clip}s later`);
+    return { team: g.team, start, end };
+  }).sort((a, b) => a.start - b.start).map((g, i) => {
+    score[g.team] += 1;
+    return { n: i + 1, ...g, score: `${score.A}-${score.B}` };
+  });
+  const when = typeof input.publishedAt === 'string' && !Number.isNaN(Date.parse(input.publishedAt)) ? new Date(input.publishedAt) : new Date();
+  return {
+    version: 1,
+    publishedAt: when.toISOString(),
+    videos,
+    duration,
+    teams: { A: str(teams.A, 40, 'sheet.teams.A', { optional: true }) || 'Đội A', B: str(teams.B, 40, 'sheet.teams.B', { optional: true }) || 'Đội B' },
+    score,
+    goals,
+  };
+}
+
+/** The video entry whose links hold every video of the sheet, or undefined. */
+function videoForSheet(state, sheet) {
+  return (state.videos || []).find((v) => {
+    const ids = new Set(v.links.map(youtubeIdOf));
+    return sheet.videos.every((x) => ids.has(x.youtubeId));
+  });
+}
+
+/** Every saved sheet, by video entry id. */
+async function loadHighlights(env = process.env) {
+  const backend = getBackend(env);
+  if (backend && backend.type === 'redis') {
+    const flat = (await redisCommand(backend.redis, ['HGETALL', HIGHLIGHTS_KEY])) || [];
+    const out = {};
+    for (let i = 0; i + 1 < flat.length; i += 2) out[flat[i]] = JSON.parse(flat[i + 1]);
+    return out;
+  }
+  if (backend && backend.type === 'file' && fs.existsSync(HIGHLIGHTS_FILE)) return JSON.parse(fs.readFileSync(HIGHLIGHTS_FILE, 'utf8'));
+  return {};
+}
+
+async function saveHighlights(videoId, sheet, env = process.env) {
+  const backend = getBackend(env);
+  if (!backend) throw new Error('No storage configured');
+  if (backend.type === 'redis') {
+    await redisCommand(backend.redis, ['HSET', HIGHLIGHTS_KEY, videoId, JSON.stringify(sheet)]);
+  } else {
+    const all = await loadHighlights(env);
+    all[videoId] = sheet;
+    fs.mkdirSync(path.dirname(HIGHLIGHTS_FILE), { recursive: true });
+    fs.writeFileSync(HIGHLIGHTS_FILE, JSON.stringify(all));
+  }
+}
+
 async function saveState(state, env = process.env) {
   const backend = getBackend(env);
   if (!backend) throw new Error('No storage configured');
@@ -450,4 +552,5 @@ async function saveState(state, env = process.env) {
 module.exports = {
   ValidationError, validateState, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
+  youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,
 };

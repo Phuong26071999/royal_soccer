@@ -1241,6 +1241,59 @@ a:hover .sc-vid-play i { transform: scale(1.15); }
     .sc-link-adder .sc-link-adder-row { flex-wrap: wrap; .sc-btn { width: 100%; } } }
 @media (prefers-reduced-motion: reduce) { .sc-vid-card { animation: none; } }
 .sc-vid-links a { color: $text; }
+
+/* ---------- goals published by goal-tracker: two synced YouTube angles + a timeline of the goals ---------- */
+$team-a: $bib;      // top lane
+$team-b: $accent;   // bottom lane
+.sc-vid-goals { align-self: flex-start; }
+.sc-gv { width: min(116rem, 100%); max-height: calc(100dvh - 3rem); overflow-x: hidden; }
+.sc-gv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; padding-right: 4.4rem;
+    h2 { font-family: $display; font-weight: 800; font-size: 3rem; line-height: 1; text-transform: uppercase; }
+    .sc-muted { margin-top: .3rem; font-size: 1.5rem; } }
+.sc-gv-score { display: flex; align-items: center; gap: 1rem; font-size: 1.5rem; font-weight: 600;
+    span:first-child { color: $team-a; } span:last-child { color: $team-b; }
+    b { font-family: $display; font-weight: 800; font-size: 3.4rem; line-height: 1; padding: .2rem 1.2rem; border-radius: $r-sm; background: var(--sc-ink); color: $text; font-variant-numeric: tabular-nums; i { font-style: normal; color: $soft; margin: 0 .4rem; } } }
+.sc-gv-players { position: relative; display: grid; gap: .8rem; &.n2 { grid-template-columns: 1fr 1fr; } }
+.sc-gv-player { position: relative; aspect-ratio: 16 / 9; border-radius: $r-sm; overflow: hidden; background: #000;
+    .sc-gv-frame, iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    &.out .sc-gv-frame { visibility: hidden; } }
+.sc-gv-off { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 1.5rem; color: $soft; }
+.sc-gv-tag { position: absolute; top: .8rem; left: .8rem; padding: .1rem .8rem; border-radius: .6rem; font-size: 1.5rem; font-weight: 600; background: rgba(var(--sc-ink-rgb), .7); color: $text; pointer-events: none; }
+.sc-gv-wait { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; color: $soft; }
+.sc-gv-bar { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; margin: 1.4rem 0 .6rem;
+    .sc-gv-all { margin-left: auto; } }
+button.sc-gv-play { width: 4.6rem; height: 4.6rem; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 2.8rem; color: $accent-ink; background: $accent; transition: background .2s;
+    &:hover:not(:disabled) { background: var(--sc-accent-hi); } &:disabled { opacity: .4; } }
+.sc-gv-clock { font-family: $display; font-weight: 700; font-size: 1.9rem; font-variant-numeric: tabular-nums; color: $soft; }
+.sc-gv-timeline { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "a track" "b track"; column-gap: 1.2rem; align-items: center; padding: .4rem 0 1.2rem;
+    .sc-gv-lane { font-size: 1.5rem; font-weight: 600; line-height: 2.4rem; white-space: nowrap; &.a { grid-area: a; color: $team-a; } &.b { grid-area: b; color: $team-b; } } }
+.sc-gv-track { grid-area: track; position: relative; height: 4.8rem; cursor: pointer;
+    &::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: .2rem; translate: 0 -50%; background: $line; border-radius: 1rem; } }
+.sc-gv-dot { position: absolute; width: 1.6rem; height: 1.6rem; translate: -50% 0; border-radius: 50%; padding: 0; border: .2rem solid $surface; cursor: pointer; transition: transform .15s;
+    &.a { top: .2rem; background: $team-a; } &.b { bottom: .2rem; background: $team-b; }
+    &.on { transform: scale(1.4); box-shadow: 0 0 0 .2rem $text; z-index: 1; }
+    &:hover:not(:disabled), &:focus-visible { transform: scale(1.4); z-index: 2; }
+    &::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + .8rem); translate: -50% 0; padding: .4rem .9rem; border-radius: .6rem; white-space: nowrap;
+        font-size: 1.5rem; font-weight: 600; color: $text; background: var(--sc-ink); box-shadow: inset 0 0 0 .1rem $line; opacity: 0; pointer-events: none; transition: opacity .15s; }
+    &.b::after { bottom: auto; top: calc(100% + .8rem); }
+    &:hover::after, &:focus-visible::after { opacity: 1; } }
+.sc-gv-head-line { position: absolute; top: 0; bottom: 0; width: .2rem; translate: -50% 0; background: $text; border-radius: 1rem; pointer-events: none; }
+.sc-gv-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: .6rem; padding-bottom: .4rem;
+    button { width: 100%; display: grid; grid-template-columns: 2.4rem 5.4rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .7rem 1rem; border-radius: $r-sm; text-align: left; font-size: 1.5rem; color: $text; background: rgba(var(--sc-ink-rgb), .38); box-shadow: inset 0 0 0 .1rem $line; transition: box-shadow .15s;
+        &:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem $chalk; }
+        &.on { box-shadow: inset 0 0 0 .2rem $accent; }
+        .n { color: $soft; font-variant-numeric: tabular-nums; }
+        .when { font-variant-numeric: tabular-nums; }
+        .who { display: flex; align-items: center; gap: .6rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; &::before { content: ''; flex-shrink: 0; width: 1rem; height: 1rem; border-radius: 50%; } }
+        &.a .who::before { background: $team-a; } &.b .who::before { background: $team-b; }
+        b { font-family: $display; font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; } } }
+@media (max-width: 760px) {
+    .sc-gv { max-height: calc(100dvh - 2rem); }
+    .sc-gv-head { padding-right: 4rem; h2 { font-size: 2.6rem; } }
+    .sc-gv-players.n2 { grid-template-columns: 1fr; }
+    .sc-gv-bar .sc-gv-all { margin-left: 0; flex: 1 1 100%; }
+    .sc-gv-timeline { grid-template-columns: 1fr; grid-template-areas: "a" "track" "b"; row-gap: .4rem; .sc-gv-lane { line-height: 2rem; } }
+    .sc-gv-list { grid-template-columns: 1fr; } }
 .sc-vid-links .sc-vid-meta b { color: $text; }
 
 /* five tabs on a phone: tighter buttons so they all fit */

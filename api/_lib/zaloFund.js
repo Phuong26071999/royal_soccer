@@ -15,6 +15,7 @@
  */
 
 const { norm, findMembers } = require('./zaloData');
+const { migrate, fundView, paidIds } = require('./fundModel');
 
 const MAX_PEOPLE = 10;
 const ADMIN_DEFAULT = 'Hoàng Phương';
@@ -106,23 +107,14 @@ const vnMonth = (now) => new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 
 const monthText = (key) => { const [y, m] = key.split('-'); return `tháng ${Number(m)}/${y}`; };
 const label = (m) => (m.number !== null && m.number !== undefined ? `${m.name} (số ${m.number})` : m.name);
 
-/** The fund that is collecting now: the open fund that started last (same rule as the website). */
-function currentFund(state) {
-  return (state.funds || []).filter((f) => f.status === 'open').sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)))[0];
-}
+/** The shared fund account in the old "one open fund" shape: { name, fee, payments, pending, expenses } (read-only view). */
+const currentFund = (state) => fundView(state);
 
-const replaceFund = (state, fund, patch) => ({ ...state, funds: state.funds.map((f) => (f.id === fund.id ? { ...f, ...patch } : f)) });
-const withoutId = (map, month, ids) => {
-  const left = ((map || {})[month] || []).filter((id) => !ids.includes(id));
-  const next = { ...(map || {}) };
-  if (left.length) next[month] = left; else delete next[month];
-  return next;
-};
+const uid = (prefix, now, memberId) => `${prefix}${now.toString(36)}-${memberId}`.toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 40);
 
 const ASK_INFO = 'Bạn hãy điền thông tin tên hoặc số áo để hoàn thành cập nhật đóng quỹ nha 🙏\nVí dụ: “@Bot David Truong 7 đã đóng quỹ” hoặc “@Bot David Truong Hùng đã đóng quỹ”.';
 const askExact = (unknown) => `Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào trong danh sách. Bạn nhập chính xác tên hoặc số áo (đúng như trên website) thì mình mới cập nhật được nha 🙏`;
 const askWhich = (list) => `Có ${list.length} bạn trùng tên: ${list.map(label).join(', ')}. Bạn nhập số áo hoặc họ tên đầy đủ giúp mình nha 🙏`;
-const NO_FUND = '💰 Hiện chưa có quỹ nào đang mở nên mình chưa ghi nhận được. Tạo quỹ trên website trước nha.';
 
 /**
  * Someone says "đã đóng quỹ" (admin included). Returns { reply, state } (state = new data to save, or null when nothing changes).
@@ -137,9 +129,9 @@ function memberOfSender(state, senderName) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-function recordPaid(state, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '' } = {}) {
-  const fund = currentFund(state);
-  if (!fund) return { reply: NO_FUND, state: null };
+function recordPaid(rawState, body, { now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT, senderName = '' } = {}) {
+  const state = migrate(rawState);
+  const fee = state.fundFee;
   let { members } = targetsOf(state, body);
   const { ambiguous, unknown } = targetsOf(state, body);
   if (ambiguous) return { reply: askWhich(ambiguous), state: null };
@@ -156,8 +148,8 @@ function recordPaid(state, body, { now = Date.now(), websiteUrl = '', adminName 
   }
 
   const month = vnMonth(now);
-  const paid = new Set((fund.payments || {})[month] || []);
-  const waiting = new Set((fund.pending || {})[month] || []);
+  const paid = paidIds(state, month);
+  const waiting = new Set(state.pending.filter((p) => p.month === month).map((p) => p.memberId));
   const lines = [];
   let next = null;
 
@@ -165,8 +157,8 @@ function recordPaid(state, body, { now = Date.now(), websiteUrl = '', adminName 
   const already = members.filter((m) => paid.has(m.id));
   const queued = members.filter((m) => waiting.has(m.id));
   if (add.length) {
-    lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${fund.name}):`, ...add.map((m) => `• ${label(m)}`));
-    next = replaceFund(state, fund, { pending: { ...(fund.pending || {}), [month]: [...waiting, ...add.map((m) => m.id)] } });
+    lines.push(`⏳ Đã thêm yêu cầu chờ admin ${adminName} xác nhận đóng quỹ ${monthText(month)} (${new Intl.NumberFormat('vi-VN').format(fee)}đ):`, ...add.map((m) => `• ${label(m)}`));
+    next = { ...state, pending: [...state.pending, ...add.map((m) => ({ id: uid('p', now, m.id), memberId: m.id, amount: fee, month, at: new Date(now).toISOString() }))] };
   }
   if (queued.length) lines.push(`ℹ️ Đang chờ admin xác nhận từ trước: ${queued.map(label).join(', ')}`);
   if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng ${monthText(month)}: ${already.map(label).join(', ')}`);
@@ -180,38 +172,37 @@ function recordPaid(state, body, { now = Date.now(), websiteUrl = '', adminName 
  * The admin confirms what is waiting: "xác nhận" (all), "xác nhận 7", "xác nhận Hùng".
  * Anyone else is told that only the admin can.
  */
-function confirmPending(state, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
+function confirmPending(rawState, body, { admin = false, now = Date.now(), websiteUrl = '', adminName = ADMIN_DEFAULT } = {}) {
   if (!admin) return { reply: `Chỉ admin ${adminName} mới xác nhận đóng quỹ được nha 🙏`, state: null };
-  const fund = currentFund(state);
-  if (!fund) return { reply: NO_FUND, state: null };
+  const state = migrate(rawState);
   const { members, ambiguous, unknown } = targetsOf(state, body);
   if (ambiguous) return { reply: askWhich(ambiguous), state: null };
   if (unknown.length && !members.length) return { reply: askExact(unknown), state: null };
 
-  const pendingMap = fund.pending || {};
-  const allPending = Object.entries(pendingMap).flatMap(([month, ids]) => ids.map((id) => ({ month, id })));
+  // who is confirmed: the named members (their waiting request, or a new payment for this month), else everyone waiting
   const picked = members.length
-    ? members.map((m) => ({ member: m, month: Object.keys(pendingMap).find((mo) => pendingMap[mo].includes(m.id)) || vnMonth(now) }))
-    : allPending.map(({ month, id }) => ({ member: state.members.find((m) => m.id === id), month })).filter((x) => x.member);
+    ? members.map((m) => { const p = state.pending.find((x) => x.memberId === m.id); return { member: m, month: p ? p.month : vnMonth(now), amount: p ? p.amount : state.fundFee, pendingId: p ? p.id : '' }; })
+    : state.pending.map((p) => ({ member: state.members.find((m) => m.id === p.memberId), month: p.month, amount: p.amount, pendingId: p.id })).filter((x) => x.member);
   if (!picked.length) return { reply: 'Hiện không có yêu cầu đóng quỹ nào đang chờ xác nhận.', state: null };
 
-  const payments = { ...(fund.payments || {}) };
-  let pending = { ...pendingMap };
+  const deposits = [...state.deposits];
   const done = [];
   const already = [];
-  picked.forEach(({ member, month }) => {
-    const list = payments[month] || [];
-    if (list.includes(member.id)) already.push(member); else { payments[month] = [...list, member.id]; done.push({ member, month }); }
-    pending = withoutId(pending, month, [member.id]);
+  picked.forEach(({ member, month, amount }, i) => {
+    if (deposits.some((d) => d.memberId === member.id && d.month === month)) { already.push(member); return; }
+    deposits.push({ id: uid('d', now + i, member.id), memberId: member.id, amount, month, at: new Date(now).toISOString() });
+    done.push({ member, month, amount });
   });
+  const handled = new Set(picked.map((p) => p.pendingId).filter(Boolean));
+  const pending = state.pending.filter((p) => !handled.has(p.id) && !picked.some((x) => x.member.id === p.memberId && x.month === p.month));
   const lines = [];
   if (done.length) {
-    lines.push(`✅ Đã xác nhận đóng quỹ (${fund.name}):`, ...done.map(({ member, month }) => `• ${label(member)} · ${monthText(month)}`));
+    lines.push('✅ Đã xác nhận đóng quỹ:', ...done.map(({ member, month, amount }) => `• ${label(member)} · ${monthText(month)} · ${new Intl.NumberFormat('vi-VN').format(amount)}đ`));
   }
   if (already.length) lines.push(`ℹ️ Đã có trong danh sách đã đóng: ${already.map(label).join(', ')}`);
   if (unknown.length) lines.push(`⚠️ Mình không thấy “${unknown.join(' ')}” khớp với thành viên nào.`);
   if (done.length && websiteUrl) lines.push(`📒 Xem danh sách: ${websiteUrl}`);
-  return { reply: lines.join('\n'), state: replaceFund(state, fund, { payments, pending }) };
+  return { reply: lines.join('\n'), state: { ...state, deposits, pending } };
 }
 
 module.exports = { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, currentFund, vnMonth, monthText, label, ADMIN_DEFAULT };

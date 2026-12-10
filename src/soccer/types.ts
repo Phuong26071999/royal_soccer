@@ -80,23 +80,26 @@ export interface Expense {
   matchId?: string;
 }
 
-export interface Fund {
+/** One payment a member made into the fund. */
+export interface Deposit {
   id: string;
-  /** Name of this collection ("Quỹ mùa đông 2026"). */
-  name: string;
-  /** YYYY-MM-DD the fund applies from. */
-  startDate: string;
-  /** Closed funds are read-only and shown in the history. */
-  status: 'open' | 'closed';
-  /** YYYY-MM-DD, only for closed funds. */
-  closedAt?: string;
-  /** Monthly fee per member, in VND. */
-  fee: number;
-  /** "YYYY-MM" -> ids of members who paid that month. */
-  payments: Record<string, string[]>;
-  /** "YYYY-MM" -> ids of members who said they paid (via the Zalo bot) and wait for the admin to confirm. */
-  pending?: Record<string, string[]>;
-  expenses: Expense[];
+  memberId: string;
+  /** VND */
+  amount: number;
+  /** "YYYY-MM" (Vietnam time) the payment belongs to. */
+  month: string;
+  /** ISO time of the payment. Absent for payments imported from the old fund rounds (only the month is known). */
+  at?: string;
+  note?: string;
+}
+
+/** A member said (on Zalo) that they paid; it counts once the admin confirms. */
+export interface PendingPayment {
+  id: string;
+  memberId: string;
+  amount: number;
+  month: string;
+  at?: string;
 }
 
 export interface Match {
@@ -134,7 +137,14 @@ export interface SoccerState {
   version: number;
   updatedAt: string | null;
   members: Member[];
-  funds: Fund[];
+  /** Every payment into the shared fund, by member. */
+  deposits: Deposit[];
+  /** Zalo payment reports waiting for the admin. */
+  pending: PendingPayment[];
+  /** Group expenses taken from the fund. */
+  expenses: Expense[];
+  /** Default monthly fee, in VND. */
+  fundFee: number;
   /** Pitches the group added itself (the built-in ones live in venues.ts). */
   venues: Venue[];
   /** YouTube links of the sessions, saved by day. */

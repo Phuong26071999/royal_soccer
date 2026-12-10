@@ -84,33 +84,38 @@ describe('reminder', () => {
 describe('fund reminder (Zalo API mocked)', () => {
   const { buildFundReminder, sendFundReminder } = require('../../api/_lib/zaloNotify');
   const env = process.env;
-  const fund = { id: 'f1', name: 'Quỹ mùa đông', fee: 100000, status: 'open', payments: { '2026-11': ['a'] } };
+  // An paid 100k (balance 100k); Bình paid 30k and Cường nothing: both under 50k. A match cost 20k for Bình.
   const members = [{ id: 'a', name: 'An' }, { id: 'b', name: 'Bình' }, { id: 'c', name: 'Cường' }];
+  const state = {
+    members, fundFee: 100000, expenses: [], pending: [],
+    deposits: [{ id: 'd1', memberId: 'a', amount: 100000, month: '2026-11' }, { id: 'd2', memberId: 'b', amount: 30000, month: '2026-11' }],
+    matches: [{ id: 'm', date: '2026-11-10T19:00', location: 'S', teams: [], attendees: ['b'], costs: [{ id: 'c', note: 'Sân', amount: 20000 }] }],
+  };
   const now = Date.UTC(2026, 10, 26, 3);
   beforeEach(() => { process.env = { ...env, ZALO_BOT_TOKEN: 'T', ZALO_GROUP_CHAT_ID: 'g', ZALO_SITE_URL: 'https://site.example/' }; jest.spyOn(console, 'error').mockImplementation(() => {}); });
   afterEach(() => { process.env = env; jest.restoreAllMocks(); });
 
-  it('lists the fund, the fee and only the members who have not paid this month', () => {
-    const text = buildFundReminder(fund, members, now);
+  it('lists the fee and only the members whose balance is under 50.000 đ, lowest first', () => {
+    const text = buildFundReminder(state, now);
     expect(text).toContain('NHẮC ĐÓNG QUỸ');
-    expect(text).toContain('Quỹ mùa đông');
     expect(text).toContain('100.000 đ');
     expect(text).toContain('Tháng 11/2026');
-    expect(text).toContain('1. Bình');
-    expect(text).toContain('2. Cường');
+    expect(text).toContain('dưới 50.000 đ');
+    expect(text).toContain('1. Cường: còn 0 đ');
+    expect(text).toContain('2. Bình: còn 10.000 đ');
     expect(text).not.toMatch(/\d\. An\b/);
   });
 
   it('marks the members who are waiting for the admin to confirm, but still lists them', () => {
-    const text = buildFundReminder({ ...fund, pending: { '2026-11': ['b'], '2026-10': ['c'] } }, members, now);
-    expect(text).toContain('1. Bình (Chờ xác nhận)');
-    expect(text).toContain('2. Cường');
+    const text = buildFundReminder({ ...state, pending: [{ id: 'p1', memberId: 'b', amount: 100000, month: '2026-11' }, { id: 'p2', memberId: 'c', amount: 100000, month: '2026-10' }] }, now);
+    expect(text).toContain('2. Bình: còn 10.000 đ (Chờ xác nhận)');
+    expect(text).toContain('1. Cường: còn 0 đ');
     expect(text).not.toContain('Cường (Chờ xác nhận)');
   });
 
   it('sends a photo with the text as caption', async () => {
     const fetchMock = jest.fn().mockResolvedValue({ ok: true });
-    expect(await sendFundReminder(fund, members, fetchMock)).toBe('sent');
+    expect(await sendFundReminder(state, fetchMock)).toBe('sent');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://bot-api.zaloplatforms.com/botT/sendPhoto');
     expect(JSON.parse(init.body)).toMatchObject({ chat_id: 'g', photo: 'https://site.example/fund-reminder.jpg' });
@@ -118,9 +123,9 @@ describe('fund reminder (Zalo API mocked)', () => {
 
   it('falls back to a plain message when the photo is rejected, and reports not_configured', async () => {
     const fetchMock = jest.fn().mockResolvedValueOnce({ ok: false, status: 400 }).mockResolvedValueOnce({ ok: true });
-    expect(await sendFundReminder(fund, members, fetchMock)).toBe('sent');
+    expect(await sendFundReminder(state, fetchMock)).toBe('sent');
     expect(fetchMock.mock.calls[1][0]).toContain('/sendMessage');
     process.env = { ...env, ZALO_BOT_TOKEN: '', ZALO_GROUP_CHAT_ID: '' };
-    expect(await sendFundReminder(fund, members, jest.fn())).toBe('not_configured');
+    expect(await sendFundReminder(state, jest.fn())).toBe('not_configured');
   });
 });

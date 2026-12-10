@@ -57,14 +57,12 @@ function sendError(res, status, code, extra = {}, headers) {
 const sha = (value) => crypto.createHash('sha256').update(String(value)).digest();
 const adminPin = () => (process.env.SOCCER_ADMIN_PIN || '').trim();
 
-/** Order-independent snapshot of every fund (creating, closing, deleting, payments, expenses), used to detect fund changes. */
-function fundKey(funds) {
-  return JSON.stringify([...(funds || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((f) => [
-    f.id, f.name, f.startDate, f.status, f.closedAt || '', f.fee,
-    Object.keys(f.payments || {}).sort().map((month) => [month, [...f.payments[month]].sort()]).filter(([, ids]) => ids.length),
-    Object.keys(f.pending || {}).sort().map((month) => [month, [...f.pending[month]].sort()]).filter(([, ids]) => ids.length),
-    f.expenses || [],
-  ]));
+/** Snapshot of the fund account (deposits, waiting requests, expenses, monthly fee), used to detect fund changes. */
+function fundKey(s) {
+  // fixed field order, so the same data always gives the same key
+  const pick = (items, keys) => [...(items || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((x) => keys.map((k) => x[k] ?? ''));
+  const money = ['id', 'memberId', 'amount', 'month', 'at', 'note'];
+  return JSON.stringify([s.fundFee, pick(s.deposits, money), pick(s.pending, money), pick(s.expenses, ['id', 'date', 'note', 'amount', 'matchId'])]);
 }
 
 /** Throws unless the request carries the admin PIN; failures are rate limited. */
@@ -123,17 +121,13 @@ async function handler(req, res) {
       if (body.action === 'remind_fund') {
         // Fund data is PIN-protected, so the reminder needs the PIN too.
         await requireAdmin(req);
-        const fundId = typeof body.fundId === 'string' ? body.fundId.slice(0, 80) : '';
-        if (!fundId) throw new RequestError(400, 'invalid_request');
         const state = await loadState();
-        const fund = state.funds.find((f) => f.id === fundId && f.status === 'open');
-        if (!fund) throw new RequestError(404, 'not_found');
-        if (!unpaidMembers(fund, state.members, vnMonth()).length) throw new RequestError(409, 'all_paid');
+        if (!unpaidMembers(state).length) throw new RequestError(409, 'all_paid');
         const client = await hitLimit('soccer-remind-ip', getClientIp(req), REMIND_CLIENT_LIMIT);
         if (!client.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: client.retryAfter });
-        const once = await hitLimit('soccer-remind-fund', fundId, REMIND_MATCH_LIMIT);
+        const once = await hitLimit('soccer-remind-fund', 'all', REMIND_MATCH_LIMIT);
         if (!once.allowed) throw Object.assign(new RequestError(429, 'remind_cooldown'), { retryAfter: once.retryAfter });
-        const result = await sendFundReminder(fund, state.members);
+        const result = await sendFundReminder(state);
         if (result === 'not_configured') throw new RequestError(503, 'zalo_not_configured');
         if (result === 'failed') throw new RequestError(502, 'zalo_failed');
         return send(res, 200, { ok: true });
@@ -149,7 +143,7 @@ async function handler(req, res) {
     if (body.version !== current.version) {
       return sendError(res, 409, 'conflict', { state: current });
     }
-    if (fundKey(clean.funds) !== fundKey(current.funds)) {
+    if (fundKey(clean) !== fundKey(current)) {
       await requireAdmin(req);
     } else {
       const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);

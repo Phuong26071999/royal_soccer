@@ -1,4 +1,4 @@
-import { Fund, Match, Member, SoccerState, VideoItem } from './types';
+import { Deposit, Match, Member, SoccerState, VideoItem } from './types';
 
 export const TIERS: Record<number, { label: string; name: string }> = {
   5: { label: 'S', name: 'Xuất sắc' },
@@ -227,34 +227,43 @@ export function matchShare(match: Match): number {
 
 export interface LedgerEntry { match: Match; share: number }
 
-/** The fund everyday payments go to: the open fund that started most recently. */
-export function currentFund(state: SoccerState): Fund | undefined {
-  return state.funds.filter((f) => f.status === 'open').sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+/** "YYYY-MM" (Vietnam time) of an ISO time. */
+export const vnMonthOf = (iso: string): string => new Date(Date.parse(iso) + 7 * 3600 * 1000).toISOString().slice(0, 7);
+
+/** When a payment was made: date and time in Vietnam time; legacy payments only know their month. */
+export function depositWhen(d: Deposit): { date: string; time: string; sort: string } {
+  if (!d.at) return { date: monthLabel(d.month), time: '', sort: `${d.month}-00` };
+  const shifted = new Date(Date.parse(d.at) + 7 * 3600 * 1000).toISOString();
+  const [y, m, day] = shifted.slice(0, 10).split('-');
+  return { date: `${day}/${m}/${y}`, time: shifted.slice(11, 16), sort: shifted };
 }
 
-/** Collected, spent and what is left of one fund. */
-export function fundTotals(fund: Fund) {
-  const paidCount = Object.values(fund.payments).reduce((sum, ids) => sum + ids.length, 0);
-  const totalIn = paidCount * fund.fee;
-  const totalOut = fund.expenses.reduce((sum, e) => sum + e.amount, 0);
-  return { paidCount, totalIn, totalOut, balance: totalIn - totalOut };
+/** Totals of the shared fund: collected, spent (group expenses) and what is left. */
+export function fundSummary(state: SoccerState) {
+  const totalIn = state.deposits.reduce((sum, d) => sum + d.amount, 0);
+  const totalOut = state.expenses.reduce((sum, e) => sum + e.amount, 0);
+  return { count: state.deposits.length, totalIn, totalOut, balance: totalIn - totalOut };
 }
 
-export interface PaidMonth { fund: Fund; month: string }
+/** A personal balance under this is shown red: time to pay into the fund (the Zalo bot reminds the same people). */
+export const LOW_BALANCE = 50000;
 
-/** A member's fund account: money paid in (all funds), split cost of the matches they played, and what is left. */
+/** Has the member paid in this month ("YYYY-MM", default: this month)? */
+export const paidInMonth = (state: SoccerState, memberId: string, month = monthKey()): boolean =>
+  state.deposits.some((d) => d.memberId === memberId && d.month === month);
+
+/** A member's fund account: every payment they made (newest first), the split cost of the matches they played, and what is left. */
 export function memberLedger(state: SoccerState, memberId: string) {
-  const paidMonths: PaidMonth[] = state.funds.flatMap((fund) => Object.keys(fund.payments)
-    .filter((month) => fund.payments[month].includes(memberId))
-    .map((month) => ({ fund, month })))
-    .sort((a, b) => b.month.localeCompare(a.month));
-  const contributed = paidMonths.reduce((sum, p) => sum + p.fund.fee, 0);
+  const deposits: Deposit[] = state.deposits
+    .filter((d) => d.memberId === memberId)
+    .sort((a, b) => depositWhen(b).sort.localeCompare(depositWhen(a).sort));
+  const contributed = deposits.reduce((sum, d) => sum + d.amount, 0);
   const history: LedgerEntry[] = state.matches
     .filter((m) => participantsOf(m).includes(memberId))
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((match) => ({ match, share: matchShare(match) }));
   const spent = history.reduce((sum, e) => sum + e.share, 0);
-  return { paidMonths, contributed, history, spent, balance: contributed - spent };
+  return { deposits, contributed, history, spent, balance: contributed - spent };
 }
 
 /** Shrinks a photo to fit within maxSide px (keeps the aspect ratio, no crop) and returns a JPEG data URL. */

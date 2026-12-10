@@ -1,16 +1,18 @@
-import { currentFund, fundTotals, matchCostTotal, matchShare, memberLedger, participantsOf } from './utils';
-import { Fund, Match, Member, SoccerState } from './types';
+import { depositWhen, fundSummary, matchCostTotal, matchShare, memberLedger, paidInMonth, participantsOf, vnMonthOf } from './utils';
+import { Deposit, Match, Member, SoccerState } from './types';
 
 const member = (id: string): Member => ({ id, name: id, number: null, tier: 3, goals: 0, avatar: '' });
 const match = (over: Partial<Match> = {}): Match => ({ id: 'm1', date: '2026-11-20T19:30', location: 'Sân A', note: '', score: '', teams: [], ...over });
-const fund = (over: Partial<Fund> = {}): Fund => ({
-  id: 'f1', name: 'Quỹ A', startDate: '2026-11-01', status: 'open', fee: 100000, payments: {}, expenses: [], ...over,
-});
-const state = (matches: Match[], payments: Record<string, string[]> = {}, funds: Fund[] = [fund({ payments })]): SoccerState => ({
+const dep = (id: string, memberId: string, amount: number, month: string, at?: string): Deposit => ({ id, memberId, amount, month, ...(at ? { at } : {}) });
+/** payments = month -> member ids who paid the usual 100.000 that month */
+const state = (matches: Match[], payments: Record<string, string[]> = {}, deposits: Deposit[] = Object.entries(payments).flatMap(([month, ids]) => ids.map((id) => dep(`${month}-${id}`, id, 100000, month)))): SoccerState => ({
   version: 1,
   updatedAt: null,
   members: ['a', 'b', 'c', 'd'].map(member),
-  funds,
+  deposits,
+  pending: [],
+  expenses: [],
+  fundFee: 100000,
   matches,
   venues: [],
   videos: [],
@@ -53,31 +55,38 @@ describe('match attendance and cost split', () => {
     expect(a.history.map((e) => e.match.id)).toEqual(['m2', 'm1']);
   });
 
-  it('adds up payments from every fund, with each fund\'s own fee', () => {
-    const funds = [
-      fund({ id: 'f1', fee: 100000, payments: { '2026-10': ['a'], '2026-11': ['a'] } }),
-      fund({ id: 'f2', name: 'Quỹ B', startDate: '2026-12-01', status: 'closed', closedAt: '2026-12-31', fee: 50000, payments: { '2026-12': ['a', 'b'] } }),
-    ];
-    const ledger = memberLedger(state([], {}, funds), 'a');
+  it('adds up every payment, whatever its amount, and lists them newest first', () => {
+    const st = state([], {}, [
+      dep('d1', 'a', 100000, '2026-10'),
+      dep('d2', 'a', 100000, '2026-11', '2026-11-03T09:30:00.000Z'),
+      dep('d3', 'a', 50000, '2026-12', '2026-12-01T13:05:00.000Z'),
+      dep('d4', 'b', 50000, '2026-12'),
+    ]);
+    const ledger = memberLedger(st, 'a');
     expect(ledger.contributed).toBe(250000);
-    expect(ledger.paidMonths.map((p) => `${p.fund.id}:${p.month}`)).toEqual(['f2:2026-12', 'f1:2026-11', 'f1:2026-10']);
-    expect(memberLedger(state([], {}, funds), 'b').contributed).toBe(50000);
+    expect(ledger.deposits.map((d) => d.id)).toEqual(['d3', 'd2', 'd1']);
+    expect(memberLedger(st, 'b').contributed).toBe(50000);
   });
 });
 
-describe('funds', () => {
-  it('picks the most recently started open fund as the current one', () => {
-    const funds = [
-      fund({ id: 'old', startDate: '2026-01-01' }),
-      fund({ id: 'new', startDate: '2026-09-01' }),
-      fund({ id: 'shut', startDate: '2026-11-01', status: 'closed', closedAt: '2026-11-30' }),
-    ];
-    expect(currentFund(state([], {}, funds))?.id).toBe('new');
-    expect(currentFund(state([], {}, []))).toBeUndefined();
+describe('fund account', () => {
+  it('shows the date and time (Vietnam time) of a payment, and only the month for old imported ones', () => {
+    expect(depositWhen(dep('x', 'a', 1, '2026-12', '2026-12-01T13:05:00.000Z'))).toMatchObject({ date: '01/12/2026', time: '20:05' });
+    expect(depositWhen(dep('y', 'a', 1, '2026-11', '2026-11-30T20:00:00.000Z'))).toMatchObject({ date: '01/12/2026', time: '03:00' });
+    expect(depositWhen(dep('z', 'a', 1, '2026-11'))).toMatchObject({ date: 'Tháng 11/2026', time: '' });
+    expect(vnMonthOf('2026-11-30T20:00:00.000Z')).toBe('2026-12');
   });
 
-  it('totals what a fund collected, spent and has left', () => {
-    const f = fund({ fee: 100000, payments: { '2026-11': ['a', 'b'], '2026-12': ['a'] }, expenses: [{ id: 'e', date: '2026-11-05', note: 'Sân', amount: 120000 }] });
-    expect(fundTotals(f)).toEqual({ paidCount: 3, totalIn: 300000, totalOut: 120000, balance: 180000 });
+  it('totals what was collected, spent and what is left', () => {
+    const st = state([], {}, [dep('d1', 'a', 100000, '2026-11'), dep('d2', 'b', 100000, '2026-11'), dep('d3', 'a', 100000, '2026-12')]);
+    st.expenses = [{ id: 'e', date: '2026-11-05', note: 'Sân', amount: 120000 }];
+    expect(fundSummary(st)).toEqual({ count: 3, totalIn: 300000, totalOut: 120000, balance: 180000 });
+  });
+
+  it('knows who paid in a month', () => {
+    const st = state([], {}, [dep('d1', 'a', 100000, '2026-11')]);
+    expect(paidInMonth(st, 'a', '2026-11')).toBe(true);
+    expect(paidInMonth(st, 'a', '2026-12')).toBe(false);
+    expect(paidInMonth(st, 'b', '2026-11')).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin, voteTitle } from "./api";
-import { Fund, Member, SoccerState } from "./types";
-import { currentFund, randomId } from "./utils";
+import { Expense, Member, SoccerState } from "./types";
+import { randomId, vnMonthOf } from "./utils";
 import MembersTab from "./components/MembersTab";
 import MemberDetail from "./components/MemberDetail";
 import TeamSplitTab from "./components/TeamSplitTab";
@@ -37,15 +37,6 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: "tower", label: "Xây tháp", icon: "bx-buildings" },
 ];
 // The PIN lives in memory only: a reload (or closing the tab) locks the fund again.
-
-/** Removes one member from a fund's waiting list of a month (and drops empty months / the whole map). */
-function withoutPending(pending: Fund["pending"], month: string, memberId: string): Fund["pending"] {
-  if (!pending || !pending[month]) return pending;
-  const left = pending[month].filter((id) => id !== memberId);
-  const next = { ...pending };
-  if (left.length) next[month] = left; else delete next[month];
-  return Object.keys(next).length ? next : undefined;
-}
 
 const SoccerPage = () => {
   const [theme, setTheme] = useTheme();
@@ -255,119 +246,49 @@ const SoccerPage = () => {
     }
   };
 
-  /** Applies a change to one fund (needs the PIN, like every fund change). */
-  const updateOneFund = (fundId: string, change: (fund: Fund) => Fund) =>
+  /** A member paid into the fund: one more deposit, at the given time (ISO). Needs the PIN like every fund change. */
+  const addDeposit = (memberId: string, amount: number, at: string = new Date().toISOString(), note = "") =>
     updateFund((s) => ({
       ...s,
-      funds: s.funds.map((f) =>
-        f.id === fundId && f.status === "open" ? change(f) : f,
-      ),
+      deposits: [...s.deposits, { id: randomId(), memberId, amount, month: vnMonthOf(at), at, ...(note ? { note } : {}) }],
+      pending: s.pending.filter((p) => !(p.memberId === memberId && p.month === vnMonthOf(at))),
     }));
 
-  const togglePaid = (fundId: string, memberId: string, month: string) =>
-    updateOneFund(fundId, (f) => {
-      const ids = f.payments[month] || [];
-      const nextIds = ids.includes(memberId)
-        ? ids.filter((id) => id !== memberId)
-        : [...ids, memberId];
-      const payments = { ...f.payments, [month]: nextIds };
-      if (!nextIds.length) delete payments[month];
-      return { ...f, payments, pending: withoutPending(f.pending, month, memberId) };
-    });
+  const removeDeposit = (depositId: string) =>
+    updateFund((s) => ({ ...s, deposits: s.deposits.filter((d) => d.id !== depositId) }));
 
-  /** Admin confirms a member who said they paid: they move from "waiting" to the paid list. */
-  const confirmPending = (fundId: string, memberId: string, month: string) =>
-    updateOneFund(fundId, (f) => {
-      const ids = f.payments[month] || [];
-      return { ...f, payments: { ...f.payments, [month]: ids.includes(memberId) ? ids : [...ids, memberId] }, pending: withoutPending(f.pending, month, memberId) };
-    });
-
-  const rejectPending = (fundId: string, memberId: string, month: string) =>
-    updateOneFund(fundId, (f) => ({ ...f, pending: withoutPending(f.pending, month, memberId) }));
-
-  const today = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  };
-  const createFund = (name: string, startDate: string): string => {
-    const id = randomId();
+  /** Admin confirms a member who said they paid: the request becomes a deposit made now. */
+  const confirmPending = (pendingId: string) =>
     updateFund((s) => {
-      const fee =
-        [...s.funds].sort((x, y) => y.startDate.localeCompare(x.startDate))[0]
-          ?.fee ?? 100000;
+      const p = s.pending.find((x) => x.id === pendingId);
+      if (!p) return s;
+      const at = new Date().toISOString();
       return {
         ...s,
-        funds: [
-          ...s.funds,
-          {
-            id,
-            name,
-            startDate,
-            status: "open",
-            fee,
-            payments: {},
-            expenses: [],
-          },
-        ],
+        deposits: s.deposits.some((d) => d.memberId === p.memberId && d.month === p.month)
+          ? s.deposits
+          : [...s.deposits, { id: randomId(), memberId: p.memberId, amount: p.amount, month: vnMonthOf(at), at }],
+        pending: s.pending.filter((x) => x.id !== pendingId),
       };
     });
-    notify("Đã tạo quỹ.");
-    return id;
+
+  const rejectPending = (pendingId: string) =>
+    updateFund((s) => ({ ...s, pending: s.pending.filter((x) => x.id !== pendingId) }));
+
+  const setFundFee = (fee: number) => {
+    updateFund((s) => ({ ...s, fundFee: fee }));
+    notify("Đã cập nhật tiền quỹ.");
   };
-  const closeFund = (fundId: string) => {
-    updateFund((s) => ({
-      ...s,
-      funds: s.funds.map((f) =>
-        f.id === fundId
-          ? {
-              ...f,
-              status: "closed",
-              closedAt: today() < f.startDate ? f.startDate : today(),
-            }
-          : f,
-      ),
-    }));
-    notify("Đã đóng quỹ, xem lại trong Lịch sử quỹ.");
-  };
-  const reopenFund = (fundId: string) => {
-    updateFund((s) => ({
-      ...s,
-      funds: s.funds.map((f) => {
-        if (f.id !== fundId) return f;
-        const { closedAt, ...rest } = f;
-        return { ...rest, status: "open" as const };
-      }),
-    }));
-    notify("Đã mở lại quỹ.");
-  };
-  const editFund = (fundId: string, name: string, startDate: string) => {
-    updateFund((s) => ({ ...s, funds: s.funds.map((f) => (f.id === fundId ? { ...f, name, startDate } : f)) }));
-    notify('Đã cập nhật quỹ.');
-  };
-  const deleteFund = (fundId: string) => {
-    updateFund((s) => ({
-      ...s,
-      funds: s.funds.filter((f) => f.id !== fundId),
-    }));
-    notify("Đã xóa quỹ.");
-  };
+  const addExpense = (e: Expense) => updateFund((s) => ({ ...s, expenses: [...s.expenses, e] }));
+  const removeExpense = (id: string) => updateFund((s) => ({ ...s, expenses: s.expenses.filter((e) => e.id !== id) }));
 
   const removeMember = (memberId: string) => {
     setOpenId(null);
     update((s) => ({
       ...s,
       members: s.members.filter((m) => m.id !== memberId),
-      funds: s.funds.map((f) => ({
-        ...f,
-        payments: Object.fromEntries(
-          Object.entries(f.payments)
-            .map(
-              ([k, ids]) =>
-                [k, ids.filter((id) => id !== memberId)] as [string, string[]],
-            )
-            .filter(([, ids]) => ids.length),
-        ),
-      })),
+      deposits: s.deposits.filter((d) => d.memberId !== memberId),
+      pending: s.pending.filter((p) => p.memberId !== memberId),
       matches: s.matches.map((m) => ({
         ...m,
         teams: m.teams.map((t) => t.filter((id) => id !== memberId)),
@@ -387,7 +308,7 @@ const SoccerPage = () => {
 
   // members waiting for the admin to confirm a fund payment (shown on the Quỹ tab)
   const waitingCount = data && fundUnlocked
-    ? data.funds.filter((f) => f.status === "open").reduce((sum, f) => sum + Object.entries(f.pending || {}).reduce((n, [month, ids]) => n + ids.filter((id) => !(f.payments[month] || []).includes(id)).length, 0), 0)
+    ? data.pending.filter((p) => !data.deposits.some((d) => d.memberId === p.memberId && d.month === p.month)).length
     : 0;
 
   if (!data) {
@@ -416,7 +337,6 @@ const SoccerPage = () => {
   }
 
   const openMember = data.members.find((m) => m.id === openId) || null;
-  const activeFund = currentFund(data);
 
   return (
     <div className="sc-page">
@@ -521,32 +441,16 @@ const SoccerPage = () => {
             }
             onUnlock={() => setPinOpen(true)}
             onLock={lock}
-            onTogglePaid={togglePaid}
+            onAddDeposit={addDeposit}
+            onRemoveDeposit={removeDeposit}
             onConfirmPending={confirmPending}
             onRejectPending={rejectPending}
-            onSetFee={(fundId, fee) => {
-              updateOneFund(fundId, (f) => ({ ...f, fee }));
-              notify("Đã cập nhật tiền quỹ.");
-            }}
-            onAddExpense={(fundId, e) =>
-              updateOneFund(fundId, (f) => ({
-                ...f,
-                expenses: [...f.expenses, e],
-              }))
-            }
-            onRemoveExpense={(fundId, id) =>
-              updateOneFund(fundId, (f) => ({
-                ...f,
-                expenses: f.expenses.filter((e) => e.id !== id),
-              }))
-            }
-            onCreateFund={createFund}
-            onCloseFund={closeFund}
-            onReopenFund={reopenFund}
-            onDeleteFund={deleteFund} onEditFund={editFund}
-            onRemindFund={async (fundId) => {
+            onSetFee={setFundFee}
+            onAddExpense={addExpense}
+            onRemoveExpense={removeExpense}
+            onRemind={async () => {
               try {
-                await sendFundReminder(fundId, pin);
+                await sendFundReminder(pin);
                 notify("Đã gửi nhắc đóng quỹ vào nhóm Zalo.");
               } catch (e) {
                 notify(e instanceof Error ? e.message : "Không gửi được.", "error");
@@ -610,9 +514,7 @@ const SoccerPage = () => {
           fundUnlocked={fundUnlocked}
           onChange={updateMember}
           onVoteTitle={voteMemberTitle}
-          onTogglePaid={(memberId, month) =>
-            activeFund && togglePaid(activeFund.id, memberId, month)
-          }
+          onAddDeposit={(memberId, amount) => addDeposit(memberId, amount)}
           onRemove={removeMember}
           onClose={() => setOpenId(null)}
         />

@@ -5,7 +5,7 @@ import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund, TITLE_MIN_VOTES, votersOf, titleCase } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, paidInMonth, depositWhen, TITLE_MIN_VOTES, votersOf, titleCase } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -21,7 +21,8 @@ interface Props {
   onChange: (member: Member) => void;
   /** Votes (on) or takes back a vote for a fun title. */
   onVoteTitle: (memberId: string, title: string, on: boolean) => Promise<void>;
-  onTogglePaid: (memberId: string, month: string) => void;
+  /** Records a payment of this member into the fund (needs the PIN). */
+  onAddDeposit: (memberId: string, amount: number) => void;
   onRemove: (memberId: string) => void;
   onClose: () => void;
 }
@@ -38,7 +39,7 @@ const PRESET_TITLES = [
 
 type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 
-const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onTogglePaid, onRemove, onClose }: Props) => {
+const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
@@ -77,10 +78,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const [photoError, setPhotoError] = useState('');
   const [uploading, setUploading] = useState(false);
   const thisMonth = monthKey();
-  const activeFund = currentFund(state);
-  const paidThisMonth = Boolean(activeFund && (activeFund.payments[thisMonth] || []).includes(member.id));
+  const paidThisMonth = paidInMonth(state, member.id, thisMonth);
   const ledger = memberLedger(state, member.id);
-  const paidMonths = ledger.paidMonths;
+  const paidList = ledger.deposits;
   const matchesPlayed = ledger.history.length;
   const draftNumber = number.trim() === '' ? null : Number(number);
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
@@ -453,18 +453,16 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
         <div className="sc-detail-grid one">
           <div className="sc-stat">
             <small>Quỹ {monthLabel(thisMonth).toLowerCase()}</small>
-            <b className={!activeFund ? '' : paidThisMonth ? 'ok' : 'warn'}>{!activeFund ? '--' : paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
-            <span>{activeFund ? `${formatMoney(activeFund.fee)} · ${activeFund.name}` : 'Chưa có quỹ đang mở'}</span>
+            <b className={paidThisMonth ? 'ok' : 'warn'}>{paidThisMonth ? 'Đã đóng' : 'Chưa đóng'}</b>
+            <span>{formatMoney(state.fundFee)}/tháng</span>
           </div>
         </div>
         {isAdmin && (
           <div className="sc-admin-fields">
-            {!activeFund ? (
-              <p className="sc-muted sc-span-2"><i className="bx bx-wallet" aria-hidden="true"></i> Chưa có quỹ nào đang mở. Tạo quỹ ở tab Quỹ để ghi nhận đóng quỹ.</p>
-            ) : fundUnlocked ? (
-              <button type="button" className={`sc-btn ${paidThisMonth ? 'ghost' : ''} sc-span-2`} onClick={() => onTogglePaid(member.id, thisMonth)}>
-                <i className={`bx ${paidThisMonth ? 'bx-undo' : 'bx-check'}`} aria-hidden="true"></i>
-                {paidThisMonth ? 'Đánh dấu chưa đóng' : 'Đánh dấu đã đóng quỹ'}
+            {fundUnlocked ? (
+              <button type="button" className={`sc-btn ${paidThisMonth ? 'ghost' : ''} sc-span-2`} onClick={() => onAddDeposit(member.id, state.fundFee)}>
+                <i className="bx bx-plus" aria-hidden="true"></i>
+                Ghi nhận đóng quỹ {formatMoney(state.fundFee)}
               </button>
             ) : (
               <p className="sc-muted sc-span-2"><i className="bx bx-lock-alt" aria-hidden="true"></i> Mở khóa quỹ ở tab Quỹ để cập nhật đóng quỹ.</p>
@@ -477,12 +475,12 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
           <div className="sc-ledger-sum">
             <div>
               <small>Đã đóng quỹ</small>
-              <b>{formatMoney(ledger.contributed)}</b>
-              <span>{ledger.paidMonths.length} lượt đóng</span>
+              <b className="paid">{formatMoney(ledger.contributed)}</b>
+              <span>{paidList.length} lượt đóng</span>
             </div>
             <div>
               <small>Chi phí các buổi đá</small>
-              <b className="spent">{ledger.spent ? '-' : ''}{formatMoney(ledger.spent)}</b>
+              <b className="spent">{formatMoney(ledger.spent)}</b>
               <span>{ledger.history.length} buổi</span>
             </div>
             <div className={ledger.balance < 0 ? 'neg' : 'pos'}>
@@ -520,17 +518,34 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-history">
           <h3>Lịch sử đóng quỹ</h3>
-          {paidMonths.length ? (
-            <div className="sc-chips">{paidMonths.map((p) => <span key={`${p.fund.id}-${p.month}`} className="sc-chip ok" title={p.fund.name}>{monthLabel(p.month)} · {p.fund.name}</span>)}</div>
+          {paidList.length ? (
+            <div className="sc-table-wrap sc-deposit-table">
+              <table className="sc-fund-table">
+                <thead><tr><th scope="col">#</th><th scope="col">Ngày</th><th scope="col">Giờ</th><th scope="col" className="num">Số tiền</th></tr></thead>
+                <tbody>
+                  {paidList.map((d, i) => {
+                    const w = depositWhen(d);
+                    return (
+                      <tr key={d.id} className="static">
+                        <td className="muted">{i + 1}</td>
+                        <td><b>{w.date}</b></td>
+                        <td>{w.time || <span className="sc-muted">không rõ</span>}</td>
+                        <td className="num sc-ok-text">+{formatMoney(d.amount)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : (
-            <p className="sc-muted">Chưa có tháng nào được ghi nhận.</p>
+            <p className="sc-muted">Chưa có lần đóng quỹ nào được ghi nhận.</p>
           )}
         </div>
 
-        {isAdmin && paidMonths.length > 0 && !fundUnlocked && (
+        {isAdmin && paidList.length > 0 && !fundUnlocked && (
           <p className="sc-muted sc-remove-hint">Thành viên này có lịch sử đóng quỹ, cần mở khóa quỹ để xóa.</p>
         )}
-        {isAdmin && (paidMonths.length === 0 || fundUnlocked) && (
+        {isAdmin && (paidList.length === 0 || fundUnlocked) && (
           <button type="button" className="sc-link-danger" onClick={() => {
             if (window.confirm(`Xóa ${member.name} khỏi nhóm? Lịch sử đóng quỹ và đội hình của người này cũng sẽ bị xóa.`)) onRemove(member.id);
           }}>

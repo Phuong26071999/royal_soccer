@@ -8,6 +8,8 @@
  * "Hùng còn quỹ bao nhiêu", "Hùng có đi trận tới không") answer from the same data; the group sees the answer.
  */
 
+const { migrate, fundView } = require('./fundModel');
+
 const VN_OFFSET_MS = 7 * 3600 * 1000;
 const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const PRESET_VENUES = [
@@ -53,8 +55,8 @@ const share = (match) => { const n = participants(match).length; return n ? Math
 const nameOf = (state, id) => (state.members.find((m) => m.id === id) || {}).name;
 
 function fundTotals(fund) {
-  const paid = Object.values(fund.payments || {}).reduce((sum, ids) => sum + ids.length, 0);
-  const totalIn = paid * fund.fee;
+  const paid = fund.depositCount ?? Object.values(fund.payments || {}).reduce((sum, ids) => sum + ids.length, 0);
+  const totalIn = fund.deposited ?? paid * fund.fee;
   const totalOut = (fund.expenses || []).reduce((sum, e) => sum + e.amount, 0);
   return { paid, totalIn, totalOut, balance: totalIn - totalOut };
 }
@@ -119,22 +121,29 @@ function findMember(state, input) {
 
 const monthOf = (now) => stamp(vnNow(now)).slice(0, 7);
 const monthLabel = (key) => { const [y, m] = key.split('-'); return `tháng ${Number(m)}/${y}`; };
-const openFundsOf = (state) => state.funds.filter((f) => f.status === 'open');
+const openFundsOf = (state) => [fundView(state)];
 const paidIn = (fund, month, id) => ((fund.payments || {})[month] || []).includes(id);
 const signed = (n) => (n < 0 ? `-${money(-n)}` : money(n));
 
-/** A member's personal fund account, same rule as the website: paid months of every fund minus their share of the matches they played. */
-function ledgerOf(state, id) {
-  let contributed = 0;
-  let months = 0;
-  for (const fund of state.funds) {
-    for (const ids of Object.values(fund.payments || {})) {
-      if (ids.includes(id)) { contributed += fund.fee; months += 1; }
-    }
-  }
+/** A member's personal fund account, same rule as the website: everything they paid in minus their share of the matches they played. */
+function ledgerOf(rawState, id) {
+  const state = migrate(rawState);
+  const mine = state.deposits.filter((d) => d.memberId === id);
+  const contributed = mine.reduce((sum, d) => sum + d.amount, 0);
+  const months = new Set(mine.map((d) => d.month)).size;
   const played = state.matches.filter((m) => participants(m).includes(id));
   const spent = played.reduce((sum, m) => sum + share(m), 0);
   return { contributed, months, spent, played: played.length, balance: contributed - spent };
+}
+
+/** Members whose personal balance is under LOW_BALANCE (shown red on the website, reminded by the bot), lowest first. */
+const LOW_BALANCE = 50000;
+function lowBalanceMembers(rawState) {
+  const state = migrate(rawState);
+  return state.members
+    .map((member) => ({ member, balance: ledgerOf(state, member.id).balance }))
+    .filter((r) => r.balance < LOW_BALANCE)
+    .sort((a, b) => a.balance - b.balance || a.member.name.localeCompare(b.member.name, 'vi'));
 }
 
 // "tôi" and "tới" look the same once accents are gone, so "trận tới", "buổi tới"... must not count as "me".
@@ -438,16 +447,12 @@ const INTENTS = [
     id: 'lowBalance',
     test: (i) => has(i, /\b(can|het|am|thap|it|thieu) (balance|so du)\b|\b(balance|so du) (can|am|thap|it|het)\b|\bai (can|het) (tien|quy)\b/),
     run: ({ state }) => {
-      const rows = state.members
-        .map((m) => ({ m, l: ledgerOf(state, m.id) }))
-        .filter((r) => r.l.balance <= 0 && (r.l.played > 0 || r.l.contributed > 0))
-        .sort((a, b) => a.l.balance - b.l.balance);
-      if (!rows.length) return 'Không ai cạn balance cả, cả nhóm còn dư quỹ 🎉';
-      const open = openFundsOf(state)[0];
+      const rows = lowBalanceMembers(state);
+      if (!rows.length) return `Không ai dưới ${money(LOW_BALANCE)} cả, cả nhóm còn dư quỹ 🎉`;
       return [
-        `💸 CẠN BALANCE — ${rows.length} người cần đóng quỹ`,
-        ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${tagged(r.m)}: ${r.l.balance < 0 ? `nợ ${money(-r.l.balance)}` : 'hết sạch (0đ)'}`),
-        open ? `Quỹ ${open.name}: ${money(open.fee)}/người. Anh em nhớ đóng nha 🙏` : 'Anh em nhớ đóng quỹ nha 🙏',
+        `💸 CẠN BALANCE (dưới ${money(LOW_BALANCE)}) — ${rows.length} người cần đóng quỹ`,
+        ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${tagged(r.member)}: ${r.balance < 0 ? `nợ ${money(-r.balance)}` : `còn ${money(r.balance)}`}`),
+        `Mức đóng: ${money(state.fundFee ?? fundView(state).fee)}/tháng. Anh em nhớ đóng nha 🙏`,
       ].join('\n');
     },
   },
@@ -557,8 +562,7 @@ const INTENTS = [
     id: 'fund',
     test: (i) => has(i, /\b(quy|tong quy|so du|con bao nhieu tien|tien quy|nop quy)\b/),
     run: ({ state, websiteUrl, now }) => {
-      const open = state.funds.filter((f) => f.status === 'open');
-      if (!open.length) return `Hiện chưa có quỹ nào đang mở${websiteUrl ? `. Xem thêm ở ${websiteUrl}` : '.'} 💰`;
+      const open = [fundView(state)];
       const lines = open.map((f) => {
         const t = fundTotals(f);
         return `• ${f.name}: thu ${money(t.totalIn)}, chi ${money(t.totalOut)}, còn ${money(t.balance)} (${t.paid} lượt đóng, ${money(f.fee)}/tháng)`;
@@ -690,7 +694,7 @@ const INTENTS = [
     test: (i) => has(i, /\b(tong ket|thong ke|tong quan|bao cao|tinh hinh)\b/),
     run: ({ state, now }) => {
       const { upcoming, past } = split(state, now);
-      const funds = state.funds.filter((f) => f.status === 'open').map(fundTotals);
+      const funds = [fundTotals(fundView(state))];
       const left = funds.reduce((sum, t) => sum + t.balance, 0);
       const top = [...state.members].map((m) => ({ name: m.name, goals: careerOf(state, m).goals })).sort((a, b) => b.goals - a.goals)[0];
       return [
@@ -715,7 +719,7 @@ function dataReply(raw, state, options = {}) {
   const input = norm(raw);
   if (!input) return null;
   const ctx = {
-    state: { ...state, funds: state.funds || [], videos: state.videos || [], venues: state.venues || [] },
+    state: { ...state, funds: [fundView(state)], videos: state.videos || [], venues: state.venues || [] },
     input,
     now: options.now || Date.now(),
     senderName: options.senderName || '',
@@ -764,4 +768,4 @@ function shirtPhoto(raw, state) {
   return hit && hit.owners.length === 1 ? `/api/member-card?m=${encodeURIComponent(hit.owners[0].id)}` : '';
 }
 
-module.exports = { shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+module.exports = { LOW_BALANCE, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

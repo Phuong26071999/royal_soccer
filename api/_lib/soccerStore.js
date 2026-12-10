@@ -13,11 +13,12 @@ const fs = require('fs');
 const path = require('path');
 const { getRedisConfig } = require('./rateLimit');
 const seed = require('../../src/soccer/seed.json');
+const { migrate, monthOfTime, MONTH } = require('./fundModel');
 
 const KEY = 'soccer:state';
 const LOCAL_FILE = path.join(__dirname, '..', '..', '.data', 'soccer.json');
 
-const LIMITS = { members: 40, months: 36, expenses: 300, matches: 200, teams: 4, costs: 20, funds: 30, venues: 30, venueImages: 4, videos: 200, videoLinks: 20 };
+const LIMITS = { members: 40, months: 36, expenses: 300, deposits: 4000, pending: 200, matches: 200, teams: 4, costs: 20, venues: 30, venueImages: 4, videos: 200, videoLinks: 20 };
 
 class ValidationError extends Error {}
 
@@ -165,77 +166,53 @@ function shirtNumber(v, field) {
   return int(v, 0, 99, field);
 }
 
-const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-/** Older saves had one `fund`; it becomes the first fund ("Quỹ chung") of the funds list. */
-function migrateFunds(state) {
-  if (!state || Array.isArray(state.funds) || !isObj(state.fund)) return state;
-  const { fund, ...rest } = state;
-  const months = Object.keys(isObj(fund.payments) ? fund.payments : {}).sort();
+/** A payment into the fund (see fundModel.js). Unknown members are rejected for deposits and dropped for pending requests. */
+function parseMoneyEntry(e, at, knownId, { strict }) {
+  if (!isObj(e)) fail(`${at} is invalid`);
+  const when = str(e.at, 40, `${at}.at`, { optional: true });
+  if (when && Number.isNaN(Date.parse(when))) fail(`${at}.at is invalid`);
+  const month = when ? monthOfTime(when) : str(e.month, 7, `${at}.month`);
+  if (!MONTH.test(month)) fail(`${at}.month is invalid`);
+  const note = str(e.note, 120, `${at}.note`, { optional: true });
   return {
-    ...rest,
-    funds: [{
-      id: 'quy-chung',
-      name: 'Quỹ chung',
-      startDate: months.length ? `${months[0]}-01` : localDate(),
-      status: 'open',
-      ...fund,
-    }],
+    id: id(e.id, `${at}.id`),
+    memberId: strict ? knownId(e.memberId, `${at}.memberId`) : id(e.memberId, `${at}.memberId`),
+    amount: int(e.amount, 0, 1000000000, `${at}.amount`),
+    month,
+    ...(when ? { at: new Date(Date.parse(when)).toISOString() } : {}),
+    ...(note ? { note } : {}),
   };
 }
 
-function parseFund(f, i, knownId) {
-  const at = `funds[${i}]`;
-  if (!isObj(f)) fail(`${at} is invalid`);
-  if (!isObj(f.payments) || Object.keys(f.payments).length > LIMITS.months) fail(`${at}.payments is invalid`);
-  const payments = {};
-  Object.entries(f.payments).forEach(([month, ids]) => {
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail(`${at}.payments month "${month}" is invalid`);
-    if (!Array.isArray(ids)) fail(`${at}.payments.${month} must be an array`);
-    payments[month] = [...new Set(ids.map((v, k) => knownId(v, `${at}.payments.${month}[${k}]`)))];
-  });
-  // members who said they paid and wait for the admin to confirm (set by the Zalo bot): month -> ids
-  const pending = {};
-  const isKnown = (v) => { try { knownId(v, 'pending'); return true; } catch (e) { return false; } };
-  if (isObj(f.pending)) {
-    Object.entries(f.pending).slice(0, LIMITS.months).forEach(([month, ids]) => {
-      if (!/^d{4}-(0[1-9]|1[0-2])$/.test(month) || !Array.isArray(ids)) return;
-      const list = [...new Set(ids.filter((v) => typeof v === 'string' && isKnown(v)))].filter((v) => !payments[month] || !payments[month].includes(v));
-      if (list.length) pending[month] = list;
-    });
-  }
-  if (!Array.isArray(f.expenses) || f.expenses.length > LIMITS.expenses) fail(`${at}.expenses is invalid`);
-  const expenses = f.expenses.map((e, k) => {
-    if (!isObj(e)) fail(`${at}.expenses[${k}] is invalid`);
-    const date = str(e.date, 10, `${at}.expenses[${k}].date`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`${at}.expenses[${k}].date is invalid`);
+function parseDeposits(list, knownId) {
+  if (!Array.isArray(list) || list.length > LIMITS.deposits) fail('deposits is invalid');
+  const out = list.map((e, i) => parseMoneyEntry(e, `deposits[${i}]`, knownId, { strict: true }));
+  if (new Set(out.map((d) => d.id)).size !== out.length) fail('deposits have duplicate ids');
+  return out;
+}
+
+function parsePending(list, memberIds) {
+  if (!Array.isArray(list)) fail('pending is invalid');
+  const known = (v) => memberIds.has(v);
+  const out = list.slice(0, LIMITS.pending).map((e, i) => parseMoneyEntry(e, `pending[${i}]`, null, { strict: false })).filter((e) => known(e.memberId));
+  return out.filter((e, i) => out.findIndex((x) => x.id === e.id) === i);
+}
+
+function parseExpenses(list) {
+  if (!Array.isArray(list) || list.length > LIMITS.expenses) fail('expenses is invalid');
+  return list.map((e, k) => {
+    const at = `expenses[${k}]`;
+    if (!isObj(e)) fail(`${at} is invalid`);
+    const date = str(e.date, 10, `${at}.date`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`${at}.date is invalid`);
     return {
-      id: id(e.id, `${at}.expenses[${k}].id`),
+      id: id(e.id, `${at}.id`),
       date,
-      note: str(e.note, 120, `${at}.expenses[${k}].note`),
-      amount: int(e.amount, 0, 1000000000, `${at}.expenses[${k}].amount`),
-      ...(e.matchId ? { matchId: id(e.matchId, `${at}.expenses[${k}].matchId`) } : {}),
+      note: str(e.note, 120, `${at}.note`),
+      amount: int(e.amount, 0, 1000000000, `${at}.amount`),
+      ...(e.matchId ? { matchId: id(e.matchId, `${at}.matchId`) } : {}),
     };
   });
-  const startDate = str(f.startDate, 10, `${at}.startDate`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) fail(`${at}.startDate is invalid`);
-  const status = f.status === 'closed' ? 'closed' : 'open';
-  let closedAt = '';
-  if (status === 'closed') {
-    closedAt = str(f.closedAt, 10, `${at}.closedAt`, { optional: true }) || startDate;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(closedAt)) fail(`${at}.closedAt is invalid`);
-  }
-  return {
-    id: id(f.id, `${at}.id`),
-    name: str(f.name, 60, `${at}.name`),
-    startDate,
-    status,
-    ...(closedAt ? { closedAt } : {}),
-    fee: int(f.fee, 0, 100000000, `${at}.fee`),
-    payments,
-    ...(Object.keys(pending).length ? { pending } : {}),
-    expenses,
-  };
 }
 
 /** One member, validated (shared by the full state save and the per-member update). */
@@ -309,7 +286,7 @@ function applyMemberPatch(existing, patch) {
 /** Returns a clean copy of the client's state or throws ValidationError. */
 function validateState(input) {
   if (!isObj(input)) fail('state must be an object');
-  const { members, funds, matches, venues = [], videos = [], poster } = migrateFunds(input);
+  const { members, matches, venues = [], videos = [], poster, ...fundInput } = migrate(input);
 
   if (!Array.isArray(members) || members.length > LIMITS.members) fail('members must be an array');
   const memberIds = new Set();
@@ -325,9 +302,11 @@ function validateState(input) {
     return s;
   };
 
-  if (!Array.isArray(funds) || funds.length > LIMITS.funds) fail('funds must be an array');
-  const cleanFunds = funds.map((f, i) => parseFund(f, i, knownId));
-  if (new Set(cleanFunds.map((f) => f.id)).size !== cleanFunds.length) fail('funds have duplicate ids');
+  const cleanDeposits = parseDeposits(fundInput.deposits, knownId);
+  const cleanPending = parsePending(fundInput.pending, memberIds)
+    .filter((p) => !cleanDeposits.some((d) => d.memberId === p.memberId && d.month === p.month));
+  const cleanExpenses = parseExpenses(fundInput.expenses);
+  const fundFee = int(fundInput.fundFee, 0, 100000000, 'fundFee');
 
   if (!Array.isArray(venues) || venues.length > LIMITS.venues) fail('venues must be an array');
   const cleanVenues = venues.map((v, i) => parseVenue(v, i));
@@ -373,7 +352,10 @@ function validateState(input) {
   return {
     ...(cleanPoster ? { poster: cleanPoster } : {}),
     members: cleanMembers,
-    funds: cleanFunds,
+    deposits: cleanDeposits,
+    pending: cleanPending,
+    expenses: cleanExpenses,
+    fundFee,
     venues: cleanVenues,
     videos: cleanVideos,
     matches: cleanMatches,
@@ -406,10 +388,9 @@ async function loadState(env = process.env) {
   let raw = null;
   if (backend && backend.type === 'redis') raw = await redisCommand(backend.redis, ['GET', KEY]);
   if (backend && backend.type === 'file' && fs.existsSync(LOCAL_FILE)) raw = fs.readFileSync(LOCAL_FILE, 'utf8');
-  const state = migrateFunds(raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(seed)));
+  const state = migrate(raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(seed)));
   // Older saves: drop the removed "role" field and default the shirt number.
   state.members = (state.members || []).map(({ role, ...m }) => ({ ...m, number: m.number ?? null }));
-  if (!Array.isArray(state.funds)) state.funds = [];
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
   return state;

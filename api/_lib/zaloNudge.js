@@ -11,6 +11,7 @@
 
 const { norm } = require('./zaloData');
 const { targetsOf, currentFund, vnMonth, monthText, label } = require('./zaloFund');
+const { ledgerOf, LOW_BALANCE } = require('./zaloData');
 
 const NUDGE_WORDS = /\b(nhac nho|nhac|doi|thuc|giuc|reo)\b/g;
 
@@ -74,11 +75,11 @@ function planNudge(state, body, { now = Date.now(), senderName = '', senderId = 
 
   const member = members[0];
   const fund = currentFund(state);
-  if (!fund) return { reply: '💰 Hiện chưa có quỹ nào đang mở nên chưa có gì để nhắc. Tạo quỹ trên website trước nha.' };
   const month = vnMonth(now);
-  if (((fund.payments || {})[month] || []).includes(member.id)) return { reply: `✅ ${member.name} đã đóng quỹ ${monthText(month)} rồi nha, khỏi nhắc nữa, người ngoan quá 😄` };
   if (((fund.pending || {})[month] || []).includes(member.id)) return { reply: `⏳ ${member.name} đã báo đóng quỹ ${monthText(month)} rồi, đang chờ admin duyệt thôi. Đừng đòi nữa tội người ta 😅` };
 
+  const balance = ledgerOf(state, member.id).balance;
+  if (balance >= LOW_BALANCE) return { reply: `✅ ${member.name} còn ${money(balance)} trong quỹ (từ ${money(LOW_BALANCE)} trở lên), khỏi nhắc nha, người ngoan quá 😄` };
   const self = (senderId && member.zaloId === senderId) || (senderName && member.zaloName && flat(member.zaloName) === flat(senderName));
   const line = LINES[Math.floor(rand() * LINES.length)];
   const text = fill(line, { tag: tagOf(member), fee: money(fund.fee), month: monthText(month) });

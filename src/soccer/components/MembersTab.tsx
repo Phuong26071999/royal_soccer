@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Member, SoccerState } from '../types';
-import { TIERS, currentFund, monthKey, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
+import { TIERS, monthKey, paidInMonth, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
 import PlayerCard from './PlayerCard';
 import CardStylePicker from './CardStylePicker';
 import { useCardStyle } from '../cardStyle';
@@ -25,7 +25,7 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
   const [sort, setSort] = useState<SortKey>('tier');
   const [newName, setNewName] = useState('');
   const [cardStyle] = useCardStyle();
-  const paidNow = new Set((currentFund(state)?.payments[monthKey()]) || []);
+  const paidNow = new Set(state.members.filter((m) => paidInMonth(state, m.id, monthKey())).map((m) => m.id));
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();

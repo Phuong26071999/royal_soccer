@@ -90,8 +90,8 @@ export async function uploadAvatar(memberId: string, photo: string): Promise<str
 
 /** The PIN is only checked by the server when the fund changed. */
 export async function saveState(state: SoccerState, version: number, pin: string): Promise<SoccerState> {
-  const { members, funds, matches, venues, videos, poster } = state;
-  const data = await request<{ state: SoccerState }>('PUT', { version, state: { members, funds, matches, venues, videos, poster } }, pin);
+  const { members, deposits, pending, expenses, fundFee, matches, venues, videos, poster } = state;
+  const data = await request<{ state: SoccerState }>('PUT', { version, state: { members, deposits, pending, expenses, fundFee, matches, venues, videos, poster } }, pin);
   return data.state;
 }
 
@@ -148,4 +148,4 @@ export async function voteTitle(id: string, title: string, on: boolean): Promise
 export const sendReminder = (matchId: string) => request<{ ok: true }>('POST', { action: 'remind', matchId });
 
 /** Asks the server to post a "pay your fund" reminder (with the unpaid members) to the Zalo group. Needs the PIN. */
-export const sendFundReminder = (fundId: string, pin: string) => request<{ ok: true }>('POST', { action: 'remind_fund', fundId }, pin);
+export const sendFundReminder = (pin: string) => request<{ ok: true }>('POST', { action: 'remind_fund' }, pin);

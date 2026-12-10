@@ -169,29 +169,29 @@ const vnMonth = (now = Date.now()) => new Date(now + 7 * 3600 * 1000).toISOStrin
 
 const money = (vnd) => `${Number(vnd || 0).toLocaleString('vi-VN')} đ`;
 
-/** Members who have not paid `month` of this fund yet. */
-const unpaidMembers = (fund, members, month) => {
-  const paid = new Set((fund.payments || {})[month] || []);
-  return (members || []).filter((m) => !paid.has(m.id));
-};
+/** Members whose fund balance is under 50.000 đ (the ones to remind), lowest first: [{ member, balance }]. */
+const unpaidMembers = (state) => require('./zaloData').lowBalanceMembers(state);
 
-function buildFundReminder(fund, members = [], now = Date.now()) {
+const signed = (n) => (n < 0 ? `nợ ${money(-n)}` : `còn ${money(n)}`);
+
+function buildFundReminder(state, now = Date.now()) {
+  const { LOW_BALANCE } = require('./zaloData');
   const month = vnMonth(now);
   const [y, m] = month.split('-');
-  const unpaid = unpaidMembers(fund, members, month);
+  const low = unpaidMembers(state);
   // said they paid (on Zalo) and wait for the admin to confirm: still listed, marked
-  const waiting = new Set((fund.pending || {})[month] || []);
+  const waiting = new Set((state.pending || []).filter((p) => p.month === month).map((p) => p.memberId));
   return [
     '💰🔔 NHẮC ĐÓNG QUỸ',
     '━━━━━━━━━━━━━━',
-    `📒 ${fund.name}`,
     `🗓️ Tháng ${Number(m)}/${y}`,
-    `💵 Mức đóng: ${money(fund.fee)}/người`,
+    `💵 Mức đóng: ${money(state.fundFee)}/người/tháng`,
+    `🔴 Quỹ cá nhân dưới ${money(LOW_BALANCE)}:`,
     '━━━━━━━━━━━━━━',
-    `⏳ Chưa đóng (${unpaid.length}):`,
-    ...unpaid.map((x, i) => `${i + 1}. ${x.name}${waiting.has(x.id) ? ' (Chờ xác nhận)' : ''}`),
+    `⏳ Cần đóng thêm (${low.length}):`,
+    ...low.map((x, i) => `${i + 1}. ${x.member.name}: ${signed(x.balance)}${waiting.has(x.member.id) ? ' (Chờ xác nhận)' : ''}`),
     '━━━━━━━━━━━━━━',
-    '🙏 Anh em nào chưa đóng nhớ chuyển quỹ giúp nhé!',
+    '🙏 Anh em nào quỹ dưới mức này nhớ chuyển quỹ giúp nhé!',
   ].join('\n').slice(0, 1800);
 }
 
@@ -205,9 +205,9 @@ function fundReminderImage() {
  * Posts the fund reminder (picture + caption). If the picture cannot be sent, the same text goes out as a plain
  * message so the reminder still reaches the group. 'sent' | 'not_configured' | 'failed'. Never throws.
  */
-async function sendFundReminder(fund, members, fetchImpl = globalThis.fetch) {
+async function sendFundReminder(state, fetchImpl = globalThis.fetch) {
   if (!enabled() || typeof fetchImpl !== 'function') return 'not_configured';
-  const text = buildFundReminder(fund, members);
+  const text = buildFundReminder(state);
   try {
     const image = fundReminderImage();
     if (image) {

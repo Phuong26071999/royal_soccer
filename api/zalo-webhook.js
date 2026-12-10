@@ -27,6 +27,7 @@ const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
+const { routeInfo } = require('./_lib/infoRouter');
 const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
@@ -224,6 +225,10 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   const asker = `${str(from.id, 100) || str(from.display_name, 100)}|${chatId}|${normalize(body)}`;
   const repeat = await (deps.repeat || ((key) => hitLimit('zalo-repeat', key, REPEAT)))(asker);
   if (!repeat.allowed) return { chatId, text: REPEAT_REPLY, photo: REPEAT_PHOTO };
+
+  // everyday questions with a free, exact source (weather, air, lunar calendar, holidays, news, currency, history): no Gemini
+  const info = await routeInfo(body, { fetchImpl: deps.fetchImpl, now: deps.now, env: deps.infoEnv });
+  if (info) return { chatId, text: info };
 
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });
   if (!reply) return null;

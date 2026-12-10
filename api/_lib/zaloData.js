@@ -402,6 +402,39 @@ const INTENTS = [
     },
   },
   {
+    // "số dư quỹ của tất cả thành viên", "list số dư", "balance cả nhóm": everyone's personal fund account
+    id: 'allBalances',
+    test: (i) => has(i, /\b(so du|balance|tien quy|quy ca nhan|tai khoan quy|quy cua)\b/)
+      && has(i, /\b(tat ca|ca nhom|ca doi|moi nguoi|moi thanh vien|cac thanh vien|thanh vien|danh sach|list|toan bo|tung nguoi)\b/)
+      && !has(i, /\b(can|het|am|thap|it|thieu|no)\b/),
+    run: ({ state, websiteUrl }) => {
+      if (!state.members.length) return 'Chưa có thành viên nào trong danh sách nha.';
+      const rows = state.members
+        .map((m) => ({ m, l: ledgerOf(state, m.id) }))
+        .sort((a, b) => b.l.balance - a.l.balance || a.m.name.localeCompare(b.m.name, 'vi'));
+      const total = rows.reduce((sum, r) => sum + r.l.balance, 0);
+      const debt = rows.filter((r) => r.l.balance < 0);
+      const head = `💰 SỐ DƯ QUỸ CÁ NHÂN — ${rows.length} thành viên`;
+      const foot = [
+        `Tổng số dư: ${signed(total)}${debt.length ? ` · ${debt.length} người đang âm` : ''}`,
+        '(Số dư = đã đóng quỹ − phần chi cho các buổi đã đá)',
+      ];
+      // one Zalo message holds about 2000 characters: keep it under, say how many are left out
+      const LIMIT = 1700;
+      const lines = [];
+      let used = head.length + foot.join('\n').length + 80;
+      for (const [i, r] of rows.entries()) {
+        const line = `${i + 1}. ${r.m.name}: ${r.l.balance < 0 ? '🔴 ' : ''}${signed(r.l.balance)}`;
+        if (used + line.length + 1 > LIMIT) break;
+        lines.push(line);
+        used += line.length + 1;
+      }
+      const hidden = rows.length - lines.length;
+      if (hidden > 0) lines.push(`…và ${hidden} người nữa${websiteUrl ? ` — xem đủ ở ${websiteUrl}` : ''}`);
+      return [head, ...lines, ...foot].join('\n');
+    },
+  },
+  {
     id: 'lowBalance',
     test: (i) => has(i, /\b(can|het|am|thap|it|thieu) (balance|so du)\b|\b(balance|so du) (can|am|thap|it|het)\b|\bai (can|het) (tien|quy)\b/),
     run: ({ state }) => {

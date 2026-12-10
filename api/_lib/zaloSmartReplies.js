@@ -52,6 +52,7 @@ function helpText(options = {}) {
     '• lịch âm & ngày lễ: “hôm nay có phải ngày rằm không?”, “còn bao nhiêu ngày nữa tới Tết?”, “sắp tới có lễ gì”',
     '• tin tức & lịch sử: “tin tức công nghệ hôm nay”, “hôm nay trong lịch sử có gì”, “hôm nay có sự kiện gì?”',
     '• đổi tiền: “100 USD bằng bao nhiêu tiền Việt?”, “5 triệu sang usd”, “tỷ giá euro”',
+    '• “số dư quỹ của tất cả thành viên” (danh sách số dư quỹ cá nhân từng người)',
     '• “giá vàng hôm nay” (giá SJC, DOJI, PNJ, vàng thế giới)',
     '• “img con mèo” (tìm ảnh trên Unsplash, gửi 1 ảnh ngẫu nhiên)',
     '• admin: “Tạo lịch hẹn sân Sports club vào ngày 9/12/2026 lúc 18 giờ” (bot tìm sân trong danh sách, tạo lịch và báo lại)',

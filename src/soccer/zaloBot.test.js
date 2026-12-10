@@ -732,3 +732,41 @@ describe('Zalo: "img <keyword>" sends a random Unsplash photo', () => {
     expect((await send(false)).text).toContain('nhiều quá');
   });
 });
+
+describe('Zalo: everyone\'s personal fund balance', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const NOW = Date.parse('2026-12-10T03:00:00Z');
+  const state = () => ({
+    version: 1, venues: [], videos: [],
+    members: [{ id: 'a', name: 'An', number: 1 }, { id: 'b', name: 'Bình', number: 2 }, { id: 'c', name: 'Chi', number: 3 }, { id: 'd', name: 'Dũng', number: 4 }],
+    funds: [{ id: 'f', name: 'Quỹ 2026', startDate: '2026-11-01', status: 'open', fee: 100000, payments: { '2026-11': ['a', 'b', 'c'], '2026-12': ['a'] }, expenses: [] }],
+    // 300.000đ split between a, b, d: 100.000đ each
+    matches: [{ id: 'm1', date: '2026-11-20T19:00', location: 'Sân A', score: '', teams: [], attendees: ['a', 'b', 'd'], costs: [{ id: 'x', label: 'Thuê sân', amount: 300000 }] }],
+  });
+  const ask = (text, st = state(), extra = {}) => dataReply(text, st, { now: NOW, websiteUrl: 'https://site.example', ...extra });
+
+  it('lists every member with the balance: paid minus the share of the matches played', () => {
+    const out = ask('list số dư tiền quỹ của tất cả thành viên');
+    expect(out).toContain('SỐ DƯ QUỸ CÁ NHÂN');
+    expect(out).toContain('4 thành viên');
+    expect(out).toContain('1. An: 100.000đ'); // paid 200.000, spent 100.000
+    expect(out).toContain('2. Chi: 100.000đ'); // paid 100.000, played nothing
+    expect(out).toContain('3. Bình: 0đ'); // paid 100.000, spent 100.000
+    expect(out).toContain('4. Dũng: 🔴 -100.000đ'); // paid nothing, spent 100.000
+    expect(out).toContain('Tổng số dư: 100.000đ · 1 người đang âm');
+  });
+
+  it('understands other wordings, but "ai cạn balance" is still the low-balance list', () => {
+    expect(ask('số dư quỹ cả nhóm')).toContain('SỐ DƯ QUỸ CÁ NHÂN');
+    expect(ask('danh sách balance mọi người')).toContain('SỐ DƯ QUỸ CÁ NHÂN');
+    expect(ask('ai cạn balance')).toContain('CẠN BALANCE');
+  });
+
+  it('a long group fits one message and says how many are left out', () => {
+    const st = state();
+    st.members = Array.from({ length: 120 }, (_, i) => ({ id: `m${i}`, name: `Thành viên số ${i + 1}`, number: i + 1 }));
+    const out = ask('số dư tiền quỹ của tất cả thành viên', st);
+    expect(out.length).toBeLessThan(1900);
+    expect(out).toMatch(/…và \d+ người nữa — xem đủ ở https:\/\/site\.example/);
+  });
+});

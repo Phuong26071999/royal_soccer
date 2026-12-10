@@ -270,9 +270,30 @@ const findVenue = (state, input) => knownVenues(state).find((v) => {
 // ---- intents; each returns text, or null when it does not apply ----
 
 /** The member a question is about: shirt number ("David số 30") first, else the one member named. */
-function memberOf(state, input) {
+function memberOf(state, input, who = {}) {
   const num = /\bso (\d{1,3})\b/.exec(input);
-  return (num && state.members.find((m) => String(m.number) === num[1])) || findMember(state, input);
+  const named = (num && state.members.find((m) => String(m.number) === num[1])) || findMember(state, input);
+  // "trận gần nhất tôi ghi mấy bàn": no name, so it is the sender's own
+  return named || (selfRef(input) ? senderOf(state, who.senderName, who.senderId) : undefined);
+}
+
+const LAST_MATCH = /\b(tran|da|buoi|lan) (gan nhat|vua roi|vua qua|vua xong|gan day|truoc|cuoi|moi nhat)\b/;
+
+/** Latest match the member played in; one that already has a score or stats counts even before it is 3 hours old. */
+function lastMatchOf(state, me, now) {
+  const limit = stamp(new Date(vnNow(now).getTime() - 3 * 3600 * 1000));
+  return [...state.matches]
+    .filter((x) => participants(x).includes(me.id) && (x.date < limit || x.score || Object.keys(x.stats || {}).length))
+    .sort((x, y) => y.date.localeCompare(x.date))[0];
+}
+
+/** "12-13" seen from team index 0|1: how that team did, '' when there is no score or no team. */
+function parseTeamScore(score, team) {
+  const m = /(\d+)\s*[-–:]\s*(\d+)/.exec(String(score || ''));
+  if (!m || team < 0 || team > 1) return '';
+  const mine = Number(m[1 + team]);
+  const theirs = Number(m[2 - team]);
+  return mine === theirs ? 'hòa' : mine > theirs ? 'đội bạn thắng' : 'đội bạn thua';
 }
 
 /** "tôi là ai", "biết tôi là ai không", "tên tôi là gì" */
@@ -304,6 +325,25 @@ const INTENTS = [
         ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${r.m.name}: ${r.l.balance < 0 ? `nợ ${money(-r.l.balance)}` : 'hết sạch (0đ)'}`),
         open ? `Quỹ ${open.name}: ${money(open.fee)}/người. Anh em nhớ đóng nha 🙏` : 'Anh em nhớ đóng quỹ nha 🙏',
       ].join('\n');
+    },
+  },
+  {
+    id: 'memberLastMatch',
+    test: (i, ctx) => has(i, LAST_MATCH) && Boolean(memberOf(ctx.state, i, ctx)),
+    run: ({ state, input, now, senderName, senderId }) => {
+      const me = memberOf(state, input, { senderName, senderId });
+      const m = lastMatchOf(state, me, now);
+      if (!m) return `${me.name} chưa có trận nào đã đá trên website nha 🙌`;
+      const team = (m.teams || []).findIndex((ids) => ids.includes(me.id));
+      const st = (m.stats || {})[me.id] || {};
+      const result = parseTeamScore(m.score, team);
+      return [
+        `⚽ ${me.name}${me.number != null ? ` (số ${me.number})` : ''} — trận gần nhất: ${whenText(m.date)}`,
+        m.location ? `🏟️ ${m.location}` : null,
+        team >= 0 ? `👕 Đội ${team + 1}` : null,
+        m.score ? `🔢 Tỉ số: ${m.score}${result ? ` (${result})` : ''}` : null,
+        `🥅 ${st.g || 0} bàn · 🅰️ ${st.a || 0} kiến tạo${m.mvp === me.id ? ' · 👑 MVP trận này' : ''}`,
+      ].filter(Boolean).join('\n');
     },
   },
   {
@@ -460,25 +500,6 @@ const INTENTS = [
     },
   },
   {
-    // "David số 30 trận gần nhất": how that member did in the latest match they played
-    id: 'memberLastMatch',
-    test: (i, { state }) => has(i, /\b(tran|da) (gan nhat|vua roi|vua qua|gan day|truoc)\b/) && Boolean(memberOf(state, i)),
-    run: ({ state, input, now }) => {
-      const me = memberOf(state, input);
-      const m = split(state, now).past.find((x) => participants(x).includes(me.id));
-      if (!m) return `${me.name} chưa có trận nào đã đá trên website nha 🙌`;
-      const team = (m.teams || []).findIndex((ids) => ids.includes(me.id));
-      const st = (m.stats || {})[me.id] || {};
-      return [
-        `⚽ ${me.name}${me.number != null ? ` (số ${me.number})` : ''} — trận gần nhất: ${whenText(m.date)}`,
-        m.location ? `🏟️ ${m.location}` : null,
-        team >= 0 ? `👕 Đội ${team + 1}` : null,
-        m.score ? `🔢 Tỉ số: ${m.score}` : null,
-        `🥅 ${st.g || 0} bàn · 🅰️ ${st.a || 0} kiến tạo${m.mvp === me.id ? ' · 👑 MVP trận này' : ''}`,
-      ].filter(Boolean).join('\n');
-    },
-  },
-  {
     id: 'lastResult',
     test: (i) => has(i, /\b(tran (vua|truoc|gan day|hom qua|vua roi|cuoi)|ket qua|ti so|ty so|ai thang|thang thua|vua da|da xong)\b/),
     run: ({ state, now }) => {
@@ -586,6 +607,14 @@ function dataReply(raw, state, options = {}) {
 }
 
 /** Picture to send with a "thông tin <tên>" answer: the member's card (/api/member-card), else ''. */
+function lastMatchPhoto(raw, state, senderName, senderId, now = Date.now()) {
+  const input = norm(raw);
+  if (!state || !Array.isArray(state.members) || !Array.isArray(state.matches) || !LAST_MATCH.test(input)) return '';
+  const me = memberOf({ ...state, funds: state.funds || [] }, input, { senderName, senderId });
+  const m = me && lastMatchOf(state, me, now);
+  return m ? `/api/result?m=${encodeURIComponent(m.id)}` : '';
+}
+
 function memberPhoto(raw, state, senderName, senderId) {
   if (!state || !Array.isArray(state.members)) return '';
   if (WHO_AM_I.test(norm(raw))) { const me = senderOf(state, senderName, senderId); return me ? `/api/member-card?m=${encodeURIComponent(me.id)}` : ''; }
@@ -604,4 +633,4 @@ function rankingPhoto(raw, state) {
 
 const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
 
-module.exports = { isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+module.exports = { lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

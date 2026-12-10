@@ -333,3 +333,32 @@ describe('tôi là ai sends the card without a caption', () => {
     expect(isWhoAmI('thông tin của tôi')).toBe(false);
   });
 });
+
+describe('my latest match', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'k', name: 'Kane', number: 9, tier: 4, zaloName: 'Thanh Phong', zaloId: 'u1' }, { id: 'h', name: 'Hùng', tier: 3 }],
+    matches: [
+      { id: 'a', date: '2026-11-01T18:00', location: 'Sân A', score: '3-1', teams: [['k'], ['h']], stats: { k: { g: 1, a: 0 } } },
+      { id: 'b', date: '2026-12-09T18:00', location: 'Sân B', score: '12-13', teams: [['k'], ['h']], stats: { k: { g: 2, a: 1 } }, mvp: 'k' },
+    ],
+    funds: [], venues: [], videos: [],
+  };
+  const who = { senderName: 'Thanh Phong', senderId: 'u1', now: Date.parse('2026-12-09T14:00:00Z') };
+  it('shows the sender\'s stats in the latest match, even one played a moment ago', () => {
+    for (const q of ['trận gần nhất tôi ghi mấy bàn', 'thành tích của tôi ở trận gần nhất', 'tao ghi mấy bàn ở trận vừa rồi']) {
+      const out = dataReply(q, st, who);
+      expect(out).toContain('Sân B');
+      expect(out).toContain('2 bàn · 🅰️ 1 kiến tạo');
+      expect(out).toContain('MVP');
+      expect(out).toContain('đội bạn thua');
+    }
+  });
+  it('sends the result poster of that match', () => {
+    const { lastMatchPhoto } = require('../../api/_lib/zaloData');
+    expect(lastMatchPhoto('trận gần nhất tôi ghi mấy bàn', st, 'Thanh Phong', 'u1', who.now)).toBe('/api/result?m=b');
+  });
+  it('still answers for a named member', () => {
+    expect(dataReply('Hùng trận gần nhất', st, who)).toContain('Hùng');
+  });
+});

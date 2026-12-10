@@ -27,7 +27,7 @@ const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
-const { memberPhoto, rankingPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
+const { memberPhoto, rankingPhoto, lastMatchPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
@@ -229,7 +229,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!reply) return null;
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
-  try { { const st = await (deps.loadState || loadState)(); photo = memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
+  try { { const st = await (deps.loadState || loadState)(); photo = lastMatchPhoto(body, st, from.display_name, str(from.id, 100), deps.now ? new Date(deps.now).getTime() : Date.now()) || memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
   // nobody understood the question: the grumpy line comes with a grumpy GIF (short wait, text alone if it fails)
   if (!photo && FALLBACKS.includes(reply)) {
     try {

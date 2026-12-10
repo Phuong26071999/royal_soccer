@@ -13,45 +13,55 @@ const TIER = { 5: ['S', 'XUẤT SẮC', '#ffd84a'], 4: ['A', 'KHÁ', '#7be0a3'],
 
 const initials = (name) => String(name || '?').trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
-/** avatar / crest = data: URIs or ''. */
-function buildMemberSvg({ member, goals = 0, assists = 0, mvps = 0, played = 0, avatar = '', crest = '', background = null }) {
-  const [letter, label, color] = TIER[member.tier] || TIER[3];
+const GOLD = '#f6d77a';
+const SHIELD = (i) => `M${60 + i},${i} H${820 - i} L${880 - i},${60 + i} V${980 - i} C${880 - i},${1090 - i} 700,${1180 - i} 440,${1240 - 2 * i} C180,${1180 - i} ${i},${1090 - i} ${i},${980 - i} V${60 + i} Z`;
+/** hex colour darkened by f (0..1 = share of the colour kept, the rest is black) */
+const shade = (hex, f) => `#${[1, 3, 5].map((k) => Math.round(parseInt(hex.slice(k, k + 2), 16) * f).toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * The same look as the web player card: gold shield, club colour, tier and crest on the left, photo on the right,
+ * name, the member's current fun title, and BÀN / KIẾN TẠO / TRẬN.
+ * avatar / crest = data: URIs or ''. color = club colour (#rrggbb).
+ */
+function buildMemberSvg({ member, goals = 0, assists = 0, played = 0, avatar = '', crest = '', color = '#1f7a4a', clubName = '', background = null }) {
+  const [letter] = TIER[member.tier] || TIER[3];
   const name = String(member.name || '').toUpperCase();
   const top = (member.titles || []).reduce((a, t) => (t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
   const title = top ? top.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).toUpperCase() : '';
-  const stat = (x, value, caption) => `<g transform="translate(${x} 950)">
-    <rect width="216" height="210" rx="22" fill="rgba(6,18,12,.72)" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
-    <text x="108" y="124" text-anchor="middle" font-size="108" fill="#c6f432">${value}</text>
-    <text x="108" y="176" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.75)" letter-spacing="4">${caption}</text></g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
+  const mark = (clubName || String(member.name || '').trim().split(/\s+/).pop() || '').toUpperCase().slice(0, 8);
+  const stat = (x, value, caption) => `<text x="${x}" y="1085" text-anchor="middle" font-size="96" fill="#fff">${value}<tspan font-size="34" fill="${GOLD}" dx="10" letter-spacing="2">${caption}</tspan></text>`;
+  const watermark = Array.from({ length: 12 }, (_, r) => `<text x="${-200 + (r % 2) * 110}" y="${r * 130}" font-size="130" letter-spacing="8">${esc(`${mark} `.repeat(6))}</text>`).join('');
+  const W2 = 960;
+  const H2 = 1320;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123524"/><stop offset="1" stop-color="#07130d"/></linearGradient>
-    <radialGradient id="glow"><stop offset="0" stop-color="#5cc8ff" stop-opacity=".5"/><stop offset="1" stop-color="#5cc8ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="halo"><stop offset="0" stop-color="#c6f432" stop-opacity=".45"/><stop offset="1" stop-color="#c6f432" stop-opacity="0"/></radialGradient>
-    <linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb4cf"/></linearGradient>
-    <clipPath id="av"><circle cx="540" cy="400" r="176"/></clipPath>
-    <clipPath id="lg"><rect x="36" y="36" width="104" height="104" rx="24"/></clipPath>
+    <linearGradient id="gold" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#f8e7a8"/><stop offset=".45" stop-color="#c79d44"/><stop offset="1" stop-color="#f3dc92"/></linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="${shade(color, 0.8)}"/><stop offset=".52" stop-color="${shade(color, 0.48)}"/><stop offset="1" stop-color="#0c0e1d"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
+    <clipPath id="in"><path d="${SHIELD(12)}"/></clipPath>
+    <clipPath id="ph"><rect x="330" y="40" width="500" height="640" rx="30"/></clipPath>
   </defs>
-  <rect width="${W}" height="${H}" fill="url(#bg)"/>
-  ${background ? `<image href="${background.href}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><rect width="${W}" height="${H}" fill="#000" fill-opacity="${background.dim}"/>` : ''}
-  ${LOGO ? `<circle cx="88" cy="88" r="190" fill="url(#glow)"/><image href="${LOGO}" x="36" y="36" width="104" height="104" clip-path="url(#lg)"/>` : ''}
-  <text x="${W / 2}" y="120" text-anchor="middle" font-size="40" fill="rgba(255,255,255,.85)" letter-spacing="16">THẺ CẦU THỦ</text>
-  <polygon points="${W / 2 - 110},142 ${W / 2 + 130},142 ${W / 2 + 110},150 ${W / 2 - 130},150" fill="#c6f432"/>
-  ${member.number != null ? `<text x="${W / 2}" y="780" text-anchor="middle" font-size="640" fill="#fff" fill-opacity=".07">${esc(String(member.number))}</text>` : ''}
-  <circle cx="540" cy="400" r="260" fill="url(#halo)"/>
-  <circle cx="540" cy="400" r="188" fill="#0b1a14" stroke="#c6f432" stroke-width="8"/>
-  ${avatar ? `<image href="${avatar}" x="364" y="224" width="352" height="352" preserveAspectRatio="xMidYMid slice" clip-path="url(#av)"/>`
-    : `<text x="540" y="445" text-anchor="middle" font-size="140" fill="#fff">${esc(initials(member.name))}</text>`}
-  ${member.number != null ? `<g transform="translate(700 560)"><circle r="58" fill="#c6f432"/><text y="22" text-anchor="middle" font-size="64" fill="#0b1a14">${esc(String(member.number))}</text></g>` : ''}
-  ${crest ? `<image href="${crest}" x="${W - 190}" y="40" width="130" height="130" preserveAspectRatio="xMidYMid meet"/>` : ''}
-  <text transform="translate(${W / 2 + 28} 780) skewX(-10)" text-anchor="middle" font-size="${name.length > 14 ? 96 : 120}" letter-spacing="4" fill="url(#tg)" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${esc(name)}</text>
-  ${title ? `<text x="${W / 2}" y="666" text-anchor="middle" font-size="${title.length > 22 ? 36 : 44}" letter-spacing="4" fill="#f5c542" stroke="rgba(0,0,0,.5)" stroke-width="2" paint-order="stroke">${esc(title)}</text>` : ''}
-  <g transform="translate(${W / 2} 868)"><rect x="-170" y="-48" width="340" height="68" rx="34" fill="rgba(6,18,12,.72)" stroke="${color}" stroke-width="3"/>
-    <text x="-110" y="2" text-anchor="middle" font-size="54" fill="${color}">${letter}</text>
-    <text x="20" y="0" text-anchor="middle" font-size="32" fill="#fff" letter-spacing="4">${label}</text></g>
-  ${stat(48, goals, 'BÀN THẮNG')}${stat(300, assists, 'KIẾN TẠO')}${stat(552, mvps, 'MVP')}${stat(804, played, 'TRẬN')}
-  <line x1="48" y1="1230" x2="${W - 48}" y2="1230" stroke="rgba(198,244,50,.5)" stroke-width="2"/>
-  <text x="${W / 2}" y="1308" text-anchor="middle" font-size="40" fill="#c6f432" letter-spacing="6">GIẤC MƠ SÂN CỎ</text>
+  <rect width="${W2}" height="${H2}" fill="url(#bg)"/>
+  ${background ? `<image href="${background.href}" x="0" y="0" width="${W2}" height="${H2}" preserveAspectRatio="xMidYMid slice"/><rect width="${W2}" height="${H2}" fill="#000" fill-opacity="${background.dim}"/>` : ''}
+  <g transform="translate(40 40)">
+    <path d="${SHIELD(0)}" fill="url(#gold)"/>
+    <path d="${SHIELD(12)}" fill="url(#face)"/>
+    <g clip-path="url(#in)">
+      <g transform="rotate(-9 440 300)" fill="#fff" fill-opacity=".055">${watermark}</g>
+      <text x="52" y="230" font-size="230" fill="${GOLD}" stroke="rgba(0,0,0,.5)" stroke-width="4" paint-order="stroke">${letter}</text>
+      ${member.number != null ? `<text x="58" y="330" font-size="96" fill="${GOLD}" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${esc(String(member.number))}</text>` : ''}
+      ${crest ? `<image href="${crest}" x="40" y="470" width="270" height="270" preserveAspectRatio="xMidYMid meet"/>` : ''}
+      ${avatar ? `<image href="${avatar}" x="330" y="40" width="500" height="640" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>`
+        : `<rect x="330" y="40" width="500" height="640" rx="30" fill="#0b1a14"/><text x="580" y="410" text-anchor="middle" font-size="200" fill="#fff">${esc(initials(member.name))}</text>`}
+      <rect x="330" y="440" width="500" height="240" fill="url(#shade)" clip-path="url(#ph)"/>
+      <rect x="331" y="41" width="498" height="638" rx="30" fill="none" stroke="${GOLD}" stroke-opacity=".55" stroke-width="4"/>
+      <text x="440" y="${name.length > 14 ? 815 : 825}" text-anchor="middle" font-size="${name.length > 14 ? 84 : 108}" letter-spacing="2" fill="${GOLD}" stroke="rgba(0,0,0,.4)" stroke-width="3" paint-order="stroke">${esc(name)}</text>
+      <line x1="110" y1="855" x2="770" y2="855" stroke="${GOLD}" stroke-opacity=".5" stroke-width="3"/>
+      ${title ? `<text x="440" y="930" text-anchor="middle" font-size="${title.length > 22 ? 44 : 54}" letter-spacing="6" fill="${GOLD}" fill-opacity=".85">${esc(title)}</text>` : ''}
+      ${stat(190, goals, 'BÀN')}${stat(450, assists, 'KIẾN TẠO')}${stat(700, played, 'TRẬN')}
+    </g>
+  </g>
 </svg>`;
 }
 

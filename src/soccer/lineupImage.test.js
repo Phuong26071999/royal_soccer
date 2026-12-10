@@ -113,9 +113,9 @@ describe('member card with the profile answer', () => {
     expect(memberPhoto('thông tin Hùng', st)).toBe('/api/member-card?m=h');
     expect(memberPhoto('Hùng ghi bao nhiêu bàn', st)).toBe('');
   });
-  it('draws name, tier and the four numbers', () => {
+  it('draws name, tier, title and the three numbers like the web card', () => {
     const svg = buildMemberSvg({ member: { id: 'h', name: 'Hùng & Co', number: 7, tier: 4 }, goals: 12, assists: 3, mvps: 1, played: 9 });
-    ['HÙNG &amp; CO', 'KHÁ', 'BÀN THẮNG', 'KIẾN TẠO', 'MVP', 'TRẬN', '>12<'].forEach((t) => expect(svg).toContain(t));
+    ['HÙNG &amp; CO', '>A<', 'BÀN', 'KIẾN TẠO', 'TRẬN', '>12<'].forEach((t) => expect(svg).toContain(t));
   });
 });
 

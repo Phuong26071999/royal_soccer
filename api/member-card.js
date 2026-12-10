@@ -7,7 +7,7 @@ const { loadState, loadAvatar } = require('./_lib/soccerStore');
 const { renderJpg, randomBackground } = require('./_lib/lineupImage');
 const { buildMemberSvg, avatarHref } = require('./_lib/memberCard');
 const { careerOf, ledgerOf } = require('./_lib/zaloData');
-const { crestHref } = require('./_lib/crests');
+const { crestHref, clubLook } = require('./_lib/crests');
 
 async function handler(req, res) {
   if (req.method !== 'GET') return send(res, 405, { error: { code: 'method_not_allowed' } }, { Allow: 'GET' });
@@ -22,6 +22,7 @@ async function handler(req, res) {
       played: ledgerOf({ ...state, funds: state.funds || [] }, member.id).played,
       avatar: await avatarHref(member, { loadAvatar }),
       crest: crestHref(member.club),
+      ...clubLook(member),
       background: randomBackground(),
     }));
     res.statusCode = 200;

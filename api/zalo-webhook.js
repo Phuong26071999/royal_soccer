@@ -229,7 +229,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!reply) return null;
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
-  try { { const st = await (deps.loadState || loadState)(); photo = titlesPhoto(body, st, from.display_name, str(from.id, 100)) || lastMatchPhoto(body, st, from.display_name, str(from.id, 100), deps.now ? new Date(deps.now).getTime() : Date.now()) || memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
+  let titlesPic = '';
+  try { { const st = await (deps.loadState || loadState)(); titlesPic = titlesPhoto(body, st, from.display_name, str(from.id, 100)); photo = titlesPic || lastMatchPhoto(body, st, from.display_name, str(from.id, 100), deps.now ? new Date(deps.now).getTime() : Date.now()) || memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
   // nobody understood the question: the grumpy line comes with a grumpy GIF (short wait, text alone if it fails)
   if (!photo && FALLBACKS.includes(reply)) {
     try {
@@ -238,7 +239,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     } catch (err) { /* text alone */ }
   }
   // "tôi là ai": the card says it all, no caption (the text only goes out if the picture cannot)
-  if (photo && photo.startsWith('/api/result?titles=')) return { chatId, text: '', photo, fallback: reply };
+  if (photo && titlesPic) return { chatId, text: '', photo, fallback: reply };
   if (photo && isWhoAmI(body)) return { chatId, text: '', photo, fallback: reply };
   return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
 }

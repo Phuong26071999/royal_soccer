@@ -441,7 +441,7 @@ describe('titles picture', () => {
     matches: [], funds: [], venues: [], videos: [],
   };
   it('picks the right picture for each kind of question', () => {
-    expect(titlesPhoto('danh hiệu của Kane', st, '', '')).toBe('/api/result?titles=k');
+    expect(titlesPhoto('danh hiệu của Kane', st, '', '')).toBe('/api/member-card?m=k');
     expect(titlesPhoto('danh hiệu', st, '', '')).toBe('/api/result?titles=all');
     expect(titlesPhoto('ai là vua tốc độ', st, '', '')).toBe('/api/result?titles=t&q=vua%20t%E1%BB%91c%20%C4%91%E1%BB%99');
     expect(titlesPhoto('danh hiệu của Quân', st, '', '')).toBe('');

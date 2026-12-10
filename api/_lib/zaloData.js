@@ -339,7 +339,9 @@ function titlesPhoto(raw, state, senderName, senderId) {
   if (!state || !Array.isArray(state.members) || !(/\b(danh hieu|biet danh)\b/.test(input) || (/\b(ai|nguoi nao|thang nao)\b/.test(input) && askedTitle(state, input)))) return '';
   const target = titlesTarget({ ...state, funds: state.funds || [] }, input, { senderName, senderId });
   if (!titlesView(state, target).rows.length) return '';
-  return `/api/result?titles=${target.kind === 'member' ? encodeURIComponent(target.id) : target.kind === 'title' ? `t&q=${encodeURIComponent(target.text)}` : 'all'}`;
+  // one member: their player card (it carries the title); otherwise the ranking poster
+  if (target.kind === 'member') return `/api/member-card?m=${encodeURIComponent(target.id)}`;
+  return `/api/result?titles=${target.kind === 'title' ? `t&q=${encodeURIComponent(target.text)}` : 'all'}`;
 }
 
 const INTENTS = [

@@ -602,4 +602,6 @@ function rankingPhoto(raw, state) {
   return any ? `/api/ranking?t=${assists ? 'assists' : 'goals'}` : '';
 }
 
-module.exports = { rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
+
+module.exports = { isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

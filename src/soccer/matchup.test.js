@@ -325,3 +325,11 @@ describe('tôi là ai', () => {
     expect(dataReply('tôi là ai', st, { senderName: 'Người Lạ', senderId: 'u9', now: 0 })).toContain('liên kết tài khoản tôi');
   });
 });
+
+describe('tôi là ai sends the card without a caption', () => {
+  it('is recognised for the webhook', () => {
+    const { isWhoAmI } = require('../../api/_lib/zaloData');
+    expect(isWhoAmI('tôi là ai')).toBe(true);
+    expect(isWhoAmI('thông tin của tôi')).toBe(false);
+  });
+});

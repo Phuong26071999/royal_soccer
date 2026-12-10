@@ -27,7 +27,7 @@ const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
-const { memberPhoto, rankingPhoto, norm } = require('./_lib/zaloData');
+const { memberPhoto, rankingPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
@@ -237,6 +237,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
       if (gif && gif.url) return { chatId, text: reply, photo: gif.url, fallback: reply };
     } catch (err) { /* text alone */ }
   }
+  // "tôi là ai": the card says it all, no caption (the text only goes out if the picture cannot)
+  if (photo && isWhoAmI(body)) return { chatId, text: '', photo, fallback: reply };
   return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
 }
 

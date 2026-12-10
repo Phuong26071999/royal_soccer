@@ -770,3 +770,75 @@ describe('Zalo: everyone\'s personal fund balance', () => {
     expect(out).toMatch(/…và \d+ người nữa — xem đủ ở https:\/\/site\.example/);
   });
 });
+
+describe('Zalo: "nhắc Hùng đóng quỹ" teases one member with a GIF', () => {
+  const NOW = Date.parse('2026-12-10T03:00:00Z');
+  const state = () => ({
+    version: 3, venues: [], videos: [], matches: [],
+    members: [
+      { id: 'h', name: 'Nguyễn Hùng', number: 7, zaloName: 'Hùng Béo' },
+      { id: 'b', name: 'Trần Bảo', number: 9 },
+      { id: 'l', name: 'Lê Tuấn', number: 10 },
+      { id: 'p', name: 'Phạm Tuấn', number: 11 },
+    ],
+    funds: [{ id: 'f', name: 'Quỹ 2026', startDate: '2026-11-01', status: 'open', fee: 100000, payments: { '2026-12': ['b'] }, pending: { '2026-12': ['l'] }, expenses: [] }],
+  });
+  const giphy = async () => ({ ok: true, json: async () => ({ data: { url: 'https://giphy.com/gifs/x', images: { downsized: { url: 'https://media1.giphy.com/media/x/giphy.gif' } } } }) });
+  const run = async (text, over = {}) => {
+    process.env.ZALO_GROUP_CHAT_ID = 'g1';
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    const saved = [];
+    const event = { event_name: 'message.text.received', message: { message_id: `n${Math.random()}`, from: { id: 'u9', display_name: 'Người Khác', is_bot: false }, chat: { id: over.chatId || 'g1', chat_type: 'GROUP' }, text } };
+    const out = await webhook.handleEvent(event, {
+      dedupe: fresh(), repeat: async () => ({ allowed: true }), loadState: async () => over.state || state(), saveState: async (x) => { saved.push(x); },
+      nudgeLimit: over.nudgeLimit || (async () => ({ allowed: true })), fundLimit: async () => ({ allowed: true }),
+      fetchImpl: over.fetchImpl || giphy, giphyKey: over.giphyKey === undefined ? 'KEY' : over.giphyKey, rand: () => 0.3, now: NOW,
+    });
+    return { out, saved };
+  };
+
+  it('intent: only a request to chase someone, never a question or a payment', () => {
+    const { nudgeIntent } = require('../../api/_lib/zaloNudge');
+    ['nhắc Hùng đóng quỹ', 'đòi quỹ Hùng đi', 'réo 7 đóng quỹ', 'nhắc nhở Hùng đóng quỹ nha'].forEach((q) => expect(nudgeIntent(q)).toBe(true));
+    ['Hùng đóng quỹ chưa?', 'Hùng đã đóng quỹ', 'xác nhận Hùng', 'nhắc tôi đi đá', 'ai nhắc đóng quỹ?'].forEach((q) => expect(nudgeIntent(q)).toBe(false));
+  });
+
+  it('teases the member (named by name or shirt number) with the fee, the month and a GIF; nothing is saved', async () => {
+    const { out, saved } = await run('@Bot David Truong nhắc Hùng đóng quỹ');
+    expect(out.text).toContain('@Hùng Béo');
+    expect(out.text).toContain('100.000đ');
+    expect(out.photo).toBe('https://media1.giphy.com/media/x/giphy.gif');
+    expect(out.fallback).toBe(out.text);
+    expect(saved).toHaveLength(0);
+    const byNumber = await run('@Bot David Truong nhắc số 7 đóng quỹ đi');
+    expect(byNumber.out.text).toContain('@Hùng Béo');
+  });
+
+  it('without a GIF the "bờ rô" picture is used', async () => {
+    const { out } = await run('@Bot David Truong nhắc Hùng đóng quỹ', { giphyKey: '' });
+    expect(out.photo).toBe('/bo-ro.jpg');
+    expect(out.text).toContain('Hùng');
+  });
+
+  it('someone who paid or waits for the admin is not chased', async () => {
+    expect((await run('@Bot David Truong nhắc Bảo đóng quỹ')).out.text).toContain('đã đóng quỹ tháng 12/2026 rồi');
+    const waiting = (await run('@Bot David Truong nhắc Lê Tuấn đóng quỹ')).out;
+    expect(waiting.text).toContain('chờ admin duyệt');
+    expect(waiting.photo).toBeUndefined();
+  });
+
+  it('asks who when the name is missing, unknown, shared or several', async () => {
+    expect((await run('@Bot David Truong nhắc đóng quỹ')).out.text).toContain('nhắc ai');
+    expect((await run('@Bot David Truong nhắc Zzz đóng quỹ')).out.text).toContain('không thấy');
+    expect((await run('@Bot David Truong nhắc Tuấn đóng quỹ')).out.text).toContain('trùng tên');
+    expect((await run('@Bot David Truong nhắc Hùng và Bảo đóng quỹ')).out.text).toContain('từng người một');
+  });
+
+  it('the same member is teased once per 10 minutes, and only in the group', async () => {
+    const slow = await run('@Bot David Truong nhắc Hùng đóng quỹ', { nudgeLimit: async () => ({ allowed: false }) });
+    expect(slow.out.text).toContain('cho người ta thở');
+    expect(slow.out.photo).toBeUndefined();
+    const dm = await run('@Bot David Truong nhắc Hùng đóng quỹ', { chatId: 'other' });
+    expect(dm.out.text).toContain('nhóm chính');
+  });
+});

@@ -214,4 +214,4 @@ function confirmPending(state, body, { admin = false, now = Date.now(), websiteU
   return { reply: lines.join('\n'), state: replaceFund(state, fund, { payments, pending }) };
 }
 
-module.exports = { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, ADMIN_DEFAULT };
+module.exports = { paidIntent, confirmIntent, isAdminSender, recordPaid, confirmPending, targetsOf, numbersIn, currentFund, vnMonth, monthText, label, ADMIN_DEFAULT };

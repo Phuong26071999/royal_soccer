@@ -28,6 +28,7 @@ const { pickMatch, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
+const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
 const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
@@ -45,6 +46,8 @@ const FUND_WRITES = { limit: 40, windowSeconds: 60 * 60 };
 const REPEAT = { limit: 2, windowSeconds: 15 * 60 };
 const REPEAT_REPLY = 'Hơi bị phiền rồi đó bờ rô!!!';
 const REPEAT_PHOTO = '/bo-ro.jpg';
+// the same member is teased at most once every 10 minutes
+const NUDGE = { limit: 1, windowSeconds: 10 * 60 };
 const GIF_LIMIT = { limit: 12, windowSeconds: 10 * 60 };
 
 /** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
@@ -102,6 +105,29 @@ async function linkZaloName(body, message, deps) {
     console.error('[zalo-webhook] could not link the zalo name');
     return 'Mình chưa liên kết được lúc này, bạn thử lại sau hoặc nhờ admin sửa trên website nha.';
   }
+}
+
+/**
+ * "@Bot nhắc Hùng đóng quỹ": a cheeky reminder for ONE member who has not paid, with a GIF (or the "bờ rô" picture).
+ * Read-only, only in the group chat, and the same member is not teased twice within 10 minutes.
+ */
+async function nudgeMember(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return { text: 'Mình chỉ nhắc đóng quỹ trong nhóm chính thôi nha.' };
+  let state;
+  try { state = await (deps.loadState || loadState)(); } catch (err) {
+    console.error('[zalo-webhook] could not read the data for the nudge');
+    return { text: 'Mình chưa đọc được dữ liệu quỹ lúc này, bạn thử lại sau nha 🙏' };
+  }
+  const plan = planNudge(state, body, { now: deps.now, senderName: message.from && message.from.display_name, senderId: str(message.from && message.from.id, 100), rand: deps.rand });
+  if (!plan.nudge) return { text: plan.reply };
+  const { member, text, gifTag: tag } = plan.nudge;
+  const limit = await (deps.nudgeLimit || ((id) => hitLimit('zalo-nudge', id, NUDGE)))(member.id);
+  if (!limit.allowed) return { text: `Vừa nhắc ${member.name} xong rồi, cho người ta thở một chút nha 😅` };
+  let gif = null;
+  try { gif = await randomGif(tag, { fetchImpl: deps.fetchImpl, key: deps.giphyKey, timeoutMs: 2500 }); } catch (err) { console.error('[zalo-webhook] nudge gif failed'); }
+  return { text, photo: gif && gif.url ? gif.url : REPEAT_PHOTO, fallback: text };
 }
 
 /**
@@ -171,6 +197,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     return { chatId, ...(await imageAnswer(keyword, { fetchImpl: deps.fetchImpl, random: deps.random, key: deps.unsplashKey })) };
   }
   if (goldIntent(body)) return { chatId, text: await goldAnswer({ fetchImpl: deps.fetchImpl, now: deps.now }) };
+  // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
+  if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
   if (selfIntro(body) && resolveTarget(await (deps.loadState || loadState)(), body).target) return { chatId, text: await linkZaloName(body, message, deps) };

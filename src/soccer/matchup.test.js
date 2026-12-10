@@ -474,3 +474,23 @@ describe('a title needs 10 different people voting for the member', () => {
     expect(dataReply('thông tin Kane', st, { now: 0 })).not.toContain('Danh hiệu:');
   });
 });
+
+describe('"8 là ai" (who wears a shirt number)', () => {
+  const { dataReply, shirtPhoto } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'h', name: 'Hùng', number: 8, tier: 4 }, { id: 'k', name: 'Kane', number: 9, tier: 3 }, { id: 'a', name: 'An', number: 9, tier: 2 }],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  it('names the member and sends their card', () => {
+    for (const q of ['8 là ai', 'số 8 là ai', 'áo số 8 là ai', 'ai mặc áo số 8', 'ai đeo số 8 vậy', '8 là ai vậy?']) {
+      expect(dataReply(q, st, { now: 0 })).toContain('Hùng');
+    }
+    expect(shirtPhoto('8 là ai', st)).toBe('/api/member-card?m=h');
+  });
+  it('handles shared and unused numbers, and leaves other questions alone', () => {
+    expect(dataReply('9 là ai', st, { now: 0 })).toContain('Kane, An');
+    expect(shirtPhoto('9 là ai', st)).toBe('');
+    expect(dataReply('77 là ai', st, { now: 0 })).toContain('Chưa có ai mặc áo số 77');
+    expect(shirtPhoto('Hùng ghi mấy bàn', st)).toBe('');
+  });
+});

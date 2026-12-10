@@ -358,7 +358,29 @@ function titlesPhoto(raw, state, senderName, senderId) {
   return `/api/result?titles=${target.kind === 'title' ? `t&q=${encodeURIComponent(target.text)}` : 'all'}`;
 }
 
+/** "8 là ai", "áo số 8 là ai", "ai mặc áo số 8": the shirt number asked about, '' when it is not that question. */
+function shirtAsked(input) {
+  const t = input.trim().replace(/\s+/g, ' ');
+  const m = /^(?:(?:ao|so|ao so|cau thu|thang|ban|em|anh)\s+)?(?:so\s+)?(\d{1,3})\s+(?:la|la thanh vien|la cau thu|la thang)\s+(?:ai|nao|ai vay|ai the|ai ha|ai z|thang nao)\s*\??$/.exec(t)
+    || /^(?:ai|thang nao|ban nao|cau thu nao)\s+(?:dang\s+)?(?:mac|deo|co|giu|choi)\s+(?:ao\s+)?(?:so\s+)?(\d{1,3})\s*(?:vay|the|ha|z)?\s*\??$/.exec(t)
+    || /^(?:ao\s+)?so\s+(\d{1,3})\s+(?:cua ai|ai|la ai)\s*\??$/.exec(t);
+  return m ? m[1] : '';
+}
+const shirtOwners = (state, input) => { const n = shirtAsked(input); return n ? { n, owners: state.members.filter((m) => String(m.number) === n) } : null; };
+
 const INTENTS = [
+  {
+    id: 'whoShirt',
+    test: (i) => Boolean(shirtAsked(i)),
+    run: ({ state, input }) => {
+      const { n, owners } = shirtOwners(state, input);
+      if (!owners.length) return `Chưa có ai mặc áo số ${n} nha 🤔`;
+      if (owners.length > 1) return `Áo số ${n} có ${owners.length} người: ${owners.map((m) => m.name).join(', ')}.`;
+      const m = owners[0];
+      const tier = ({ 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' })[m.tier];
+      return `Áo số ${n} là ${m.name}${tier ? `, hạng ${tier}` : ''} 😎`;
+    },
+  },
   {
     id: 'whoAmI',
     test: (i) => has(i, WHO_AM_I),
@@ -702,4 +724,11 @@ function rankingPhoto(raw, state) {
 
 const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
 
-module.exports = { titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+/** Card picture for "8 là ai" when exactly one member wears that number, else ''. */
+function shirtPhoto(raw, state) {
+  if (!state || !Array.isArray(state.members)) return '';
+  const hit = shirtOwners(state, norm(raw));
+  return hit && hit.owners.length === 1 ? `/api/member-card?m=${encodeURIComponent(hit.owners[0].id)}` : '';
+}
+
+module.exports = { shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };

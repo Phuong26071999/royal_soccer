@@ -212,7 +212,7 @@ function memberAnswer(state, query, now, senderName) {
   if (all) {
     const tier = ({ 5: 'S · Xuất sắc', 4: 'A · Khá', 3: 'B · Trung bình', 2: 'C · Đang lên', 1: 'D · Mới chơi' })[member.tier];
     if (tier) lines.push(`🎖️ Hạng ${tier}`);
-    if (rankedTitles(member)[0]) lines.push(`🏅 Danh hiệu: ${titleCase(rankedTitles(member)[0].text)}`);
+    if (heldTitle(member)) lines.push(`🏅 Danh hiệu: ${titleCase(heldTitle(member).text)}`);
     if (topics.includes('tier')) lines.push('ℹ️ Hạng do admin đội chấm tay theo trình độ (S/A/B/C/D), không tự tính từ số bàn. Muốn đổi thì nhờ admin sửa trong hồ sơ thành viên.');
   }
   if (want('goals')) {
@@ -304,6 +304,9 @@ function parseTeamScore(score, team) {
 const WHO_AM_I = /\b(toi|minh|em|tui|tao|tau|to|t) (la ai|ten gi|ten la gi|la thanh vien nao|la cau thu nao)\b|\b(biet|nho|nhan ra|nhan duoc) (toi|minh|em|tui|tao|tau)\b.*\b(la ai|khong|ko|chua)\b|\bten (toi|minh|em|tui|tao) la gi\b/;
 
 const titleCase = (t) => String(t).replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+/** A title only counts as the member's own once it has this many votes. */
+const TITLE_MIN_VOTES = 10;
+const heldTitle = (m) => rankedTitles(m).find((t) => t.votes.length >= TITLE_MIN_VOTES);
 const rankedTitles = (m) => [...(m.titles || [])].filter((t) => t.votes.length).sort((a, b) => b.votes.length - a.votes.length);
 /** A title someone asked about ("ai là vua tốc độ") when it appears in the question. */
 const askedTitle = (state, input) => state.members.flatMap((m) => rankedTitles(m)).map((t) => t.text).find((t) => input.includes(norm(t)));
@@ -322,15 +325,15 @@ function titlesView(state, target) {
   if (target.kind === 'title') {
     const rows = state.members.map((m) => ({ m, n: ((m.titles || []).find((t) => t.text === target.text) || { votes: [] }).votes.length })).filter((x) => x.n).sort((a, b) => b.n - a.n).slice(0, 10)
       .map((x) => ({ label: tagged(x.m), note: '', n: x.n }));
-    return { heading: titleCase(target.text), sub: 'Ai đang giữ danh hiệu này', rows, empty: `Chưa ai được bầu ${titleCase(target.text)} 😄 ${bye}` };
+    return { heading: titleCase(target.text), sub: `Cần ${TITLE_MIN_VOTES} phiếu để giữ danh hiệu`, rows, empty: `Chưa ai được bầu ${titleCase(target.text)} 😄 ${bye}` };
   }
   if (target.kind === 'member') {
     const me = state.members.find((m) => m.id === target.id);
-    return { heading: me.name, sub: 'Danh hiệu được bầu', rows: rankedTitles(me).slice(0, 10).map((t) => ({ label: titleCase(t.text), note: '', n: t.votes.length })), empty: `${me.name} chưa có ai bầu danh hiệu nào 😄 ${bye}` };
+    return { heading: me.name, sub: `Cần ${TITLE_MIN_VOTES} phiếu để giữ danh hiệu`, rows: rankedTitles(me).slice(0, 10).map((t) => ({ label: titleCase(t.text), note: '', n: t.votes.length })), empty: `${me.name} chưa có ai bầu danh hiệu nào 😄 ${bye}` };
   }
-  const rows = state.members.map((m) => ({ m, t: rankedTitles(m)[0] })).filter((x) => x.t).sort((a, b) => b.t.votes.length - a.t.votes.length).slice(0, 10)
+  const rows = state.members.map((m) => ({ m, t: heldTitle(m) })).filter((x) => x.t).sort((a, b) => b.t.votes.length - a.t.votes.length).slice(0, 10)
     .map((x) => ({ label: titleCase(x.t.text), note: x.m.name, n: x.t.votes.length }));
-  return { heading: 'Cả đội', sub: 'Mỗi người một danh hiệu cao phiếu nhất', rows, empty: `Chưa ai được bầu danh hiệu nào 😄 ${bye}` };
+  return { heading: 'Cả đội', sub: `Danh hiệu đủ ${TITLE_MIN_VOTES} phiếu`, rows, empty: `Chưa ai đủ ${TITLE_MIN_VOTES} phiếu để giữ danh hiệu 😄 ${bye}` };
 }
 
 /** Picture URL for a titles question, '' when it is not one or nobody has votes to draw. */
@@ -361,7 +364,7 @@ const INTENTS = [
     run: ({ state, input, senderName, senderId }) => {
       const v = titlesView(state, titlesTarget(state, input, { senderName, senderId }));
       return v.rows.length
-        ? `🏅 ${v.heading}:\n${v.rows.map((r, i) => `${i === 0 ? '👑' : `${i + 1}.`} ${r.label}${r.note ? ` (${r.note})` : ''} — ${r.n} phiếu`).join('\n')}`
+        ? `🏅 ${v.heading}:\n${v.rows.map((r, i) => `${i === 0 && r.n >= TITLE_MIN_VOTES ? '👑' : `${i + 1}.`} ${r.label}${r.note ? ` (${r.note})` : ''} — ${r.n}/${TITLE_MIN_VOTES} phiếu`).join('\n')}`
         : v.empty;
     },
   },

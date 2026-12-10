@@ -5,7 +5,7 @@ import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund, TITLE_MIN_VOTES } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -31,7 +31,7 @@ const PRESET_TITLES = [
   // vui vẻ, châm biếm
   'cá nhân', 'vua tốc độ', 'thú đẻo', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
   'thánh sút lên trời', 'chân gỗ quốc dân', 'ngã nghề nghiệp', 'luật sư cãi trọng tài', 'bình luận viên', 'đến muộn về sớm',
-  'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy', 'vua bước 1', 'tiền đạo phòng ngự',
+  'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy', 'vua bước 1', 'tiền đạo phòng ngự', 'nghệ sĩ nhân dân', 'cơn lốc đường bench', 'tiền đạo tàng hình', 'cục nam châm', 'đóng gạch cực mạnh',
   // khen thật lòng
   'vua phá lưới', 'bậc thầy kiến tạo', 'máy chạy bất tận', 'sát thủ vòng cấm', 'hậu vệ thép', 'người hùng phút 90',
 ];
@@ -433,15 +433,15 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
         </div>
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>
-          <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu, danh hiệu nhiều phiếu nhất là của {member.name}.</p>
+          <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Danh hiệu đủ {TITLE_MIN_VOTES} phiếu (nhiều nhất) mới thành danh hiệu của {member.name}.</p>
           <ul className="sc-titles">
                         {titleList.map((t, i) => {
               const mine = t.votes.includes(voterId());
               return (
-                <li key={t.text} className={i === 0 && t.votes.length ? 'top' : ''}>
-                  <span>{i === 0 && t.votes.length > 0 && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</span>
+                <li key={t.text} className={i === 0 && t.votes.length >= TITLE_MIN_VOTES ? 'top' : ''}>
+                  <span>{i === 0 && t.votes.length >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</span>
                   <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
-                    <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
+                    <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}/{TITLE_MIN_VOTES}
                   </button>
                 </li>
               );

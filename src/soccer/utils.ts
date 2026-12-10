@@ -339,8 +339,11 @@ export function youtubeId(input: string): string {
 /** "xe tank cướp dò" -> "Xe Tank Cướp Dò" */
 export const titleCase = (text: string) => text.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 
-/** The member's current fun title: the one with the most votes (first listed wins a tie), or '' when nobody voted yet. */
+/** A fun title only becomes the member's own at this many votes. */
+export const TITLE_MIN_VOTES = 10;
+
+/** The member's current fun title: the one with the most votes (first listed wins a tie), once it has TITLE_MIN_VOTES; else ''. */
 export function topTitle(member: { titles?: { text: string; votes: string[] }[] }): string {
-  const best = (member.titles || []).reduce<{ text: string; votes: string[] } | null>((a, t) => (t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
+  const best = (member.titles || []).reduce<{ text: string; votes: string[] } | null>((a, t) => (t.votes.length >= TITLE_MIN_VOTES && t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
   return best ? titleCase(best.text) : '';
 }

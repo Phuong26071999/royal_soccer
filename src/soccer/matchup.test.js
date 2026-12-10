@@ -418,7 +418,7 @@ describe('titles in the Zalo bot', () => {
   };
   const who = { senderName: 'Thanh Phong', senderId: 'u1', now: 0 };
   it('lists a member\'s titles, mine included', () => {
-    expect(dataReply('danh hiệu của Kane', st, who)).toMatch(/Vua Tốc Độ — 10\/10 phiếu[\s\S]*Cá Nhân — 1\/10 phiếu/);
+    expect(dataReply('danh hiệu của Kane', st, who)).toMatch(/Vua Tốc Độ — 10 phiếu[\s\S]*Cá Nhân — 1 phiếu/);
     expect(dataReply('danh hiệu của tôi là gì', st, who)).toContain('Vua Tốc Độ');
     expect(dataReply('danh hiệu của Quân', st, who)).toContain('chưa có ai bầu');
   });
@@ -455,5 +455,19 @@ describe('titles picture', () => {
     const svg = buildTitlesSvg({ heading: 'Kane', sub: 'x', rows: [{ label: 'Vua Tốc Độ', note: '', n: 3 }] });
     expect(svg).toContain('VUA TỐC ĐỘ');
     expect(svg).toContain('PHIẾU');
+  });
+});
+
+describe('a title needs 10 different people voting for the member', () => {
+  const { dataReply } = require('../../api/_lib/zaloData');
+  const voters = (a, b) => Array.from({ length: b - a }, (_, i) => `voter-z${a + i}-000000`);
+  const mk = (titles) => ({ members: [{ id: 'k', name: 'Kane', tier: 4, titles }], matches: [], funds: [], venues: [], videos: [] });
+  it('spread votes still count: 6 + 4 people = 10, the leader wins', () => {
+    const st = mk([{ text: 'vua tốc độ', votes: voters(0, 6) }, { text: 'cá nhân', votes: voters(6, 10) }]);
+    expect(dataReply('thông tin Kane', st, { now: 0 })).toContain('Danh hiệu: Vua Tốc Độ');
+  });
+  it('9 people is not enough, even if one title has all the votes', () => {
+    const st = mk([{ text: 'vua tốc độ', votes: voters(0, 9) }]);
+    expect(dataReply('thông tin Kane', st, { now: 0 })).not.toContain('Danh hiệu:');
   });
 });

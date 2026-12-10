@@ -26,8 +26,9 @@ const shade = (hex, f) => `#${[1, 3, 5].map((k) => Math.round(parseInt(hex.slice
 function buildMemberSvg({ member, goals = 0, assists = 0, played = 0, avatar = '', crest = '', color = '#1f7a4a', clubName = '', background = null }) {
   const [letter] = TIER[member.tier] || TIER[3];
   const name = String(member.name || '').toUpperCase();
-  // a title is the member's own only from 10 votes (same rule as the web card)
-  const top = (member.titles || []).reduce((a, t) => (t.votes.length >= 10 && t.votes.length > (a ? a.votes.length : 0) ? t : a), null);
+  // the member gets a title only once 10 different people voted for them; then the one with most votes (same rule as the web card)
+  const voters = (member.titles || []).reduce((n, t) => n + t.votes.length, 0);
+  const top = voters >= 10 ? (member.titles || []).reduce((a, t) => (t.votes.length > (a ? a.votes.length : 0) ? t : a), null) : null;
   const title = top ? top.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase()).toUpperCase() : '';
   const mark = (clubName || String(member.name || '').trim().split(/\s+/).pop() || '').toUpperCase().slice(0, 8);
   const stat = (x, value, caption) => `<text x="${x}" y="1085" text-anchor="middle" font-size="96" fill="#fff">${value}<tspan font-size="34" fill="${GOLD}" dx="10" letter-spacing="2">${caption}</tspan></text>`;

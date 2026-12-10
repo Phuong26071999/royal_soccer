@@ -23,7 +23,7 @@ function buildTitlesSvg({ heading = '', sub = '', rows = [], background = null }
   const champ = first ? `<g transform="translate(50 ${champY})">
     <rect width="980" height="214" rx="36" fill="url(#gold)"/>
     <rect x="8" y="8" width="964" height="198" rx="30" fill="url(#face)"/>
-    ${first.n >= 10 ? crown(40, 56, 1.1) : ''}
+    ${first.held ? crown(40, 56, 1.1) : ''}
     <text x="210" y="102" font-size="${first.label.length > 18 ? 66 : 84}" fill="${GOLD}" stroke="rgba(0,0,0,.4)" stroke-width="3" paint-order="stroke" letter-spacing="2">${esc(clip(first.label, 24).toUpperCase())}</text>
     <text x="212" y="156" font-size="40" fill="rgba(255,255,255,.85)" letter-spacing="4">${esc(clip(first.note || sub, 24).toUpperCase())}</text>
     <g transform="translate(852 107)"><circle r="78" fill="rgba(0,0,0,.35)" stroke="${GOLD}" stroke-width="5"/>

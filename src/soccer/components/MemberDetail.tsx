@@ -5,7 +5,7 @@ import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund, TITLE_MIN_VOTES } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, currentFund, TITLE_MIN_VOTES, votersOf } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -433,15 +433,15 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
         </div>
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>
-          <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Danh hiệu đủ {TITLE_MIN_VOTES} phiếu (nhiều nhất) mới thành danh hiệu của {member.name}.</p>
+          <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Cần {TITLE_MIN_VOTES} người bầu cho {member.name} thì danh hiệu nhiều phiếu nhất mới thành danh hiệu của {member.name} (hiện có {votersOf(member)}/{TITLE_MIN_VOTES} người).</p>
           <ul className="sc-titles">
                         {titleList.map((t, i) => {
               const mine = t.votes.includes(voterId());
               return (
-                <li key={t.text} className={i === 0 && t.votes.length >= TITLE_MIN_VOTES ? 'top' : ''}>
-                  <span>{i === 0 && t.votes.length >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</span>
+                <li key={t.text} className={i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES ? 'top' : ''}>
+                  <span>{i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text.replace(/(^|\s)\S/g, (c) => c.toUpperCase())}</span>
                   <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
-                    <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}/{TITLE_MIN_VOTES}
+                    <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
                   </button>
                 </li>
               );

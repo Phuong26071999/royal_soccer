@@ -115,7 +115,12 @@ export async function saveMember(id: string, patch: Partial<Member>): Promise<{ 
   return data as { member: Member; version: number };
 }
 
-/** Anonymous id of this browser, so one person gets one vote per member. */
+/** Pick who this browser is: the voter id becomes the member id, so we can list who has not voted. */
+export function setVoterId(memberId: string) {
+  try { localStorage.setItem('sc-voter', memberId); } catch { /* not remembered */ }
+}
+
+/** Id of this browser's voter (a member id once picked, else anonymous): one vote per person per member. */
 export function voterId(): string {
   try {
     let id = localStorage.getItem('sc-voter') || '';

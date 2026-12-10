@@ -9,7 +9,7 @@ import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, norm
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
-import { voterId } from '../api';
+import { voterId, setVoterId } from '../api';
 
 interface Props {
   member: Member;
@@ -41,6 +41,7 @@ type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onTogglePaid, onRemove, onClose }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [meId, setMeId] = useState(voterId);
   const [name, setName] = useState(member.name);
   const [zaloName, setZaloName] = useState(member.zaloName || '');
   const [number, setNumber] = useState(member.number === null ? '' : String(member.number));
@@ -434,9 +435,22 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>
           <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Cần {TITLE_MIN_VOTES} người bầu cho {member.name} thì danh hiệu nhiều phiếu nhất mới thành danh hiệu của {member.name} (hiện có {votersOf(member)}/{TITLE_MIN_VOTES} người).</p>
+          <label className="sc-titles-me">Bạn là ai?{' '}
+            <select value={state.members.some((m) => m.id === meId) ? meId : ''} onChange={(e) => { setVoterId(e.target.value); setMeId(e.target.value); }}>
+              <option value="" disabled>Chọn tên của bạn</option>
+              {state.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          {(() => {
+            const voted = new Set(titleList.flatMap((t) => t.votes));
+            const missing = state.members.filter((m) => m.id !== member.id && !voted.has(m.id));
+            return missing.length > 0
+              ? <p className="sc-muted sc-titles-missing"><b>Chưa bầu cho {member.name} ({missing.length}):</b> {missing.map((m) => m.name).join(', ')}</p>
+              : <p className="sc-muted sc-titles-missing">Cả đội đã bầu cho {member.name} rồi.</p>;
+          })()}
           <ul className="sc-titles">
                         {titleList.map((t, i) => {
-              const mine = t.votes.includes(voterId());
+              const mine = t.votes.includes(meId);
               return (
                 <li key={t.text} className={i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES ? 'top' : ''}>
                   <span>{i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {titleCase(t.text)}</span>

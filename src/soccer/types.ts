@@ -181,3 +181,16 @@ export interface VideoItem {
   /** https YouTube links. */
   links: string[];
 }
+
+/** Goals of one match published by goal-tracker (see parseSheet in api/_lib/soccerStore.js). Times are seconds of
+ *  match time; on video k the same moment is at match time + videos[k].offset. */
+export interface HighlightSheet {
+  version: 1;
+  publishedAt: string;
+  videos: { youtubeId: string; offset: number; duration: number }[];
+  duration: number;
+  teams: { A: string; B: string };
+  score: { A: number; B: number };
+  /** In order of start; score is the score after this goal, "A-B". */
+  goals: { n: number; team: 'A' | 'B'; start: number; end: number; score: string }[];
+}

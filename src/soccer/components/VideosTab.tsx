@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Match, SoccerState, VideoItem } from '../types';
+import { HighlightSheet, Match, SoccerState, VideoItem } from '../types';
 import { formatMatchDate, randomId, youtubeId } from '../utils';
 import { allVenues } from '../venues';
+import GoalViewer from './GoalViewer';
 
 const MAX_LINKS = 20;
 const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -191,17 +192,24 @@ const VideoDialog = ({ item, state, onClose, onSave }: { item?: VideoItem; state
 
 interface Props {
   state: SoccerState;
+  /** Goals published by goal-tracker, by video entry id. */
+  highlights: Record<string, HighlightSheet>;
   canEdit: boolean;
   onAdd: (item: VideoItem) => void;
   onUpdate: (item: VideoItem) => void;
   onRemove: (id: string) => void;
 }
 
-const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
+const VideosTab = ({ state, highlights, canEdit, onAdd, onUpdate, onRemove }: Props) => {
   const [dialog, setDialog] = useState<{ item?: VideoItem } | null>(null);
+  const [watching, setWatching] = useState<{ sheet: HighlightSheet; title: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<VideoItem | null>(null);
 
-  const shown = state.videos.map((v) => ({ v, d: describe(v, state.matches) }));
+  const shown = state.videos.map((v) => {
+    const d = describe(v, state.matches);
+    const sheet = highlights[v.id];
+    return { v, d: !d.score && sheet ? { ...d, score: `${sheet.score.A}-${sheet.score.B}` } : d };
+  });
   const sorted = shown.sort((a, b) => b.d.day.localeCompare(a.d.day) || a.d.title.localeCompare(b.d.title));
   const days = Array.from(new Set(sorted.map((x) => x.d.day)));
 
@@ -240,6 +248,11 @@ const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
                     </div>
                   )}
                 </header>
+                {highlights[v.id] && (
+                  <button type="button" className="sc-btn small sc-vid-goals" onClick={() => setWatching({ sheet: highlights[v.id], title: d.title })}>
+                    <i className="bx bx-football" aria-hidden="true"></i>Xem bàn thắng ({highlights[v.id].goals.length})
+                  </button>
+                )}
                 {v.links.length ? (
                   <ul className="sc-vid-links">
                     {v.links.map((url, i) => (
@@ -269,6 +282,7 @@ const VideosTab = ({ state, canEdit, onAdd, onUpdate, onRemove }: Props) => {
         <VideoDialog key={dialog.item ? dialog.item.id : 'new'} item={dialog.item} state={state} onClose={() => setDialog(null)}
           onSave={(v) => { if (dialog.item) onUpdate(v); else onAdd(v); setDialog(null); }} />
       )}
+      {watching && <GoalViewer sheet={watching.sheet} title={watching.title} onClose={() => setWatching(null)} />}
       {confirmDelete && (
         <div className="sc-confirm-layer" onMouseDown={(e) => e.target === e.currentTarget && setConfirmDelete(null)}>
           <div className="sc-confirm" role="alertdialog" aria-modal="true" aria-labelledby="sc-vid-del-title">

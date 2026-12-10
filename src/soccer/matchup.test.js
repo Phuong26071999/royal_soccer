@@ -259,3 +259,24 @@ describe('liên kết tài khoản tôi', () => {
     expect(out.reply).toContain('lk zalo <tên');
   });
 });
+
+describe('linked sender sees their own info', () => {
+  const { dataReply, memberPhoto } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'k', name: 'Kane', number: 9, tier: 4, goals: 5, zaloName: 'Thanh Phong', zaloId: 'u1' }, { id: 'h', name: 'Hùng', tier: 3 }],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  const who = { senderName: 'Thanh Phong', senderId: 'u1', now: 0 };
+  it('answers "tôi ghi mấy bàn" and "thông tin" as the linked member', () => {
+    expect(dataReply('tôi ghi mấy bàn', st, who)).toContain('Kane');
+    expect(dataReply('thông tin của tôi', st, who)).toContain('Kane');
+    expect(dataReply('thông tin', st, who)).toContain('Kane');
+    expect(memberPhoto('thông tin của tôi', st, 'Thanh Phong', 'u1')).toContain('/api/member-card?m=k');
+  });
+  it('still follows the id when the display name changed', () => {
+    expect(dataReply('tôi ghi mấy bàn', st, { ...who, senderName: 'Tên Mới' })).toContain('Kane');
+  });
+  it('does not show someone else’s card for a plain "thông tin trận tới"', () => {
+    expect(dataReply('thông tin trận tới', st, who) || '').not.toContain('Kane —');
+  });
+});

@@ -126,6 +126,7 @@ async function replyForMessage(message, deps = {}) {
       const { dataReply } = require('./zaloData');
       const found = dataReply(body, await deps.loadState(), {
         senderName: message.from && message.from.display_name,
+        senderId: message.from && message.from.id != null ? String(message.from.id).slice(0, 100) : '',
         websiteUrl: siteUrl(),
         now: deps.now,
       });

@@ -152,19 +152,34 @@ const TOPICS = {
 const topicsOf = (input) => Object.keys(TOPICS).filter((key) => TOPICS[key].test(input));
 
 /** What a "member question" is about: { member | ambiguous | selfUnknown, topics } or null when it is not one. */
-function memberQuery(state, input, senderName) {
+/** Who is talking: the member linked to the sender's Zalo id (lk zalo), else the one whose Zalo name or name equals the sender's display name. */
+function senderOf(state, senderName, senderId) {
+  const flat = (v) => norm(v).replace(/ /g, '');
+  if (senderId) {
+    const byId = state.members.find((m) => m.zaloId && m.zaloId === senderId);
+    if (byId) return byId;
+  }
+  if (!senderName) return undefined;
+  const linked = state.members.filter((m) => m.zaloName && flat(m.zaloName) === flat(senderName));
+  return linked.length === 1 ? linked[0] : findMember(state, norm(senderName));
+}
+
+function memberQuery(state, input, senderName, senderId) {
   const topics = topicsOf(input);
   if (!topics.length) return null;
   const found = findMembers(state, input);
   if (found.length === 1) return { member: found[0], topics };
   if (found.length > 1) return { ambiguous: found, topics };
   if (selfRef(input)) {
-    const me = senderName ? findMember(state, norm(senderName)) : undefined;
+    const me = senderOf(state, senderName, senderId);
     // Only treat "I ..." as a member question when it clearly asks about goals, fund or attendance.
     if (topics.length === 1 && topics[0] === 'next') return null; // "tôi có đi không" has its own answer below
     if (me) return { member: me, topics, self: true };
     if (topics.some((t) => t !== 'info')) return { selfUnknown: true, topics };
   }
+  // "thông tin" / "info" / "hồ sơ" alone: show the sender's own, when we know who they are
+  const own = senderOf(state, senderName, senderId);
+  if (own && topics.length === 1 && topics[0] === 'info' && input.split(' ').length <= 3) return { member: own, topics, self: true };
   return null;
 }
 
@@ -279,8 +294,8 @@ const INTENTS = [
   },
   {
     id: 'memberDetail',
-    test: (i, ctx) => Boolean(memberQuery(ctx.state, i, ctx.senderName)),
-    run: ({ state, input, now, senderName }) => memberAnswer(state, memberQuery(state, input, senderName), now, senderName),
+    test: (i, ctx) => Boolean(memberQuery(ctx.state, i, ctx.senderName, ctx.senderId)),
+    run: ({ state, input, now, senderName, senderId }) => memberAnswer(state, memberQuery(state, input, senderName, senderId), now, senderName),
   },
   {
     id: 'fundUnpaid',
@@ -381,10 +396,10 @@ const INTENTS = [
   {
     id: 'me',
     test: (i) => has(i, /\b(toi|minh|em|anh|chi|tui|t)\b.*\b(co|da|chua)\b.*\b(di|tham gia|diem danh|trong danh sach|ten)\b/) || has(i, /\bco ten (toi|minh|em|tui)\b/),
-    run: ({ state, now, senderName }) => {
+    run: ({ state, now, senderName, senderId }) => {
       const m = first(split(state, now).upcoming);
       if (!m) return 'Hiện chưa có trận sắp tới để mình kiểm tra nha 🙌';
-      const me = senderName ? findMember(state, norm(senderName)) : undefined;
+      const me = senderOf(state, senderName, senderId);
       if (!me) return `Mình chưa nhận ra bạn trong danh sách thành viên (tên Zalo “${senderName || '?'}” khác tên trên web). Bạn hỏi kiểu “Hùng có đi đá không” để mình tra theo tên nha.`;
       const going = participants(m).includes(me.id);
       return going ? `✅ ${me.name} đã có tên trong danh sách trận ${whenText(m.date)} rồi nè!` : `⏳ ${me.name} chưa có tên trong danh sách trận ${whenText(m.date)}. Nhờ admin điểm danh giúp nha!`;
@@ -545,6 +560,7 @@ function dataReply(raw, state, options = {}) {
     input,
     now: options.now || Date.now(),
     senderName: options.senderName || '',
+    senderId: options.senderId || '',
     websiteUrl: options.websiteUrl || '',
   };
   for (const intent of INTENTS) {
@@ -556,9 +572,9 @@ function dataReply(raw, state, options = {}) {
 }
 
 /** Picture to send with a "thông tin <tên>" answer: the member's card (/api/member-card), else ''. */
-function memberPhoto(raw, state, senderName) {
+function memberPhoto(raw, state, senderName, senderId) {
   if (!state || !Array.isArray(state.members)) return '';
-  const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName);
+  const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName, senderId);
   return q && q.member && (q.topics.includes('info') || q.topics.includes('tier')) ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
 }
 

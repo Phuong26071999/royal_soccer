@@ -229,7 +229,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!reply) return null;
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
-  try { { const st = await (deps.loadState || loadState)(); photo = memberPhoto(body, st, from.display_name) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
+  try { { const st = await (deps.loadState || loadState)(); photo = memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
   // nobody understood the question: the grumpy line comes with a grumpy GIF (short wait, text alone if it fails)
   if (!photo && FALLBACKS.includes(reply)) {
     try {

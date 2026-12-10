@@ -202,7 +202,10 @@ describe('who is out of balance', () => {
     expect(out).toContain('CẠN BALANCE');
     expect(out).toContain('Nam');
     expect(out).toContain('Tú');
-    expect(dataReply('ai chưa đóng quỹ', st, { now: 0 })).not.toContain('CẠN BALANCE');
+    // "ai chưa đóng quỹ" is the same list now: the members under 50.000đ
+    expect(dataReply('ai chưa đóng quỹ', st, { now: 0 })).toContain('CẠN BALANCE');
+    // the group-fund commands are gone
+    for (const q of ['quỹ còn bao nhiêu', 'tổng quỹ', 'ai đã đóng quỹ', 'quỹ đã chi gì']) expect(dataReply(q, st, { now: 0 })).toBeNull();
   });
 });
 

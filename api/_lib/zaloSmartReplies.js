@@ -62,7 +62,7 @@ function helpText(options = {}) {
     '• “trận tới”, “mấy trận sắp tới”, “ngày mai có đá không”',
     '• “ai đi đá”, “tôi có đi không”, “mấy trận sắp tới”',
     '👤 Hỏi theo tên: “Hùng ghi mấy bàn”, “Hùng đóng quỹ chưa”, “Hùng còn quỹ bao nhiêu”, “Hùng có đi trận tới không”, “thông tin Hùng”',
-    '💰 Quỹ: “quỹ còn bao nhiêu”, “ai chưa đóng quỹ”, “ai đã đóng quỹ”, “quỹ đã chi gì”',
+    '💰 Quỹ: “list quỹ” / “danh sách quỹ” (cả nhóm), “số người chưa đóng”, “ai cần đóng quỹ” (dưới 50k), “ai có quỹ cao nhất”, “ai quỹ thấp nhất”, “số dư quỹ cả nhóm”',
     '✅ Báo đã đóng quỹ: “@Bot 7 đã đóng quỹ 200k” hoặc “@Bot Hùng đã đóng quỹ” (đúng số áo hoặc tên; không ghi số tiền thì tính mức quỹ mỗi tháng). Bot ghi vào danh sách chờ, admin Hoàng Phương xác nhận thì mới tính là đã đóng (admin tự báo thì được ghi luôn).',
     '• admin (Hoangphuong) duyệt: “@Bot xác nhận” hoặc “@Bot duyệt” (tất cả đang chờ), “@Bot duyệt 7”, “@Bot xác nhận Hùng”; đổi số tiền khi duyệt: “@Bot xác nhận 7 300k”',
     '• admin thêm quỹ thẳng cho thành viên, không cần chờ: “@Bot thêm quỹ 200k cho Hùng”, “@Bot nạp quỹ 7 và 3 mỗi người 500k”',

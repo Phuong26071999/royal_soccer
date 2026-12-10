@@ -150,9 +150,7 @@ describe('answers from real data', () => {
 
   it('costs split evenly and fund totals (no individual balances)', () => {
     expect(ask('tiền sân chia bao nhiêu')).toContain('100.000đ/người');
-    const fund = ask('quỹ còn bao nhiêu');
-    expect(fund).toContain('còn 150.000đ');
-    expect(fund).not.toMatch(/Nguyễn Hùng/);
+    expect(ask('quỹ còn bao nhiêu')).toBeNull(); // the group-fund overview was removed
   });
 
   it('member lookups by given name, and the sender check', () => {
@@ -269,13 +267,36 @@ describe('member and fund questions (data from the website state)', () => {
     expect(ask('trận tới khi nào')).toContain('TRẬN SẮP TỚI');
   });
 
-  it('group fund commands: total this month, who has not paid, who has paid, what was spent', () => {
-    expect(ask('hiện tại quỹ có bao nhiêu')).toMatch(/còn 150\.000đ[\s\S]*2\/4 người đã đóng, còn thiếu 200\.000đ/);
-    const unpaid = ask('ai chưa đóng quỹ');
-    expect(unpaid).toContain('Lê Cường, Phạm Hùng');
-    expect(unpaid).not.toContain('Trần Bình');
-    expect(ask('ai đã đóng quỹ')).toContain('Nguyễn Hùng, Trần Bình');
-    expect(ask('quỹ đã chi gì')).toContain('Mua bóng — 50.000đ');
+  it('the group-fund commands are gone; "ai chưa đóng quỹ" is the list of members under 50k', () => {
+    for (const q of ['hiện tại quỹ có bao nhiêu', 'ai đã đóng quỹ', 'quỹ đã chi gì']) expect(ask(q)).toBeNull();
+    expect(ask('ai chưa đóng quỹ')).toContain('CẠN BALANCE');
+  });
+
+  it('who needs to pay (under 50k), who has the most and the least in the fund', () => {
+    const need = ask('ai cần đóng quỹ');
+    expect(need).toContain('dưới 50.000đ');
+    expect(need).toContain('Lê Cường');
+    expect(need).toContain('Trần Bình: nợ 50.000đ'); // paid 100k, but a 150k match split three ways cost them more
+    const top = ask('ai có quỹ cao nhất');
+    expect(top).toContain('QUỸ CAO NHẤT');
+    expect(top.split('\n')[1]).toMatch(/🥇 (Lê Cường|Phạm Hùng): 🔴 0đ/);
+    const low = ask('ai quỹ thấp nhất');
+    expect(low).toContain('QUỸ THẤP NHẤT');
+    expect(low.split('\n')[1]).toMatch(/1\. (Nguyễn Hùng|Trần Bình): 🔴 -50\.000đ/);
+    expect(ask('ai nhiều tiền quỹ nhất')).toContain('QUỸ CAO NHẤT');
+    expect(ask('ai ít quỹ nhất')).toContain('QUỸ THẤP NHẤT');
+    expect(ask('vua phá lưới')).not.toContain('QUỸ');
+  });
+
+  it('"list quỹ" / "danh sách quỹ" list everyone, "số người chưa đóng" gives the numbers', () => {
+    for (const q of ['list quỹ', 'danh sách quỹ', 'ds quỹ', 'liệt kê quỹ']) expect(ask(q)).toContain('SỐ DƯ QUỸ CÁ NHÂN — 4 thành viên');
+    for (const q of ['số người chưa đóng', 'bao nhiêu người chưa đóng quỹ', 'có mấy người cần đóng quỹ']) {
+      const count = ask(q);
+      expect(count).toMatch(/🔴 4\/4 người chưa đóng \(quỹ dưới 50\.000đ\)/);
+      expect(count).toContain('người đã đóng');
+      expect(count).not.toMatch(/Lê Cường/);
+    }
+    expect(ask('ai cần đóng quỹ')).toContain('CẠN BALANCE');
   });
 
   it('unrelated messages are left alone', () => {

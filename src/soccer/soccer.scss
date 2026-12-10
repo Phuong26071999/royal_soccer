@@ -1278,6 +1278,12 @@ button.sc-gv-play { width: 4.6rem; height: 4.6rem; flex-shrink: 0; border-radius
     &.b::after { bottom: auto; top: calc(100% + .8rem); }
     &:hover::after, &:focus-visible::after { opacity: 1; } }
 .sc-gv-head-line { position: absolute; top: 0; bottom: 0; width: .2rem; translate: -50% 0; background: $text; border-radius: 1rem; pointer-events: none; }
+/* desktop: videos + timeline stay pinned, only the goal list scrolls */
+@media (min-width: 761px) {
+    .sc-gv { display: flex; flex-direction: column; overflow-y: hidden; padding-bottom: 0; }
+    .sc-gv > :not(.sc-gv-list) { flex-shrink: 0; }
+    .sc-gv-list { flex: 1 1 auto; min-height: 9rem; overflow-y: auto; align-content: start; padding-bottom: 2rem; }
+}
 .sc-gv-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: .6rem; padding-bottom: .4rem;
     button { width: 100%; display: grid; grid-template-columns: 2.4rem 5.4rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .7rem 1rem; border-radius: $r-sm; text-align: left; font-size: 1.5rem; color: $text; background: rgba(var(--sc-ink-rgb), .38); box-shadow: inset 0 0 0 .1rem $line; transition: box-shadow .15s;
         &:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem $chalk; }

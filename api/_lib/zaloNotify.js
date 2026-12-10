@@ -185,7 +185,7 @@ function buildFundReminder(state, now = Date.now()) {
     '💰🔔 NHẮC ĐÓNG QUỸ',
     '━━━━━━━━━━━━━━',
     `🗓️ Tháng ${Number(m)}/${y}`,
-    `💵 Mức đóng: ${money(state.fundFee)}/người/tháng`,
+    `💵 Đóng tối thiểu ${money(state.fundFee)} 1 lần`,
     `🔴 Quỹ cá nhân dưới ${money(LOW_BALANCE)}:`,
     '━━━━━━━━━━━━━━',
     `⏳ Cần đóng thêm (${low.length}):`,

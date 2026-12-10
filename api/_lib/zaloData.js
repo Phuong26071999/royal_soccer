@@ -497,7 +497,7 @@ const INTENTS = [
       return [
         `💸 CẠN BALANCE (dưới ${money(LOW_BALANCE)}) — ${rows.length} người cần đóng quỹ`,
         ...rows.slice(0, 40).map((r, i) => `${i + 1}. ${tagged(r.member)}: ${r.balance < 0 ? `nợ ${money(-r.balance)}` : `còn ${money(r.balance)}`}`),
-        `Mức đóng: ${money(state.fundFee ?? fundView(state).fee)}/tháng. Anh em nhớ đóng nha 🙏`,
+        `Đóng tối thiểu ${money(state.fundFee ?? fundView(state).fee)} 1 lần. Anh em nhớ đóng nha 🙏`,
       ].join('\n');
     },
   },

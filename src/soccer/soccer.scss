@@ -1849,7 +1849,3 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-title-add { display: flex; gap: 8px; }
 .sc-title-add input { flex: 1; min-width: 0; }
 .sc-ucard-title { position: relative; text-align: center; font-family: $display; font-weight: 700; font-size: 5.2cqw; line-height: 1.1; text-transform: uppercase; letter-spacing: .08em; color: #f5c542; padding: 1.2cqw 4cqw 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.sc-titles-me { display: block; margin: 8px 0; font-size: 13px; }
-.sc-titles-me select { margin-left: 6px; }
-.sc-titles-missing { margin: 6px 0 10px; }

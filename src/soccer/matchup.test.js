@@ -380,3 +380,27 @@ describe('reminders write the linked Zalo name', () => {
     expect(dataReply('ai cạn balance', st, { now })).toContain('Trần Đình Biển (@Biển Pro)');
   });
 });
+
+describe('title votes', () => {
+  const { applyTitleVote } = require('../../api/_lib/soccerStore');
+  const base = { id: 'k', name: 'Kane', number: 9, tier: 4, goals: 0, assists: 0, avatar: '', titles: [] };
+  const A = 'voter-aaaa-1111';
+  const B = 'voter-bbbb-2222';
+  it('counts votes, one per voter per member, case-insensitive', () => {
+    let m = applyTitleVote(base, { title: 'Vua tốc độ', voter: A, on: true });
+    m = applyTitleVote(m, { title: 'vua tốc độ', voter: B, on: true });
+    expect(m.titles).toEqual([{ text: 'Vua tốc độ', votes: [A, B] }]);
+    m = applyTitleVote(m, { title: 'Người lego', voter: A, on: true }); // A moves their vote
+    expect(m.titles.find((t) => t.text === 'Vua tốc độ').votes).toEqual([B]);
+    expect(m.titles.find((t) => t.text === 'Người lego').votes).toEqual([A]);
+  });
+  it('removes a vote and drops a title nobody backs', () => {
+    let m = applyTitleVote(base, { title: 'Xe tank', voter: A, on: true });
+    m = applyTitleVote(m, { title: 'Xe tank', voter: A, on: false });
+    expect(m.titles).toEqual([]);
+  });
+  it('rejects bad voters and titles', () => {
+    expect(() => applyTitleVote(base, { title: 'ok title', voter: 'x', on: true })).toThrow();
+    expect(() => applyTitleVote(base, { title: 'a', voter: A, on: true })).toThrow();
+  });
+});

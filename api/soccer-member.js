@@ -6,6 +6,8 @@
  * PATCH (or POST/PUT) { id, patch: { name?, number?, tier?, goals?, assists?, avatar?, club?, clubName?, clubLogo?, avatarShape?, character?, clubColor? } }
  *   -> 200 { member, version }
  *
+ * POST { id, vote: { title, voter, on } } -> same reply: adds (on) or removes the voter's vote for a fun title of that member.
+ *
  * Only the named member changes: the patch is validated and merged onto the latest saved member, everything else
  * (other members, matches, funds…) is left exactly as it is. So editing a player never overwrites, or conflicts with,
  * someone else's changes elsewhere. Open to everyone like other member edits, rate limited per client.
@@ -13,7 +15,7 @@
 
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
-const { ValidationError, applyMemberPatch, loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { ValidationError, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend } = require('./_lib/soccerStore');
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
@@ -42,7 +44,7 @@ async function handler(req, res) {
     assertJsonRequest(req, MAX_BODY_BYTES);
     const body = await readBody(req, MAX_BODY_BYTES);
     const memberId = body && typeof body.id === 'string' ? body.id : '';
-    if (!/^[a-z0-9-]{1,40}$/.test(memberId) || !body.patch || typeof body.patch !== 'object' || Array.isArray(body.patch)) throw new RequestError(400, 'invalid_request');
+    if (!/^[a-z0-9-]{1,40}$/.test(memberId) || !(body.vote && typeof body.vote === 'object') && (!body.patch || typeof body.patch !== 'object' || Array.isArray(body.patch))) throw new RequestError(400, 'invalid_request');
 
     const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);
     if (!writes.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: writes.retryAfter });
@@ -50,7 +52,7 @@ async function handler(req, res) {
     const current = await loadState();
     const existing = current.members.find((m) => m.id === memberId);
     if (!existing) throw new RequestError(404, 'not_found');
-    const member = applyMemberPatch(existing, body.patch);
+    const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter: body.vote.voter, on: body.vote.on !== false }) : applyMemberPatch(existing, body.patch);
     const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
     await saveState(next);
     return send(res, 200, { member, version: next.version });

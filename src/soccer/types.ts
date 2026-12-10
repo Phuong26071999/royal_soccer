@@ -5,6 +5,8 @@ export interface Member {
   zaloName?: string;
   /** Zalo user id, set when the member links themselves with the bot ("lk zalo" / "tôi là Kane"). */
   zaloId?: string;
+  /** Fun titles voted by the team; the one with most votes is the member's current title. */
+  titles?: { text: string; votes: string[] }[];
   /** Shirt number 0-99, null when not set. */
   number: number | null;
   /** 1 (D) to 5 (S). */

@@ -259,7 +259,40 @@ function parseMember(m, i) {
     avatarShape: ['circle', 'rounded', 'square', 'hex'].includes(m.avatarShape) ? m.avatarShape : '',
     character: characterLook(m.character),
     clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
+    titles: parseTitles(m.titles),
   };
+}
+
+const MAX_TITLES = 12;
+const VOTER = /^[a-z0-9-]{8,40}$/;
+
+/** Fun titles ("vua tốc độ") with the voters behind each one; written only through applyTitleVote. */
+function parseTitles(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  for (const t of input.slice(0, MAX_TITLES)) {
+    if (!isObj(t) || typeof t.text !== 'string') continue;
+    const text = t.text.trim().replace(/\s+/g, ' ').slice(0, 30);
+    const votes = Array.isArray(t.votes) ? [...new Set(t.votes.filter((v) => typeof v === 'string' && VOTER.test(v)))].slice(0, 500) : [];
+    if (text && votes.length && !out.some((o) => o.text.toLowerCase() === text.toLowerCase())) out.push({ text, votes });
+  }
+  return out;
+}
+
+/** One voter, one vote per member: voting a title moves the voter's vote there; on=false takes it back. */
+function applyTitleVote(member, { title, voter, on }) {
+  if (typeof voter !== 'string' || !VOTER.test(voter)) fail('voter is invalid');
+  const text = typeof title === 'string' ? title.trim().replace(/\s+/g, ' ') : '';
+  if (text.length < 2 || text.length > 30) fail('title must be 2-30 characters');
+  const key = text.toLowerCase();
+  const titles = (member.titles || []).map((t) => ({ text: t.text, votes: t.votes.filter((v) => v !== voter || (on && t.text.toLowerCase() === key)) }));
+  if (on) {
+    const found = titles.find((t) => t.text.toLowerCase() === key);
+    if (found) { if (!found.votes.includes(voter)) found.votes.push(voter); }
+    else if (titles.filter((t) => t.votes.length).length >= MAX_TITLES) fail('too many titles for this member');
+    else titles.push({ text, votes: [voter] });
+  }
+  return parseMember({ ...member, titles: titles.filter((t) => t.votes.length) }, 0);
 }
 
 /** Fields the per-member update may change (never the id). */
@@ -434,6 +467,6 @@ async function saveState(state, env = process.env) {
 }
 
 module.exports = {
-  ValidationError, validateState, applyMemberPatch, loadState, saveState, getBackend,
+  ValidationError, validateState, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
 };

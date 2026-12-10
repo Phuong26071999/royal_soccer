@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin } from "./api";
+import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin, voteTitle } from "./api";
 import { Fund, Member, SoccerState } from "./types";
 import { currentFund, randomId } from "./utils";
 import MembersTab from "./components/MembersTab";
@@ -237,6 +237,22 @@ const SoccerPage = () => {
         memberBusyRef.current -= 1;
       }
     });
+  };
+
+  /** Votes (or takes back a vote) for a fun title of one member; the saved member replaces the local one. */
+  const voteMemberTitle = async (memberId: string, title: string, on: boolean) => {
+    try {
+      const saved = await voteTitle(memberId, title, on);
+      versionRef.current = saved.version;
+      const now = dataRef.current;
+      if (now) {
+        const merged = { ...now, version: saved.version, members: now.members.map((m) => (m.id === saved.member.id ? saved.member : m)) };
+        dataRef.current = merged;
+        setData(merged);
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không bầu được.", "error");
+    }
   };
 
   /** Applies a change to one fund (needs the PIN, like every fund change). */
@@ -593,6 +609,7 @@ const SoccerPage = () => {
           isAdmin={canEdit}
           fundUnlocked={fundUnlocked}
           onChange={updateMember}
+          onVoteTitle={voteMemberTitle}
           onTogglePaid={(memberId, month) =>
             activeFund && togglePaid(activeFund.id, memberId, month)
           }

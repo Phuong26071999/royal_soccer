@@ -9,6 +9,7 @@ import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, norm
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
+import { voterId } from '../api';
 
 interface Props {
   member: Member;
@@ -18,14 +19,16 @@ interface Props {
   /** Can change fund payments (needs the PIN). */
   fundUnlocked: boolean;
   onChange: (member: Member) => void;
+  /** Votes (on) or takes back a vote for a fun title. */
+  onVoteTitle: (memberId: string, title: string, on: boolean) => Promise<void>;
   onTogglePaid: (memberId: string, month: string) => void;
   onRemove: (memberId: string) => void;
   onClose: () => void;
 }
 
-type DetailTab = 'card' | 'photo' | 'stats' | 'fund';
+type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 
-const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onTogglePaid, onRemove, onClose }: Props) => {
+const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onTogglePaid, onRemove, onClose }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
@@ -36,6 +39,9 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
   // Edits stay local until "Lưu" is pressed.
   const [tier, setTier] = useState(member.tier);
   const [tab, setTab] = useState<DetailTab>('card');
+  const [newTitle, setNewTitle] = useState('');
+  const titleList = [...(member.titles || [])].sort((a, b) => b.votes.length - a.votes.length);
+  const addTitle = () => { const t = newTitle.trim(); if (t.length >= 2) { void onVoteTitle(member.id, t, true); setNewTitle(''); } };
   const fromMatches = matchTotals(state.matches, member.id);
   // goals/assists are not edited here: they come from the match history (plus any older hand-entered base)
   const goals = member.goals;
@@ -257,7 +263,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           </div>
         </div>
         <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
-          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
+          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['titles', 'Danh hiệu', 'bx-crown'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
               <i className={`bx ${icon}`} aria-hidden="true"></i>{label}
             </button>
@@ -413,6 +419,30 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onToggle
           </div>
         </div>
           <MatchPerfList />
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'titles'}>
+          <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu, danh hiệu nhiều phiếu nhất là của {member.name}.</p>
+          <ul className="sc-titles">
+            {titleList.length === 0 && <li className="sc-muted">Chưa có danh hiệu nào. Đề xuất cái đầu tiên bên dưới.</li>}
+            {titleList.map((t, i) => {
+              const mine = t.votes.includes(voterId());
+              return (
+                <li key={t.text} className={i === 0 ? 'top' : ''}>
+                  <span>{i === 0 && <i className="bx bx-crown" aria-hidden="true"></i>} {t.text}</span>
+                  <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
+                    <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {isAdmin && (
+            <div className="sc-title-add">
+              <input value={newTitle} maxLength={30} placeholder="Đề xuất danh hiệu, VD: vua tốc độ" onChange={(e) => setNewTitle(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addTitle()} />
+              <button type="button" className="sc-btn" disabled={newTitle.trim().length < 2} onClick={addTitle}>Đề xuất + bầu</button>
+            </div>
+          )}
         </div>
 
         <div className="sc-dpane" hidden={tab !== 'fund'}>

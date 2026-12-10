@@ -115,6 +115,35 @@ export async function saveMember(id: string, patch: Partial<Member>): Promise<{ 
   return data as { member: Member; version: number };
 }
 
+/** Anonymous id of this browser, so one person gets one vote per member. */
+export function voterId(): string {
+  try {
+    let id = localStorage.getItem('sc-voter') || '';
+    if (!/^[a-z0-9-]{8,40}$/.test(id)) { id = crypto.randomUUID(); localStorage.setItem('sc-voter', id); }
+    return id;
+  } catch { return 'anon-' + Math.random().toString(36).slice(2, 12); }
+}
+
+/** Votes (on) or un-votes a fun title of one member. */
+export async function voteTitle(id: string, title: string, on: boolean): Promise<{ member: Member; version: number }> {
+  let response: Response;
+  try {
+    response = await fetch('/api/soccer-member', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ id, vote: { title, voter: voterId(), on } }),
+    });
+  } catch {
+    throw new SoccerApiError(0, 'network', 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.member) {
+    const code = data?.error?.code || 'unavailable';
+    throw new SoccerApiError(response.status, code, data?.error?.detail || MESSAGES[code] || 'Không bầu được. Thử lại sau.');
+  }
+  return data as { member: Member; version: number };
+}
+
 /** Asks the server to post a reminder for this match to the Zalo group. */
 export const sendReminder = (matchId: string) => request<{ ok: true }>('POST', { action: 'remind', matchId });
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin, voteTitle } from "./api";
-import { Expense, Member, SoccerState } from "./types";
+import { Expense, HighlightSheet, Member, SoccerState } from "./types";
 import { randomId, vnMonthOf } from "./utils";
 import MembersTab from "./components/MembersTab";
 import MemberDetail from "./components/MemberDetail";
@@ -39,6 +39,7 @@ const TABS: { key: Tab; label: string; icon: string }[] = [
 const SoccerPage = () => {
   const [theme, setTheme] = useTheme();
   const [data, setData] = useState<SoccerState | null>(null);
+  const [highlights, setHighlights] = useState<Record<string, HighlightSheet>>({});
   const [loadError, setLoadError] = useState("");
   const [writable, setWritable] = useState(false);
   const [fundPin, setFundPin] = useState(false);
@@ -85,6 +86,7 @@ const SoccerPage = () => {
     try {
       const res = await fetchState();
       applyServerState(res.state);
+      setHighlights(res.highlights || {});
       setWritable(res.writable);
       setFundPin(res.fundPin);
     } catch (err) {
@@ -111,6 +113,8 @@ const SoccerPage = () => {
       if (document.hidden || savingRef.current || dirtyRef.current || memberBusyRef.current || !dataRef.current) return;
       try {
         const res = await fetchState();
+        const sheets = res.highlights || {};
+        setHighlights((was) => (JSON.stringify(was) === JSON.stringify(sheets) ? was : sheets));
         if (res.state.version !== versionRef.current && !savingRef.current && !dirtyRef.current && !memberBusyRef.current) applyServerState(res.state);
       } catch { /* try again next time */ }
     };
@@ -486,6 +490,7 @@ const SoccerPage = () => {
         {tab === "videos" && (
           <VideosTab
             state={data}
+            highlights={highlights}
             canEdit={canEdit}
             onAdd={(v) => {
               update((s) => ({ ...s, videos: [...s.videos, v] }));

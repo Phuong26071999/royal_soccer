@@ -1256,6 +1256,9 @@ $team-b: $accent;   // bottom lane
 .sc-gv-players { position: relative; display: grid; gap: .8rem; &.n2 { grid-template-columns: 1fr 1fr; } }
 .sc-gv-player { position: relative; aspect-ratio: 16 / 9; border-radius: $r-sm; overflow: hidden; background: #000;
     .sc-gv-frame, iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    /* YouTube draws its title, share and "more videos" bars at the edges of the iframe: make the iframe taller than the box
+       so those edges fall outside it (the 16:9 video stays centred and fills the box), and ignore the mouse so no hover UI shows */
+    iframe { inset: auto; left: 0; top: -20%; height: 140%; pointer-events: none; }
     &.out .sc-gv-frame { visibility: hidden; } }
 .sc-gv-off { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 1.5rem; color: $soft; }
 .sc-gv-tag { position: absolute; top: .8rem; left: .8rem; padding: .1rem .8rem; border-radius: .6rem; font-size: 1.5rem; font-weight: 600; background: rgba(var(--sc-ink-rgb), .7); color: $text; pointer-events: none; }

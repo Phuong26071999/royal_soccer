@@ -305,3 +305,23 @@ describe('every way to say "I"', () => {
     expect(selfIntro('tớ là Kane')).toBe(true);
   });
 });
+
+describe('tôi là ai', () => {
+  const { dataReply, memberPhoto } = require('../../api/_lib/zaloData');
+  const st = {
+    members: [{ id: 'k', name: 'Kane', number: 9, tier: 4, zaloName: 'Thanh Phong', zaloId: 'u1' }, { id: 'h', name: 'Hùng', tier: 3 }],
+    matches: [], funds: [], venues: [], videos: [],
+  };
+  it('names the linked member', () => {
+    for (const q of ['tôi là ai', 'tao là ai', 'biết tôi là ai không', 'nhớ tui không', 'tên tôi là gì']) {
+      const out = dataReply(q, st, { senderName: 'Đổi Tên', senderId: 'u1', now: 0 });
+      expect(out).toContain('Kane');
+      expect(out).toContain('số 9');
+    }
+  });
+  it('asks to link when the sender is unknown', () => {
+    expect(memberPhoto('tôi là ai', st, 'Đổi Tên', 'u1')).toBe('/api/member-card?m=k');
+    expect(memberPhoto('tôi là ai', st, 'Người Lạ', 'u9')).toBe('');
+    expect(dataReply('tôi là ai', st, { senderName: 'Người Lạ', senderId: 'u9', now: 0 })).toContain('liên kết tài khoản tôi');
+  });
+});

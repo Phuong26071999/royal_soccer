@@ -275,7 +275,20 @@ function memberOf(state, input) {
   return (num && state.members.find((m) => String(m.number) === num[1])) || findMember(state, input);
 }
 
+/** "tôi là ai", "biết tôi là ai không", "tên tôi là gì" */
+const WHO_AM_I = /\b(toi|minh|em|tui|tao|tau|to|t) (la ai|ten gi|ten la gi|la thanh vien nao|la cau thu nao)\b|\b(biet|nho|nhan ra|nhan duoc) (toi|minh|em|tui|tao|tau)\b.*\b(la ai|khong|ko|chua)\b|\bten (toi|minh|em|tui|tao) la gi\b/;
+
 const INTENTS = [
+  {
+    id: 'whoAmI',
+    test: (i) => has(i, WHO_AM_I),
+    run: ({ state, senderName, senderId }) => {
+      const me = senderOf(state, senderName, senderId);
+      if (!me) return `Mình chưa nhận ra bạn 🤔 Tên Zalo của bạn là “${senderName || '?'}”. Gõ “liên kết tài khoản tôi” hoặc “tôi là <tên>” để mình nhớ nha.`;
+      const tier = ({ 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' })[me.tier];
+      return `Bạn là ${me.name}${me.number != null ? `, áo số ${me.number}` : ''}${tier ? `, hạng ${tier}` : ''} 😎 Tên Zalo “${senderName || me.zaloName || '?'}”${me.zaloId ? ' đã liên kết' : ' khớp tên trên web'}. Hỏi “thông tin của tôi” để xem chi tiết nha.`;
+    },
+  },
   {
     id: 'lowBalance',
     test: (i) => has(i, /\b(can|het|am|thap|it|thieu) (balance|so du)\b|\b(balance|so du) (can|am|thap|it|het)\b|\bai (can|het) (tien|quy)\b/),
@@ -575,6 +588,7 @@ function dataReply(raw, state, options = {}) {
 /** Picture to send with a "thông tin <tên>" answer: the member's card (/api/member-card), else ''. */
 function memberPhoto(raw, state, senderName, senderId) {
   if (!state || !Array.isArray(state.members)) return '';
+  if (WHO_AM_I.test(norm(raw))) { const me = senderOf(state, senderName, senderId); return me ? `/api/member-card?m=${encodeURIComponent(me.id)}` : ''; }
   const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName, senderId);
   return q && q.member && (q.topics.includes('info') || q.topics.includes('tier')) ? `/api/member-card?m=${encodeURIComponent(q.member.id)}` : '';
 }

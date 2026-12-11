@@ -3,6 +3,7 @@
 /** /api/lineup[?m=<match id>][&bg=<background name>] — PNG of both teams of a match (the next one by default). Used by the Zalo bot's sendPhoto. */
 
 const { send } = require('./_lib/http');
+const { crestHref, CREST_IDS } = require('./_lib/crests');
 const { loadState } = require('./_lib/soccerStore');
 const { buildLineupSvg, renderJpg, pickMatch, lineupOf, backgroundKeyFor, loadBackground } = require('./_lib/lineupImage');
 
@@ -26,6 +27,8 @@ async function handler(req, res) {
       if (teams.length === 2) match.teams = teams;
     }
     const data = lineupOf(state, match);
+    // ?l1= / ?l2=: club crests for the two teams (the bot's random lineup)
+    [params.get('l1'), params.get('l2')].forEach((c, i) => { if (CREST_IDS.includes(c) && data.teams[i]) data.teams[i].logo = crestHref(c); });
     const only = Number(params.get('t'));   // ?t=1|2: just that team
     if (only === 1 || only === 2) data.teams = [{ ...data.teams[only - 1], accent: only === 1 ? '#c6f432' : '#f2f5f2' }];
     const jpg = renderJpg(buildLineupSvg({ ...data, background: loadBackground(bgKey) }));

@@ -3,6 +3,7 @@ const webhook = require('../../api/zalo-webhook');
 const { resetMemoryRateLimit } = require('../../api/_lib/rateLimit');
 
 const members = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].map((id, i) => ({ id, name: id === 'a' ? 'Anh Bảy Chọ & Co' : `Người ${id}`, number: i + 1, tier: 3 }));
+const withKeepers = (st) => ({ ...st, members: st.members.map((m) => ({ ...m, keeper: m.id === 'a' || m.id === 'b' })) });
 const state = {
   members,
   matches: [
@@ -79,9 +80,9 @@ describe('"show đội hình" on the bot', () => {
     expect(webhook.randomLineupIntent('random đội hình')).toBe(true);
     expect(webhook.randomLineupIntent('show đội hình đi')).toBe(false);
     const before = JSON.stringify(state);
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
     expect(out.photo).toMatch(/^\/api\/lineup\?m=next&x=/);
-    const [t1, t2] = decodeURIComponent(out.photo.split('&x=')[1]).split('|').map((t) => t.split(','));
+    const [t1, t2] = new URLSearchParams(out.photo.split('?')[1]).get('x').split('|').map((t) => t.split(','));
     expect([...t1, ...t2].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
     expect(Math.abs(t1.length - t2.length)).toBeLessThanOrEqual(1);
     expect(JSON.stringify(state)).toBe(before);
@@ -274,13 +275,76 @@ describe('random lineup uses the attendance list', () => {
   it('a match with attendees but no teams still gets a random lineup of exactly those people', async () => {
     const env = process.env;
     const att = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const st = { members, matches: [{ id: 'att', date: '2999-12-18T18:00', location: 'Sports Club', teams: [], attendees: att }] };
+    const st = withKeepers({ members, matches: [{ id: 'att', date: '2999-12-18T18:00', location: 'Sports Club', teams: [], attendees: att }] });
     const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random thử đội hình' } };
     const out = await webhook.handleEvent(evt, { loadState: async () => st, now: '2999-12-01T00:00:00Z' });
     process.env = env;
     expect(out.photo).toMatch(/^\/api\/lineup\?m=att&x=/);
-    const ids = decodeURIComponent(out.photo.split('&x=')[1]).split('|').flatMap((t) => t.split(','));
+    const ids = new URLSearchParams(out.photo.split('?')[1]).get('x').split('|').flatMap((t) => t.split(','));
     expect(ids.sort()).toEqual(att);
+  });
+});
+
+describe('random lineup picture + keeper command', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1', ZALO_ADMIN_NAME: 'Chu Tich' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text, name = 'Chu Tich') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+
+  it('every random draws two crests and a background', async () => {
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
+    const q = new URLSearchParams(out.photo.split('?')[1]);
+    expect(q.get('l1')).toBeTruthy();
+    expect(q.get('l2')).toBeTruthy();
+    expect(q.get('l1')).not.toBe(q.get('l2'));
+    expect(q.get('bg')).toBeTruthy();
+  });
+
+  it('"thủ môn là số 3 và 5": admin sets the keepers (replacing the old ones)', async () => {
+    let saved = null;
+    const st = { members: members.map((m) => ({ ...m, keeper: m.number === 1 })), matches: [] };
+    const out = await webhook.handleEvent(evt('@Bot David Truong thủ môn là số 3 và 5'), { loadState: async () => st, saveState: async (s) => { saved = s; } });
+    expect(out.text).toContain('Thủ môn');
+    expect(saved.members.filter((m) => m.keeper).map((m) => m.number).sort()).toEqual([3, 5]);
+  });
+
+  it('only the admin may set the keepers; asking "ai" is not a command', async () => {
+    let saved = null;
+    const out = await webhook.handleEvent(evt('@Bot David Truong thủ môn là số 3', 'Người Lạ'), { loadState: async () => state, saveState: async (s) => { saved = s; } });
+    expect(out.text).toContain('Chỉ admin');
+    expect(saved).toBeNull();
+    expect(webhook.keeperIntent('thủ môn số 3 là ai')).toBe(false);
+  });
+});
+
+describe('random lineup needs the goalkeepers first', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  it('refuses until two keepers are among the players, and says how to set them', async () => {
+    const one = { ...state, members: state.members.map((m) => ({ ...m, keeper: m.id === 'a' })) };
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => one, now: '2999-12-01T00:00:00Z' });
+    expect(out.photo).toBeUndefined();
+    expect(out.text).toContain('Chưa đủ thủ môn');
+    expect(out.text).toContain('đang có 1');
+  });
+});
+
+describe('random lineup with the goalkeepers in the same message', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  it('"random đội hình, số 3 và số 5 sẽ là GK": random with those two in goal, nothing saved', async () => {
+    let saved = false;
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình, số 3 và số 5 sẽ là GK'), { loadState: async () => state, saveState: async () => { saved = true; }, now: '2999-12-01T00:00:00Z' });
+    expect(saved).toBe(false);
+    expect(out.photo).toMatch(/^\/api\/lineup\?m=next&x=/);
+    expect(out.text).toContain('Thủ môn: Người c (số 3), Người e (số 5)');
+    const teams = new URLSearchParams(out.photo.split('?')[1]).get('x').split('|').map((t) => t.split(','));
+    expect(teams.findIndex((t) => t.includes('c'))).not.toBe(teams.findIndex((t) => t.includes('e')));
+    teams.forEach((t) => { if (t.includes('c')) expect(t[4]).toBe('c'); if (t.includes('e')) expect(t[4]).toBe('e'); });
   });
 });
 

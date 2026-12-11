@@ -199,17 +199,17 @@ function verifiedMember(state, from) {
 }
 
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
-const goalIntent = (body) => { const t = normalize0(body); return /\bso \d{1,3} ghi ban\b/.test(t) && !/\b(ai|chua|may|bao nhieu)\b/.test(t) && !/\?/.test(t); };
+const goalIntent = (body) => { const t = normalize0(body); return /\b(?:so \d{1,3}|toi) (?:da |vua |moi )*ghi ban\b/.test(t) && !/\b(ai|chua|may|bao nhieu)\b/.test(t) && !/\?/.test(t); };
 
 async function addGoal(body, message, deps) {
   const chatId = str(message.chat && message.chat.id, 100);
   const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
   if (!group || chatId !== group) return { text: 'Mình chỉ ghi bàn thắng trong nhóm chính thôi nha.' };
-  if (!isAdminSender(message.from)) return { text: `Chỉ admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} mới ghi bàn thắng qua bot được nha 🙏` };
   const save = deps.saveState || (getBackend() ? saveState : null);
   if (!save) return { text: 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi bàn được.' };
   const t = normalize0(body);
-  const scorerNo = Number((t.match(/\bso (\d{1,3}) ghi ban\b/) || [])[1]);
+  const self = /\btoi (?:da |vua |moi )*ghi ban\b/.test(t);
+  const scorerNo = self ? null : Number((t.match(/\bso (\d{1,3}) (?:da |vua |moi )*ghi ban\b/) || [])[1]);
   const assistNo = Number((t.match(/\bso (\d{1,3}) (?:kien tao|assist)\b/) || t.match(/\b(?:do|boi|nho) so (\d{1,3})\b/) || [])[1]) || null;
   const now = deps.now ? new Date(deps.now).getTime() : Date.now();
   const state = await (deps.loadState || loadState)();
@@ -225,11 +225,16 @@ async function addGoal(body, message, deps) {
     if (mine.length) return { clash: true };
     return { out: all[0] };
   };
-  const scorer = find(scorerNo);
-  if (!scorer.m) return { text: scorer.clash ? `Số ${scorerNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorerNo}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo số ${scorerNo} 🤔` };
+  let scorer;
+  if (self) {
+    const me = verifiedMember(state, message.from);
+    if (!me) return { text: 'Mình chưa biết bạn là ai nên chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏' };
+    scorer = pool.has(me.id) ? { m: me } : { out: me };
+  } else scorer = find(scorerNo);
+  if (!scorer.m) return { text: scorer.clash ? `Số ${scorerNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorer.out.number}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo số ${scorerNo} 🤔` };
   let assister = null;
   if (assistNo !== null) {
-    if (assistNo === scorerNo) return { text: 'Người ghi bàn và người kiến tạo không thể là một nha 😅' };
+    if (assistNo === scorer.m.number) return { text: 'Người ghi bàn và người kiến tạo không thể là một nha 😅' };
     assister = find(assistNo);
     if (!assister.m) return { text: assister.clash ? `Số ${assistNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assistNo}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai mặc áo số ${assistNo} 🤔` };
   }
@@ -241,18 +246,24 @@ async function addGoal(body, message, deps) {
   const teamNo = (match.teams || []).findIndex((ids) => ids.includes(scorer.m.id));
   const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
   const score = teamNo < 0 ? match.score : (() => { const v = was ? [Number(was[1]), Number(was[2])] : [0, 0]; v[teamNo] += 1; return `${v[0]}-${v[1]}`; })();
-  const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats, ...(score ? { score } : {}) } : x));
+  // every report is logged with its time and who sent it, so wrong ones can be tracked down later
+  const at = new Date(now).toISOString();
+  const by = str(message.from && message.from.display_name, 60);
+  const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
+  const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog, ...(score ? { score } : {}) } : x));
   try {
     await save({ ...state, matches, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
   } catch (err) {
     console.error('[zalo-webhook] could not save the goal');
     return { text: 'Mình chưa ghi được bàn thắng lúc này, bạn thử lại sau nha.' };
   }
+  const clock = new Date(now + 7 * 3600 * 1000).toISOString().slice(11, 16);
+  const minute = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
   const label = (m) => `${m.name} (số ${m.number})`;
   const q = new URLSearchParams({ m: match.id, g: scorer.m.id, n: String(Date.now()) });
   if (assister) q.set('a', assister.m.id);
   return {
-    text: `⚽ Bàn thắng! ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${stats[scorer.m.id].g} bàn trong trận ${whenText(match.date)}.`,
+    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${stats[scorer.m.id].g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
     photo: `/api/result?${q}`,
   };
 }

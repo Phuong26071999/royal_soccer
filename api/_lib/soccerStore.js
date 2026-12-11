@@ -112,6 +112,14 @@ function matchStats(v, i, knownId) {
   return out;
 }
 
+/** The goal reports of one match, each with its time and who sent it; entries naming a removed member are dropped. */
+function matchGoalLog(v, ids) {
+  if (!Array.isArray(v)) return [];
+  return v.filter((e) => isObj(e) && ids.has(e.scorer) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)))
+    .slice(-200)
+    .map((e) => ({ at: e.at.slice(0, 30), scorer: e.scorer, ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
+}
+
 function matchCosts(v, i) {
   if (!Array.isArray(v) || v.length > LIMITS.costs) fail(`matches[${i}].costs is invalid`);
   return v.map((c, k) => {
@@ -355,6 +363,7 @@ function validateState(input) {
       ...(m.costs === undefined ? {} : { costs: matchCosts(m.costs, i) }),
       ...(m.stats === undefined ? {} : { stats: matchStats(m.stats, i, knownId) }),
       ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
+      ...(Array.isArray(m.goalLog) && m.goalLog.length ? { goalLog: matchGoalLog(m.goalLog, memberIds) } : {}),
     };
   });
 

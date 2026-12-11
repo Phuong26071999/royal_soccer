@@ -371,6 +371,8 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
   it('recognises goals, not questions', () => {
     expect(webhook.goalIntent('số 8 ghi bàn do số 10 kiến tạo')).toBe(true);
     expect(webhook.goalIntent('số 8 ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('số 10 đã ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('số 10 vừa ghi bàn do số 8 kiến tạo')).toBe(true);
     expect(webhook.goalIntent('ai ghi bàn nhiều nhất')).toBe(false);
     expect(webhook.goalIntent('số 8 ghi bàn chưa')).toBe(false);
   });
@@ -394,9 +396,25 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     expect(out.saved).toBeNull();
     expect((await run('số 8 ghi bàn', live)).saved).not.toBeNull();
     expect((await run('số 11 ghi bàn')).out.text).toContain('không có trong danh sách');
-    expect((await run('số 8 ghi bàn', live, 'Người Lạ')).out.text).toContain('Chỉ admin');
+    const stranger = await run('số 8 ghi bàn', live, 'Người Lạ');
+    expect(stranger.out.text).toContain('Bàn thắng');
+    expect(stranger.saved.matches[0].goalLog).toEqual([{ at: '2999-12-09T12:00:00.000Z', scorer: 'h', by: 'Người Lạ' }]);
+    expect(stranger.out.text).toContain('Báo bởi Người Lạ');
+    expect(stranger.out.text).toContain('19:00 (phút 60)');
     const future = await webhook.handleEvent(evt('@Bot David Truong số 8 ghi bàn'), { loadState: async () => live, saveState: async () => {}, now: '2999-12-09T10:00:00+07:00' });
     expect(future.text).toContain('Chưa có trận nào đang đá');
+  });
+  it('"tôi đã ghi bàn" credits the linked sender, and asks strangers to link first', async () => {
+    const mine = { ...live, matches: [{ ...live.matches[0], teams: [['a', 'b', 'c', 'h', 'l'], ['d', 'e', 'f', 'j']] }] };
+    let saved = null;
+    const ok = await webhook.handleEvent(evt('@Bot David Truong tôi đã ghi bàn do số 10 kiến tạo'), { loadState: async () => mine, saveState: async (s) => { saved = s; }, now: during });
+    expect(ok.text).toContain('Người l');
+    expect(saved.matches[0].stats.l).toEqual({ g: 1, a: 0 });
+    expect(saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'l', assist: 'j' });
+    const stranger = await webhook.handleEvent({ ...evt('@Bot David Truong tôi ghi bàn'), message: { ...evt('@Bot David Truong tôi ghi bàn').message, from: { id: 'zz', display_name: 'Người Lạ', is_bot: false } } }, { loadState: async () => mine, saveState: async () => {}, now: during });
+    expect(stranger.text).toContain('liên kết');
+    const lie = await webhook.handleEvent(evt('@Bot David Truong tôi đã ghi 10 bàn'), { loadState: async () => mine, saveState: async () => { throw new Error('must not save'); }, now: during });
+    expect(lie.text).not.toContain('Bàn thắng');
   });
 });
 

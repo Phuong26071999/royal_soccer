@@ -10,6 +10,14 @@
  *                             the one holding its YouTube links, and the sheet's score replaces the match score.
  * PUT  { version, state }   -> 200 { state } (saved), 409 { state } if someone saved first
  *
+ * Logging in with a code confirmed by the Zalo bot (see _lib/auth.js); GET also answers { me, login }:
+ * POST { action: "login_start" }          -> 200 { code, expiresAt } + sc_login cookie (this browser only)
+ * POST { action: "login_status" }         -> 200 { status: pending|confirmed|expired, member? }
+ * POST { action: "login_finish", accept } -> 200 { me } + sc_session cookie (accept=false throws the code away)
+ * POST { action: "logout" }               -> 200 { ok }
+ * POST { action: "zalo_link", memberId, op: approve|unlink } (admin PIN) -> 200 { member, version }
+ * POST { action: "member_logout", memberId } (admin PIN) -> 200 { ok }: ends every session of that member
+ *
  * Anyone can read and edit members, teams and the schedule. Changes to the
  * fund (payments, fee, expenses) need the admin PIN (SOCCER_ADMIN_PIN env var);
  * the server checks this by comparing the fund before and after, so it can't
@@ -19,7 +27,9 @@
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
 const { requireAdmin, adminPin } = require('./_lib/adminAuth');
-const { ValidationError, validateState, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
+const { ValidationError, validateState, keepServerFields, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
+const { defaultKv } = require('./_lib/kv');
+const auth = require('./_lib/auth');
 
 const { notifyMatchChanges, sendReminder, sendFundReminder, unpaidMembers, vnMonth } = require('./_lib/zaloNotify');
 
@@ -29,6 +39,8 @@ const MAX_BODY_BYTES = 128 * 1024;
 const REMIND_MATCH_LIMIT = { limit: 1, windowSeconds: 10 * 60 };
 const REMIND_CLIENT_LIMIT = { limit: 10, windowSeconds: 60 * 60 };
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
+// new login codes per client (each one is kept for 5 minutes)
+const LOGIN_START_LIMIT = { limit: 10, windowSeconds: 10 * 60 };
 
 const MESSAGES = {
   method_not_allowed: 'Method not allowed.',
@@ -48,9 +60,13 @@ const MESSAGES = {
   remind_cooldown: 'A reminder was just sent.',
   all_paid: 'Everyone has paid this month.',
   pin_locked: 'Too many wrong PINs. Try again later.',
+  not_linked: 'This member has not linked a Zalo account yet.',
   conflict: 'Someone else saved changes first. The latest data has been loaded.',
   storage_error: 'Could not reach the database. Please try again.',
   internal_error: 'Something went wrong. Please try again later.',
+  login_expired: 'The login code expired. Get a new one.',
+  login_pending: 'The code has not been confirmed by the bot yet.',
+  login_denied: 'This login is no longer allowed. Get a new code.',
 };
 
 function sendError(res, status, code, extra = {}, headers) {
@@ -65,6 +81,53 @@ function fundKey(s) {
   return JSON.stringify([s.fundFee, pick(s.deposits, money), pick(s.pending, money), pick(s.expenses, ['id', 'date', 'note', 'amount', 'matchId'])]);
 }
 
+const memberIdOf = (body) => {
+  const id = typeof body.memberId === 'string' ? body.memberId : '';
+  if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new RequestError(400, 'invalid_request');
+  return id;
+};
+
+const LOGIN_ACTIONS = {
+  async login_start(req, res) {
+    const client = await hitLimit('soccer-login', getClientIp(req), LOGIN_START_LIMIT);
+    if (!client.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: client.retryAfter });
+    const out = await auth.startLogin({ kv: defaultKv(), req });
+    return send(res, 200, { code: out.code, expiresAt: out.expiresAt }, { 'Set-Cookie': out.cookies });
+  },
+  async login_status(req, res) {
+    return send(res, 200, await auth.loginStatus({ kv: defaultKv(), req, state: await loadState() }));
+  },
+  async login_finish(req, res, body) {
+    const out = await auth.finishLogin({ kv: defaultKv(), req, state: await loadState(), accept: body.accept === true });
+    return send(res, 200, { me: out.me }, { 'Set-Cookie': out.cookies });
+  },
+  async logout(req, res) {
+    const out = await auth.logout({ kv: defaultKv(), req });
+    return send(res, 200, { ok: true }, { 'Set-Cookie': out.cookies });
+  },
+  /** The admin approves a member's Zalo link (needed to log in), or removes it (also ends their sessions). */
+  async zalo_link(req, res, body) {
+    await requireAdmin(req);
+    const memberId = memberIdOf(body);
+    if (body.op !== 'approve' && body.op !== 'unlink') throw new RequestError(400, 'invalid_request');
+    const current = await loadState();
+    const existing = current.members.find((m) => m.id === memberId);
+    if (!existing) throw new RequestError(404, 'not_found');
+    if (body.op === 'approve' && !existing.zaloId) throw new RequestError(409, 'not_linked');
+    const { zaloVerified, ...rest } = existing;
+    const member = body.op === 'approve' ? { ...rest, zaloVerified: true } : { ...rest, zaloId: '', zaloName: '' };
+    const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
+    await saveState(next);
+    if (body.op === 'unlink') await auth.revokeMember(defaultKv(), memberId);
+    return send(res, 200, { member, version: next.version });
+  },
+  async member_logout(req, res, body) {
+    await requireAdmin(req);
+    await auth.revokeMember(defaultKv(), memberIdOf(body));
+    return send(res, 200, { ok: true });
+  },
+};
+
 async function handler(req, res) {
   try {
     if (req.method === 'GET') {
@@ -75,7 +138,10 @@ async function handler(req, res) {
       })]);
       const backend = getBackend();
       const writable = Boolean(backend);
-      const body = { state, highlights, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none' };
+      const kv = defaultKv();
+      let me = null;
+      try { const member = await auth.currentMember({ kv, req, state }); me = member ? auth.publicMember(member) : null; } catch (err) { console.error('[soccer] could not read the session'); }
+      const body = { state, highlights, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none', login: Boolean(kv), me };
       // Setup hint when storage is missing: names only, never values.
       if (!backend) body.redisEnvFound = redisEnvNames();
       return send(res, 200, body);
@@ -90,6 +156,7 @@ async function handler(req, res) {
     if (!body || typeof body !== 'object') throw new RequestError(400, 'invalid_request');
 
     if (req.method === 'POST') {
+      if (typeof body.action === 'string' && LOGIN_ACTIONS[body.action]) return await LOGIN_ACTIONS[body.action](req, res, body);
       if (body.action === 'remind') {
         if (!getBackend()) throw new RequestError(403, 'read_only');
         const matchId = typeof body.matchId === 'string' ? body.matchId.slice(0, 80) : '';
@@ -141,8 +208,9 @@ async function handler(req, res) {
     }
 
     if (!getBackend()) throw new RequestError(403, 'read_only');
-    const clean = validateState(body.state);
     const current = await loadState();
+    // the Zalo link and the title votes are written only by the bot / the vote endpoint, never by a full save
+    const clean = keepServerFields(validateState(body.state), current);
     if (body.version !== current.version) {
       return sendError(res, 409, 'conflict', { state: current });
     }
@@ -159,7 +227,7 @@ async function handler(req, res) {
     return send(res, 200, { state: next });
   } catch (err) {
     if (err instanceof RequestError) {
-      const headers = err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : undefined;
+      const headers = { ...(err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : {}), ...(err.cookies ? { 'Set-Cookie': err.cookies } : {}) };
       return sendError(res, err.status, err.code, {}, headers);
     }
     if (err instanceof ValidationError) {

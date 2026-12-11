@@ -1914,3 +1914,28 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-ucard-title { position: relative; text-align: center; font-family: $display; font-weight: 700; font-size: 5.2cqw; line-height: 1.1; text-transform: uppercase; letter-spacing: .08em; color: #f5c542; padding: 1.2cqw 4cqw 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .sc-check { display: flex; align-items: center; gap: .8rem; margin: 1rem 0; font-size: 1.5rem; cursor: pointer; input { width: 1.8rem; height: 1.8rem; accent-color: $accent; } }
+
+/* ---------- logging in with a code confirmed by the Zalo bot ---------- */
+.sc-me { display: inline-flex; align-items: center; gap: .2rem; }
+.sc-me-btn { display: inline-flex; align-items: center; gap: .7rem; padding: .3rem 1.1rem .3rem .3rem; border-radius: 99rem; font-weight: 600; font-size: 1.4rem;
+    box-shadow: inset 0 0 0 .1rem $line; max-width: 18rem;
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover { box-shadow: inset 0 0 0 .1rem $chalk; } }
+.sc-login-dialog { width: min(46rem, 100%); padding-bottom: 2.4rem;
+    h2 { margin-bottom: 1rem; } }
+.sc-login-code { display: flex; flex-direction: column; align-items: center; gap: .2rem; width: 100%; margin: 1.4rem 0; padding: 1.6rem; border-radius: 1.6rem;
+    background: rgba(var(--sc-chalk-rgb), .06); box-shadow: inset 0 0 0 .15rem $line; cursor: pointer;
+    span { font-size: 1.5rem; color: $soft; }
+    b { font-family: $display; font-size: 4.4rem; letter-spacing: .12em; line-height: 1.1; }
+    small { font-size: 1.2rem; color: $soft; }
+    &:hover { box-shadow: inset 0 0 0 .15rem $chalk; } }
+.sc-login-wait { display: flex; align-items: center; gap: .6rem; font-size: 1.45rem; color: $soft; }
+.sc-login-warn { display: flex; gap: .6rem; margin-top: 1.2rem; padding: 1rem 1.2rem; border-radius: 1.2rem; font-size: 1.35rem; line-height: 1.45;
+    background: rgba(var(--sc-danger-rgb), .08); i { font-size: 1.8rem; color: $danger; flex-shrink: 0; } }
+.sc-login-help { margin-top: 1rem; font-size: 1.3rem; }
+.sc-login-who { display: flex; align-items: center; gap: 1.2rem; margin: 1.6rem 0; font-size: 2rem; }
+.sc-login-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.6rem; }
+.sc-login-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: 1rem 0; font-size: 1.4rem; }
+.sc-zalo-login { display: flex; flex-direction: column; align-items: flex-start; gap: .8rem; margin-bottom: 1.6rem;
+    p { font-size: 1.35rem; } }
+.sc-zalo-login-actions { display: flex; flex-wrap: wrap; gap: .8rem; }

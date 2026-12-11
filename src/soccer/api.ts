@@ -1,4 +1,4 @@
-import { HighlightSheet, Member, SoccerState } from './types';
+import { HighlightSheet, Me, Member, SoccerState } from './types';
 
 const ENDPOINT = '/api/soccer';
 
@@ -18,6 +18,11 @@ const MESSAGES: Record<string, string> = {
   invalid_request: 'Dữ liệu không hợp lệ.',
   payload_too_large: 'Dữ liệu quá lớn.',
   storage_error: 'Không kết nối được cơ sở dữ liệu. Thử lại sau.',
+  login_required: 'Đăng nhập để bầu nhé.',
+  login_expired: 'Mã đăng nhập đã hết hạn. Lấy mã mới nhé.',
+  login_pending: 'Bot chưa nhận mã. Nhắn mã vào nhóm Zalo trước nhé.',
+  login_denied: 'Lần đăng nhập này không còn hợp lệ (đã đăng xuất hoặc liên kết Zalo đã đổi). Lấy mã mới nhé.',
+  not_linked: 'Thành viên này chưa liên kết Zalo với bot.',
 };
 
 export class SoccerApiError extends Error {
@@ -65,7 +70,20 @@ async function request<T>(method: string, body?: unknown, pin?: string): Promise
 
 /** writable: anyone can edit members/teams/schedule. fundPin: fund edits are possible with the PIN.
  *  highlights: goals published by goal-tracker, by video entry id. */
-export const fetchState = () => request<{ state: SoccerState; writable: boolean; fundPin: boolean; highlights?: Record<string, HighlightSheet> }>('GET');
+export const fetchState = () => request<{ state: SoccerState; writable: boolean; fundPin: boolean; highlights?: Record<string, HighlightSheet>; login?: boolean; me?: Me | null }>('GET');
+
+/* ---------- logging in with a code confirmed by the Zalo bot (cookies are httpOnly, set by the server) ---------- */
+
+export const startLogin = () => request<{ code: string; expiresAt: number }>('POST', { action: 'login_start' });
+export const loginStatus = () => request<{ status: 'pending' | 'confirmed' | 'expired'; code?: string; expiresAt?: number; member?: Me }>('POST', { action: 'login_status' });
+/** accept=false: "not me", the code is thrown away. */
+export const finishLogin = (accept: boolean) => request<{ me: Me | null }>('POST', { action: 'login_finish', accept });
+export const logout = () => request<{ ok: true }>('POST', { action: 'logout' });
+/** Admin (PIN): approve a member's Zalo link so they can log in, or remove the link (also logs them out). */
+export const setZaloLink = (memberId: string, op: 'approve' | 'unlink', pin: string) =>
+  request<{ member: Member; version: number }>('POST', { action: 'zalo_link', memberId, op }, pin);
+/** Admin (PIN): log a member out on every device. */
+export const logoutMember = (memberId: string, pin: string) => request<{ ok: true }>('POST', { action: 'member_logout', memberId }, pin);
 
 export const verifyPin = (pin: string) => request<{ ok: true }>('POST', { action: 'verify' }, pin);
 
@@ -116,23 +134,14 @@ export async function saveMember(id: string, patch: Partial<Member>, pin = ''): 
   return data as { member: Member; version: number };
 }
 
-/** Anonymous id of this browser, so one person gets one vote per member. */
-export function voterId(): string {
-  try {
-    let id = localStorage.getItem('sc-voter') || '';
-    if (!/^[a-z0-9-]{8,40}$/.test(id)) { id = crypto.randomUUID(); localStorage.setItem('sc-voter', id); }
-    return id;
-  } catch { return 'anon-' + Math.random().toString(36).slice(2, 12); }
-}
-
-/** Votes (on) or un-votes a fun title of one member. */
+/** Votes (on) or un-votes a fun title of one member, as the logged-in member (the server reads the session cookie). */
 export async function voteTitle(id: string, title: string, on: boolean): Promise<{ member: Member; version: number }> {
   let response: Response;
   try {
     response = await fetch('/api/soccer-member', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ id, vote: { title, voter: voterId(), on } }),
+      body: JSON.stringify({ id, vote: { title, on } }),
     });
   } catch {
     throw new SoccerApiError(0, 'network', 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.');

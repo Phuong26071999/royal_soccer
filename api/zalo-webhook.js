@@ -35,6 +35,8 @@ const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pi
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
 const { FALLBACKS } = require('./_lib/zaloSmartReplies');
 const { linkIntent, selfIntro, resolveTarget, linkMember } = require('./_lib/zaloLink');
+const { defaultKv } = require('./_lib/kv');
+const { loginCodeIn, logoutIntent, confirmCode, logoutByBot } = require('./_lib/auth');
 const { paidIntent, confirmIntent, addFundIntent, isAdminSender, recordPaid, confirmPending, addFund, ADMIN_DEFAULT } = require('./_lib/zaloFund');
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -49,6 +51,8 @@ const REPEAT_PHOTO = '/bo-ro.jpg';
 // the same member is teased at most once every 10 minutes
 const NUDGE = { limit: 1, windowSeconds: 10 * 60 };
 const GIF_LIMIT = { limit: 12, windowSeconds: 10 * 60 };
+// login codes one person may send: stops guessing other people's codes
+const LOGIN_CODES = { limit: 5, windowSeconds: 10 * 60 };
 
 /** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
 const lineupIntent = (body) => { const t = normalize(body); return t.includes('doihinh') || t.includes('teammatch'); };
@@ -157,6 +161,35 @@ async function createScheduledMatch(body, message, deps) {
   }
 }
 
+/**
+ * "@Bot đn 123456": confirms a website login code for the sender (see _lib/auth.js); "@Bot đăng xuất" ends their
+ * website sessions. Group chat only, so everyone sees who logged in on which device.
+ */
+async function websiteLogin(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const chatId = str(message.chat && message.chat.id, 100);
+  if (!group || chatId !== group) return 'Mình chỉ nhận mã đăng nhập web trong nhóm chính thôi nha.';
+  const kv = deps.kv !== undefined ? deps.kv : defaultKv();
+  const from = { id: str(message.from && message.from.id, 100) };
+  if (!from.id) return 'Mình chưa đọc được tài khoản Zalo của bạn 🙏';
+  try {
+    const state = await (deps.loadState || loadState)();
+    const code = loginCodeIn(body);
+    if (code) {
+      const limit = await (deps.loginLimit || ((key) => hitLimit('zalo-login', key, LOGIN_CODES)))(from.id);
+      if (!limit.allowed) return 'Bạn nhắn mã nhiều quá rồi, đợi vài phút rồi thử lại nha.';
+      return await confirmCode({ kv, state, code, from, now: deps.now });
+    }
+    const out = await logoutByBot({ kv, state, from, now: deps.now });
+    const save = deps.saveState || (getBackend() ? saveState : null);
+    if (out.state && save) await save({ ...out.state, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    return out.reply;
+  } catch (err) {
+    console.error('[zalo-webhook] website login failed');
+    return 'Mình chưa xử lý được lúc này, bạn thử lại sau nha.';
+  }
+}
+
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
 async function handleEvent(event, deps = {}) {
   const dedupe = deps.dedupe || ((id) => hitLimit('zalo-event', id, DEDUPE));
@@ -190,6 +223,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
 
   // "7 đã đóng quỹ": update the fund's paid list first (questions like "Hùng đóng quỹ chưa" are not matched)
   const { body } = parse(text);
+  if (loginCodeIn(body) || logoutIntent(body)) return { chatId, text: await websiteLogin(body, message, deps) };
   // "img con mèo": one random Unsplash photo for the keyword
   const keyword = imageKeyword(body);
   if (keyword !== null) {

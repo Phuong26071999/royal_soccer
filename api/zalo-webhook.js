@@ -235,6 +235,16 @@ function verifiedMember(state, from) {
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
 /** TEMPORARY, for testing the bot: goals may be reported into the upcoming match before it kicks off. Set to false to accept goals only once a match has started. */
 const GOALS_BEFORE_KICKOFF = true;
+/** True when two words differ by one letter (inserted, dropped or changed): a typo. */
+function oneOff(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 3) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  const rest = (x, y) => x.slice(i + (x.length >= y.length ? 1 : 0)) === y.slice(i + (y.length >= x.length ? 1 : 0));
+  return rest(a, b);
+}
+
 /**
  * "Số 8 ghi bàn do số 10 kiến tạo", "tôi đã ghi bàn", "Duy vừa ghi bàn": { who, assist } where each is { self } | { no } | { name }; null when it is not a goal report.
  * Anything after "ghi bàn" other than an assist ("do số 10 kiến tạo") makes it chatter, not a report.
@@ -242,10 +252,13 @@ const GOALS_BEFORE_KICKOFF = true;
 function goalParts(body) {
   const t = normalize0(body).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
+  const refOf = (r) => { const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  // "tôi kiến tạo cho Duy ghi bàn": the assister first
+  const rev = /^(.+?) (?:kien tao|assist) cho (.+?)(?: (?:(?:da|vua|moi) )*ghi ban)?$/.exec(t);
+  if (rev) { const who = refOf(rev[2].trim()); const assist = refOf(rev[1].trim()); return who && assist ? { who, assist } : null; }
   const m = /^(.*?)\s*\b(?:(?:da|vua|moi) )*ghi ban\b ?(.*)$/.exec(t);
   if (!m) return null;
   const [, subject, rest] = m;
-  const refOf = (r) => { const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
   const who = refOf(subject.trim());
   if (!who) return null;
   let assist = null;
@@ -278,7 +291,15 @@ async function addGoal(body, message, deps) {
     let all;
     if (ref.self) all = [verifiedMember(state, message.from)].filter(Boolean);
     else if (ref.no !== undefined) all = (state.members || []).filter((x) => x.number === ref.no);
-    else all = findMembers(state, ref.name);
+    else {
+      all = findMembers(state, ref.name);
+      // a one-letter typo ("Duyn" for Duy) still finds the player when it picks exactly one of this match's players
+      if (!all.length) {
+        const typed = ref.name.split(' ').filter((w) => w.length >= 3);
+        all = (state.members || []).filter((x) => pool.has(x.id) && typed.some((w) => oneOff(w, normalize0(x.name).split(' ').pop())));
+        if (all.length > 1) all = [];
+      }
+    }
     const mine = all.filter((x) => pool.has(x.id));
     if (mine.length === 1) return { m: mine[0] };
     if (mine.length) return { clash: true };

@@ -372,6 +372,8 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     expect(webhook.goalIntent('số 8 ghi bàn do số 10 kiến tạo')).toBe(true);
     expect(webhook.goalIntent('số 8 ghi bàn')).toBe(true);
     expect(webhook.goalIntent('số 10 đã ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('tôi kiến tạo cho Duy ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('Người j kiến tạo cho số 8')).toBe(true);
     expect(webhook.goalIntent('số 10 vừa ghi bàn do số 8 kiến tạo')).toBe(true);
     expect(webhook.goalIntent('ai ghi bàn nhiều nhất')).toBe(false);
     expect(webhook.goalIntent('số 8 ghi bàn chưa')).toBe(false);
@@ -409,6 +411,12 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
   it('accepts a name instead of a number, and ignores chatter', async () => {
     const named = await run('Người h vừa ghi bàn do Người j kiến tạo');
     expect(named.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', assist: 'j' });
+    const rev = await run('Người j kiến tạo cho Người h ghi bàn');
+    expect(rev.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', assist: 'j' });
+    const duy = { ...live, members: live.members.map((m) => (m.id === 'h' ? { ...m, name: 'Nguyễn Duy' } : m)) };
+    const typo = await run('Duyn mới ghi bàn', duy);
+    expect(typo.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
+    expect((await run('Duxx mới ghi bàn', duy)).saved).toBeNull();
     const chat = await run('Người h ghi bàn đẹp quá trời');
     expect(chat.saved).toBeNull();
     expect(webhook.goalIntent('Người h ghi bàn đẹp quá')).toBe(false);

@@ -233,8 +233,8 @@ function verifiedMember(state, from) {
 }
 
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
-/** TEMPORARY, for testing the bot: goals may be reported into the upcoming match before it kicks off. Set to false to accept goals only once a match has started. */
-const GOALS_BEFORE_KICKOFF = true;
+/** Goals are accepted only once a match has started. Set to true to let the bot take goals before kick-off (for testing). */
+const GOALS_BEFORE_KICKOFF = false;
 /** True when two words differ by one letter (inserted, dropped or changed): a typo. */
 function oneOff(a, b) {
   if (a === b) return true;

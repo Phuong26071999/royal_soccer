@@ -410,7 +410,7 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     expect(stranger.out.text).toContain('Báo bởi Người Lạ');
     expect(stranger.out.text).toContain('19:00 (phút 60)');
     const future = await webhook.handleEvent(evt('@Bot David Truong số 8 ghi bàn'), { loadState: async () => live, saveState: async () => {}, now: '2999-12-09T10:00:00+07:00' });
-    expect(future.text).toContain('Bàn thắng'); // temporary test mode: goals count before kick-off
+    expect(future.text).toContain('Chưa có trận nào đang đá');
     const none = await webhook.handleEvent(evt('@Bot David Truong số 8 ghi bàn'), { loadState: async () => ({ ...live, matches: [] }), saveState: async () => {}, now: during });
     expect(none.text).toContain('Chưa có trận nào đang đá');
   });

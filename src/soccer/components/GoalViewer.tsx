@@ -273,7 +273,7 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
   return (
     <div className={`sc-overlay${full ? ' sc-gv-full-layer' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialog} className={`sc-dialog sc-gv${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-labelledby="sc-gv-title">
-        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <button type="button" className="sc-close sc-gv-close" onClick={onClose}><i className="bx bx-x" aria-hidden="true"></i>Đóng</button>
         <header className="sc-gv-head">
           <div>
             <h2 id="sc-gv-title">Bàn thắng</h2>

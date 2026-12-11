@@ -1247,7 +1247,7 @@ $team-a: $bib;      // top lane
 $team-b: $accent;   // bottom lane
 .sc-vid-goals { align-self: flex-start; }
 .sc-gv { width: min(116rem, 100%); max-height: calc(100dvh - 3rem); overflow-x: hidden; }
-.sc-gv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; padding-right: 7rem;
+.sc-gv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; padding-right: 10rem;
     h2 { font-family: $display; font-weight: 800; font-size: 3rem; line-height: 1; text-transform: uppercase; }
     .sc-muted { margin-top: .3rem; font-size: 1.5rem; } }
 .sc-gv-score { display: flex; align-items: center; gap: 1rem; font-size: 1.5rem; font-weight: 600;
@@ -1292,7 +1292,7 @@ html:has(.sc-gv) { overflow: hidden; }
 .sc-dialog.sc-gv { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column; overflow: hidden;
     padding: max(1.2rem, env(safe-area-inset-top)) max(1.6rem, env(safe-area-inset-right)) max(.8rem, env(safe-area-inset-bottom)) max(1.6rem, env(safe-area-inset-left));
     > * { flex-shrink: 0; }
-    .sc-close { top: max(1rem, env(safe-area-inset-top)); right: max(1.4rem, env(safe-area-inset-right)); width: 5.6rem; height: 5.6rem; font-size: 3.8rem; z-index: 5; color: $text; background: rgba(var(--sc-ink-rgb), .75); box-shadow: inset 0 0 0 .2rem $line; &:hover { background: $accent; color: $accent-ink; } }
+    .sc-close.sc-gv-close { top: max(1rem, env(safe-area-inset-top)); right: max(1.4rem, env(safe-area-inset-right)); z-index: 5; width: auto; height: 4rem; padding: 0 1.6rem 0 1rem; border-radius: 2rem; display: inline-flex; align-items: center; gap: .4rem; font-size: 1.6rem; font-weight: 700; color: $accent-ink; background: $accent; box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .45); i { font-size: 2.4rem; } &:hover { background: $text; color: $bg; } }
     .sc-gv-head { margin-bottom: .8rem; h2 { font-size: 2.2rem; } .sc-muted { display: none; } .sc-gv-score b { font-size: 2.6rem; } }
     .sc-gv-bar { margin: .8rem 0 .2rem; .sc-gv-all { flex: 0 1 auto; margin-left: auto; } }
     .sc-gv-timeline { padding-bottom: .6rem; }
@@ -1317,7 +1317,7 @@ html:has(.sc-gv) { overflow: hidden; }
         &.a .who::before { background: $team-a; } &.b .who::before { background: $team-b; }
         b { font-family: $display; font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; } } }
 @media (max-width: 760px) {
-    .sc-gv-head { padding-right: 6.4rem; }
+    .sc-gv-head { padding-right: 9rem; }
     .sc-gv-bar .sc-gv-all { margin-left: 0; flex: 1 1 100%; }
     .sc-gv-timeline { grid-template-columns: 1fr; grid-template-areas: "a" "track" "b"; row-gap: .4rem; .sc-gv-lane { line-height: 2rem; } }
     .sc-gv-lists { gap: .6rem; max-height: 28dvh; }

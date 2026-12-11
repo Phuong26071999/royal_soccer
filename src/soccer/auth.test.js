@@ -71,7 +71,7 @@ describe('login code', () => {
     const b = browser();
     const out = await auth.startLogin({ kv, req: b.req(), now: NOW });
     expect(out.code).toMatch(/^\d{6}$/);
-    expect(out.cookies[0]).toMatch(/^sc_login=\d{6}\.[\w-]+; Path=\/api; Max-Age=300; HttpOnly; SameSite=Lax; Secure$/);
+    expect(out.cookies[0]).toMatch(/^sc_login=\d{6}\.[\w-]+; Path=\/api; Max-Age=180; HttpOnly; SameSite=Lax; Secure$/);
     b.take(out.cookies);
     expect(await auth.loginStatus({ kv, req: b.req(), state: state() })).toMatchObject({ status: 'pending', code: out.code });
   });
@@ -129,12 +129,12 @@ describe('login code', () => {
     expect(await auth.loginStatus({ kv, req: browser().req(), state: st })).toEqual({ status: 'expired' });
   });
 
-  it('codes expire after 5 minutes', async () => {
+  it('codes expire after 3 minutes', async () => {
     let now = NOW;
     const kv = memoryKv(() => now);
     const b = browser();
     const code = await start(kv, b);
-    now = NOW + 5 * 60 * 1000 + 1;
+    now = NOW + 3 * 60 * 1000 + 1;
     expect(await auth.confirmCode({ kv, state: state(), code, from: { id: 'zk' }, now })).toMatch(/hết hạn/);
     expect(await auth.loginStatus({ kv, req: b.req(), state: state() })).toEqual({ status: 'expired' });
   });

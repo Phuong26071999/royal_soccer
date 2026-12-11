@@ -39,7 +39,7 @@ const MAX_BODY_BYTES = 128 * 1024;
 const REMIND_MATCH_LIMIT = { limit: 1, windowSeconds: 10 * 60 };
 const REMIND_CLIENT_LIMIT = { limit: 10, windowSeconds: 60 * 60 };
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
-// new login codes per client (each one is kept for 5 minutes)
+// new login codes per client (each one is kept for 3 minutes)
 const LOGIN_START_LIMIT = { limit: 10, windowSeconds: 10 * 60 };
 
 const MESSAGES = {

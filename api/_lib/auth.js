@@ -3,7 +3,7 @@
 /**
  * Logging in to the website with a code confirmed by the Zalo bot in the group.
  *
- *  1. The page asks for a code (startLogin): 6 digits, valid 5 minutes, tied to THIS browser by an httpOnly cookie
+ *  1. The page asks for a code (startLogin): 6 digits, valid 3 minutes, tied to THIS browser by an httpOnly cookie
  *     (sc_login = "<code>.<secret>"; only a hash of the secret is stored). Someone who only sees the code cannot use it.
  *  2. The member sends "@Bot đn 123456" in the group (confirmCode): the bot finds the member by the sender's Zalo id
  *     (lk zalo + approved by the admin on the website) and writes it on the code. The reply is public in the group.
@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const { RequestError } = require('./http');
 const { removeVotesBy } = require('./soccerStore');
 
-const CODE_TTL = 5 * 60;
+const CODE_TTL = 3 * 60;
 const SESSION_TTL = 90 * 24 * 60 * 60;
 const LOGIN_COOKIE = 'sc_login';
 const SESSION_COOKIE = 'sc_session';

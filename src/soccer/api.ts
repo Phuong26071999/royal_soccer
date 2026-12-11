@@ -74,8 +74,8 @@ export const fetchState = () => request<{ state: SoccerState; writable: boolean;
 
 /* ---------- logging in with a code confirmed by the Zalo bot (cookies are httpOnly, set by the server) ---------- */
 
-export const startLogin = () => request<{ code: string; expiresAt: number }>('POST', { action: 'login_start' });
-export const loginStatus = () => request<{ status: 'pending' | 'confirmed' | 'expired'; code?: string; expiresAt?: number; member?: Me }>('POST', { action: 'login_status' });
+export const startLogin = () => request<{ code: string; expiresAt: number; expiresIn: number }>('POST', { action: 'login_start' });
+export const loginStatus = () => request<{ status: 'pending' | 'confirmed' | 'expired'; code?: string; expiresAt?: number; expiresIn?: number; member?: Me }>('POST', { action: 'login_status' });
 /** accept=false: "not me", the code is thrown away. */
 export const finishLogin = (accept: boolean) => request<{ me: Me | null }>('POST', { action: 'login_finish', accept });
 export const logout = () => request<{ ok: true }>('POST', { action: 'logout' });

@@ -162,7 +162,7 @@ async function createScheduledMatch(body, message, deps) {
 }
 
 /**
- * "@Bot đn 123456": confirms a website login code for the sender (see _lib/auth.js); "@Bot đăng xuất" ends their
+ * "@Bot login 123456": confirms a website login code for the sender (see _lib/auth.js); "@Bot đăng xuất" ends their
  * website sessions. Group chat only, so everyone sees who logged in on which device.
  */
 async function websiteLogin(body, message, deps) {

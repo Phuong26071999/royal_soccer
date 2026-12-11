@@ -10,7 +10,8 @@ interface Props {
 
 type Step =
   | { kind: 'loading' }
-  | { kind: 'pending'; code: string; expiresAt: number }
+  /** deadline: on THIS device's clock (now + seconds left from the server), so a clock that is off does not matter */
+  | { kind: 'pending'; code: string; deadline: number; total: number }
   | { kind: 'confirmed'; code: string; member: Me }
   | { kind: 'error'; message: string };
 
@@ -18,7 +19,7 @@ const POLL_MS = 2500;
 
 /**
  * Log in with a code: the page shows a 6-digit code (tied to this browser by an httpOnly cookie), the member sends
- * "đn <code>" to the bot in the Zalo group, then confirms "Bạn là X?" here. Closing and reopening keeps the same code.
+ * "login <code>" to the bot in the Zalo group, then confirms "Bạn là X?" here. Closing and reopening keeps the same code.
  */
 const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
   const [step, setStep] = useState<Step>({ kind: 'loading' });
@@ -32,10 +33,10 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
     try {
       // a code this browser already asked for (dialog closed and reopened, or the page reloaded) is kept
       const was = fresh ? null : await loginStatus();
-      if (was && was.status === 'pending' && was.code && was.expiresAt) return alive.current && setStep({ kind: 'pending', code: was.code, expiresAt: was.expiresAt });
+      if (was && was.status === 'pending' && was.code && was.expiresIn) { if (alive.current) { setNow(Date.now()); setStep({ kind: 'pending', code: was.code, deadline: Date.now() + was.expiresIn * 1000, total: was.expiresIn }); } return; }
       if (was && was.status === 'confirmed' && was.code && was.member) return alive.current && setStep({ kind: 'confirmed', code: was.code, member: was.member });
       const out = await startLogin();
-      if (alive.current) setStep({ kind: 'pending', code: out.code, expiresAt: out.expiresAt });
+      if (alive.current) { setNow(Date.now()); setStep({ kind: 'pending', code: out.code, deadline: Date.now() + out.expiresIn * 1000, total: out.expiresIn }); }
     } catch (err) {
       if (alive.current) setStep({ kind: 'error', message: err instanceof Error ? err.message : 'Không lấy được mã.' });
     }
@@ -84,13 +85,14 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
 
   const copy = async (code: string) => {
     try {
-      await navigator.clipboard.writeText(`đn ${code}`);
+      await navigator.clipboard.writeText(`login ${code}`);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch { /* the code is on screen anyway */ }
   };
 
-  const left = step.kind === 'pending' ? Math.max(0, Math.ceil((step.expiresAt - now) / 1000)) : 0;
+  const left = step.kind === 'pending' ? Math.max(0, Math.ceil((step.deadline - now) / 1000)) : 0;
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 
   return (
     <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -98,33 +100,39 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <h2 id="sc-login-title">Đăng nhập</h2>
 
-        {step.kind === 'loading' && <p className="sc-muted"><i className="bx bx-loader-alt bx-spin" aria-hidden="true"></i> Đang lấy mã…</p>}
+        {step.kind === 'loading' && (
+          <p className="sc-login-status"><i className="bx bx-loader-alt bx-spin" aria-hidden="true"></i><span>Đang lấy mã…</span></p>
+        )}
 
         {step.kind === 'pending' && (
           <>
-            <p className="sc-muted">Vào <b>nhóm Zalo</b> của đội, tag bot rồi nhắn:</p>
+            <p className="sc-login-lead">Vào <b>nhóm Zalo</b> của đội, tag bot rồi nhắn mã này:</p>
             <button type="button" className="sc-login-code" onClick={() => copy(step.code)} aria-label={`Mã đăng nhập ${step.code}, bấm để chép`}>
-              <span>đn</span> <b>{step.code.slice(0, 3)} {step.code.slice(3)}</b>
-              <small>{copied ? 'Đã chép' : 'Bấm để chép'}</small>
+              <span className="sc-login-code-text"><span>login</span><b>{step.code.slice(0, 3)} {step.code.slice(3)}</b></span>
+              <span className={`sc-login-copy${copied ? ' done' : ''}`}>
+                <i className={`bx ${copied ? 'bx-check' : 'bx-copy'}`} aria-hidden="true"></i>{copied ? 'Đã chép' : 'Chép'}
+              </span>
             </button>
-            <p className="sc-login-wait" aria-live="polite">
-              <i className="bx bx-loader-alt bx-spin" aria-hidden="true"></i> Đang chờ bot xác nhận… còn {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-            </p>
-            <p className="sc-login-warn"><i className="bx bx-shield-quarter" aria-hidden="true"></i> Chỉ nhắn mã đang hiện trên máy <b>của bạn</b>. Không nhắn mã hộ người khác: họ sẽ vào web bằng tên bạn.</p>
-            <p className="sc-muted sc-login-help">Chưa liên kết Zalo? Nhắn bot “lk zalo &lt;tên hoặc số áo&gt;” rồi nhờ admin duyệt.</p>
+            <div className="sc-login-wait" aria-live="polite">
+              <span><i className="bx bx-loader-alt bx-spin" aria-hidden="true"></i> Đang chờ bot xác nhận</span>
+              <span className={`sc-login-clock${left <= 30 ? ' low' : ''}`}>{clock}</span>
+            </div>
+            <div className="sc-login-bar" aria-hidden="true"><span style={{ width: `${step.total ? (left / step.total) * 100 : 0}%` }}></span></div>
           </>
         )}
 
         {step.kind === 'confirmed' && (
           <>
-            <p className="sc-muted">Bot đã nhận mã. Đây có phải bạn không?</p>
+            <p className="sc-login-lead">Bot đã nhận mã. Đây có phải bạn không?</p>
             <div className="sc-login-who">
-              <Avatar member={step.member} size={56} />
-              <b>{step.member.name}</b>
-              {step.member.number !== null && <span className="sc-chip">Số {step.member.number}</span>}
+              <Avatar member={step.member} size={64} />
+              <div>
+                <b>{step.member.name}</b>
+                {step.member.number !== null && <span>Áo số {step.member.number}</span>}
+              </div>
             </div>
             <div className="sc-login-actions">
-              <button type="button" className="sc-btn" disabled={busy} onClick={() => finish(true)}>Đúng, là tôi</button>
+              <button type="button" className="sc-btn" disabled={busy} onClick={() => finish(true)}><i className="bx bx-check" aria-hidden="true"></i>Đúng, là tôi</button>
               <button type="button" className="sc-btn ghost" disabled={busy} onClick={() => finish(false)}>Không phải tôi</button>
             </div>
           </>
@@ -132,9 +140,9 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
 
         {step.kind === 'error' && (
           <>
-            <small className="sc-error" role="alert">{step.message}</small>
+            <p className="sc-login-status error" role="alert"><i className="bx bx-error-circle" aria-hidden="true"></i><span>{step.message}</span></p>
             <div className="sc-login-actions">
-              <button type="button" className="sc-btn" onClick={() => begin(true)}>Lấy mã mới</button>
+              <button type="button" className="sc-btn" onClick={() => begin(true)}><i className="bx bx-refresh" aria-hidden="true"></i>Lấy mã mới</button>
             </div>
           </>
         )}

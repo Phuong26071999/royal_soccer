@@ -11,7 +11,7 @@
  * PUT  { version, state }   -> 200 { state } (saved), 409 { state } if someone saved first
  *
  * Logging in with a code confirmed by the Zalo bot (see _lib/auth.js); GET also answers { me, login }:
- * POST { action: "login_start" }          -> 200 { code, expiresAt } + sc_login cookie (this browser only)
+ * POST { action: "login_start" }          -> 200 { code, expiresAt, expiresIn } + sc_login cookie (this browser only)
  * POST { action: "login_status" }         -> 200 { status: pending|confirmed|expired, member? }
  * POST { action: "login_finish", accept } -> 200 { me } + sc_session cookie (accept=false throws the code away)
  * POST { action: "logout" }               -> 200 { ok }
@@ -39,7 +39,7 @@ const MAX_BODY_BYTES = 128 * 1024;
 const REMIND_MATCH_LIMIT = { limit: 1, windowSeconds: 10 * 60 };
 const REMIND_CLIENT_LIMIT = { limit: 10, windowSeconds: 60 * 60 };
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
-// new login codes per client (each one is kept for 3 minutes)
+// new login codes per client (each one is kept for 2 minutes)
 const LOGIN_START_LIMIT = { limit: 10, windowSeconds: 10 * 60 };
 
 const MESSAGES = {
@@ -92,7 +92,7 @@ const LOGIN_ACTIONS = {
     const client = await hitLimit('soccer-login', getClientIp(req), LOGIN_START_LIMIT);
     if (!client.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: client.retryAfter });
     const out = await auth.startLogin({ kv: defaultKv(), req });
-    return send(res, 200, { code: out.code, expiresAt: out.expiresAt }, { 'Set-Cookie': out.cookies });
+    return send(res, 200, { code: out.code, expiresAt: out.expiresAt, expiresIn: out.expiresIn }, { 'Set-Cookie': out.cookies });
   },
   async login_status(req, res) {
     return send(res, 200, await auth.loginStatus({ kv: defaultKv(), req, state: await loadState() }));

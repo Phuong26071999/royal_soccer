@@ -3,9 +3,9 @@
 /**
  * Logging in to the website with a code confirmed by the Zalo bot in the group.
  *
- *  1. The page asks for a code (startLogin): 6 digits, valid 3 minutes, tied to THIS browser by an httpOnly cookie
+ *  1. The page asks for a code (startLogin): 6 digits, valid 2 minutes, tied to THIS browser by an httpOnly cookie
  *     (sc_login = "<code>.<secret>"; only a hash of the secret is stored). Someone who only sees the code cannot use it.
- *  2. The member sends "@Bot đn 123456" in the group (confirmCode): the bot finds the member by the sender's Zalo id
+ *  2. The member sends "@Bot login 123456" in the group (confirmCode): the bot finds the member by the sender's Zalo id
  *     (lk zalo + approved by the admin on the website) and writes it on the code. The reply is public in the group.
  *  3. The page sees the code confirmed (loginStatus), shows "Bạn là X?", and on yes (finishLogin) gets a session
  *     cookie (sc_session, 90 days; only its hash is stored).
@@ -20,7 +20,7 @@ const crypto = require('crypto');
 const { RequestError } = require('./http');
 const { removeVotesBy } = require('./soccerStore');
 
-const CODE_TTL = 3 * 60;
+const CODE_TTL = 2 * 60;
 const SESSION_TTL = 90 * 24 * 60 * 60;
 const LOGIN_COOKIE = 'sc_login';
 const SESSION_COOKIE = 'sc_session';
@@ -88,7 +88,7 @@ async function startLogin({ kv, req, now = Date.now() }) {
   for (let i = 0; i < 8; i += 1) {
     const code = randomCode();
     if (await kv.set(loginKey(code), record, CODE_TTL, { nx: true })) {
-      return { code, expiresAt: now + CODE_TTL * 1000, cookies: [cookie(req, LOGIN_COOKIE, `${code}.${token}`, CODE_TTL)] };
+      return { code, expiresAt: now + CODE_TTL * 1000, expiresIn: CODE_TTL, cookies: [cookie(req, LOGIN_COOKIE, `${code}.${token}`, CODE_TTL)] };
     }
   }
   throw new RequestError(503, 'storage_error');
@@ -103,11 +103,12 @@ async function readLogin(kv, req) {
   return { code: m[1], record };
 }
 
-async function loginStatus({ kv, req, state }) {
+/** expiresIn: seconds left (the page counts down from it, so a wrong clock on the phone does not matter). */
+async function loginStatus({ kv, req, state, now = Date.now() }) {
   const login = await readLogin(kv, req);
   if (!login) return { status: 'expired' };
   const { code, record } = login;
-  if (!record.memberId) return { status: 'pending', code, expiresAt: record.at + CODE_TTL * 1000 };
+  if (!record.memberId) return { status: 'pending', code, expiresAt: record.at + CODE_TTL * 1000, expiresIn: Math.max(0, Math.ceil((record.at + CODE_TTL * 1000 - now) / 1000)) };
   const member = (state.members || []).find((m) => m.id === record.memberId);
   if (!member) return { status: 'expired' };
   return { status: 'confirmed', code, member: publicMember(member) };
@@ -167,7 +168,7 @@ async function revokeMember(kv, memberId, now = Date.now()) {
 
 const plain = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** "đn 123456", "đăng nhập 123 456", "login 123456" -> "123456"; anything else -> null. */
+/** "login 123456" (also "đn 123456", "đăng nhập 123 456") -> "123456"; anything else -> null. */
 function loginCodeIn(body) {
   const m = /^(dn|dang nhap|login|ma dang nhap)\s*(\d{3})\s?(\d{3})$/.exec(plain(body));
   return m ? m[2] + m[3] : null;

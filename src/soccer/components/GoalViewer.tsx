@@ -296,9 +296,6 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
         </div>
 
         <div className="sc-gv-bar">
-          <button type="button" className="sc-gv-play" onClick={toggle} disabled={!ready} aria-label={playing ? 'Tạm dừng' : 'Phát'}>
-            <i className={`bx ${playing ? 'bx-pause' : 'bx-play'}`} aria-hidden="true"></i>
-          </button>
           <span className="sc-gv-clock">{fmt(t)} / {fmt(duration)}</span>
           <button type="button" className="sc-gv-full-btn" onClick={toggleFull} aria-label={full ? 'Thu nhỏ' : 'Phóng to'} title={full ? 'Thu nhỏ' : 'Phóng to'}>
             <i className={`bx ${full ? 'bx-exit-fullscreen' : 'bx-fullscreen'}`} aria-hidden="true"></i>
@@ -310,7 +307,9 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
         </div>
 
         <div className="sc-gv-timeline">
-          <span className="sc-gv-lane a">{teams.A}</span>
+          <button type="button" className="sc-gv-play" onClick={toggle} disabled={!ready} aria-label={playing ? 'Tạm dừng' : 'Phát'}>
+            <i className={`bx ${playing ? 'bx-pause' : 'bx-play'}`} aria-hidden="true"></i>
+          </button>
           <div className="sc-gv-track" onClick={seekTimeline}>
             {goals.map((g, i) => (
               <button key={g.n} type="button" className={`sc-gv-dot ${g.team === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`}
@@ -319,7 +318,6 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
             ))}
             <span className="sc-gv-head-line" style={{ left: pct(t) }} aria-hidden="true" />
           </div>
-          <span className="sc-gv-lane b">{teams.B}</span>
         </div>
 
         <div className="sc-gv-lists">

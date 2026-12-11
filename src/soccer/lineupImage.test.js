@@ -256,3 +256,17 @@ describe('random teams give each team one keeper', () => {
     }
   });
 });
+
+describe('questions about the lineup ignore finished matches', () => {
+  const { placeAnswer, teamAnswer, matchupAnswer } = require('../../api/_lib/zaloMatchup');
+  const past = { members, matches: [state.matches[0]] };
+  it('placeAnswer / teamAnswer / matchupAnswer: only past matches -> no upcoming match', () => {
+    expect(placeAnswer(past, 'Người b vào đội nào hợp lí hơn')).toContain('sắp tới');
+    expect(teamAnswer(past, 'đội 1 gồm ai')).toContain('sắp tới');
+    expect(matchupAnswer(past, 'soi kèo')).toContain('sắp tới');
+  });
+  it('still answers for an upcoming match', () => {
+    expect(placeAnswer(state, 'Người b vào đội nào hợp lí hơn', Date.now())).toContain('Người b');
+  });
+});
+

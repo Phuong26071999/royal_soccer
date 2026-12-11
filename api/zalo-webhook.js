@@ -24,7 +24,7 @@ const { sendText, sendPhoto } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
-const { pickMatch, upcomingMatch, randomTeams, whenText } = require('./_lib/lineupImage');
+const { upcomingMatch, nextLinedUp, randomTeams, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
@@ -225,8 +225,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "show đội hình": send the picture of both teams of the next match
   if (lineupIntent(body)) {
     const state = await (deps.loadState || loadState)();
-    const match = pickMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
-    if (!match) return { chatId, text: 'Chưa có trận nào được chia đội. Vào tab "Chia đội" trên website chia rồi lưu vào trận nha.' };
+    const match = nextLinedUp(state, deps.now ? new Date(deps.now).getTime() : Date.now());
+    if (!match) return { chatId, text: 'Chưa có trận sắp tới nào được chia đội. Vào tab "Chia đội" trên website chia rồi lưu vào trận nha.' };
     return { chatId, text: `Đội hình ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`, photo: `/api/lineup?m=${encodeURIComponent(match.id)}` };
   }
 
@@ -241,7 +241,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     const st = await (deps.loadState || loadState)();
     const at = deps.now ? new Date(deps.now).getTime() : Date.now();
     const text = teamAnswer(st, body, at);
-    const m = pickMatch(st, at);
+    const m = nextLinedUp(st, at);
     return m && /\bdoi (1|2|mot|hai)\b/.test(norm(body)) ? { chatId, text: '', photo: `/api/lineup?m=${encodeURIComponent(m.id)}&t=${/\bdoi (1|mot)\b/.test(norm(body)) ? 1 : 2}`, fallback: text } : { chatId, text };
   }
   if (placeIntent(body)) return { chatId, text: placeAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };

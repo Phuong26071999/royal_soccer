@@ -146,6 +146,12 @@ function pickMatch(state, now = Date.now(), matchId) {
   return [...withTeams].sort((a, b) => at(b) - at(a))[0] || null;
 }
 
+/** The nearest unfinished match that already has teams (never a past one); null when none. */
+function nextLinedUp(state, now = Date.now()) {
+  const withTeams = { ...state, matches: (state.matches || []).filter((m) => Array.isArray(m.teams) && m.teams.length === 2 && m.teams.some((t) => t.length)) };
+  return upcomingMatch(withTeams, now);
+}
+
 /** The nearest match that has not finished yet (started less than 3 hours ago, or later), with or without teams; null when none. */
 function upcomingMatch(state, now = Date.now()) {
   const at = (m) => new Date(`${m.date}+07:00`).getTime();
@@ -216,4 +222,4 @@ function lineupOf(state, match) {
 /** One of the built-in backgrounds, picked at random (the bot's ranking / member / matchup pictures). */
 const randomBackground = (rand = Math.random) => loadBackground(BG_KEYS[Math.floor(rand() * BG_KEYS.length)]);
 
-module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, upcomingMatch, randomTeams, lastSTeams, lineupOf, whenText, TEAM_SIZE };
+module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, upcomingMatch, nextLinedUp, randomTeams, lastSTeams, lineupOf, whenText, TEAM_SIZE };

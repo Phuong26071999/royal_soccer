@@ -6,7 +6,7 @@
  */
 
 const { norm, careerOf, findMembers } = require('./zaloData');
-const { pickMatch, whenText } = require('./lineupImage');
+const { nextLinedUp, whenText } = require('./lineupImage');
 const { pitchResult } = require('./pitchImage');
 
 /** Asks to rate / compare the two teams or to name who will shine. */
@@ -27,7 +27,7 @@ function mentioned(body, rows) {
 
 /** The numbers behind the report: { match, teams: [{ name, rows, power, star, goals }], gap, hot, named, verdict, tease } or null without a lined-up match. */
 function matchupData(state, body = '', now = Date.now(), whoIds = null) {
-  const match = pickMatch(state, now);
+  const match = nextLinedUp(state, now);
   if (!match) return null;
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const teams = match.teams.map((ids, i) => {
@@ -48,7 +48,7 @@ function matchupData(state, body = '', now = Date.now(), whoIds = null) {
 
 function matchupAnswer(state, body, now = Date.now()) {
   const d = matchupData(state, body, now);
-  if (!d) return 'Chưa có trận nào được chia đội nên mình chưa đánh giá được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
+  if (!d) return 'Chưa có trận sắp tới nào được chia đội nên mình chưa đánh giá được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
   const [a, b] = d.teams;
   const line = (t) => `• ${t.name}: ${t.rows.length} người, trình độ TB ${t.power.toFixed(1)}/5 (${powerLabel(t.power)}), tổng ${t.goals} bàn sự nghiệp${t.star ? `. Ngôi sao: ${t.star.m.name}${t.star.c.goals ? ` (${t.star.c.goals} bàn, ${t.star.c.assists} kiến tạo)` : ''}` : ''}`;
   return [
@@ -74,8 +74,8 @@ const placeIntent = (body) => {
 };
 
 function placeAnswer(state, body, now = Date.now()) {
-  const match = pickMatch(state, now);
-  if (!match) return 'Chưa có trận nào được chia đội nên mình chưa gợi ý được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
+  const match = nextLinedUp(state, now);
+  if (!match) return 'Chưa có trận sắp tới nào được chia đội nên mình chưa gợi ý được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
   const input = norm(body);
   const num = /\bso (\d{1,3})\b/.exec(input);
   // "David số 30": the shirt number tells apart members with the same name
@@ -147,8 +147,8 @@ Ngửa ${heads} - Sấp ${tails}
 const teamIntent = (body) => /\bdoi (\d+|mot|hai|ba) (la doi nao|la ai|gom ai|gom nhung ai|co ai|co nhung ai|la nhung ai)\b/.test(norm(body));
 
 function teamAnswer(state, body, now = Date.now()) {
-  const match = pickMatch(state, now);
-  if (!match) return 'Chưa có trận nào được chia đội nên mình chưa trả lời được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
+  const match = nextLinedUp(state, now);
+  if (!match) return 'Chưa có trận sắp tới nào được chia đội nên mình chưa trả lời được 🙏 Vào tab “Chia đội” chia rồi lưu vào trận nha.';
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const names = (ids) => ids.map((id) => byId.get(id)).filter(Boolean).map((m) => m.name);
   const w = /\bdoi (\d+|mot|hai|ba)\b/.exec(norm(body))[1];

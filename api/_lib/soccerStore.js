@@ -441,7 +441,7 @@ async function loadAvatar(memberId, env = process.env) {
 // Time on video k = match time + videos[k].offset. The videos themselves stay on YouTube.
 const HIGHLIGHTS_KEY = 'soccer:highlights';
 const HIGHLIGHTS_FILE = path.join(path.dirname(LOCAL_FILE), 'highlights.json');
-const SHEET_LIMITS = { videos: 4, goals: 100, clip: 300, duration: 6 * 3600 };
+const SHEET_LIMITS = { videos: 4, goals: 100, clip: 300, duration: 6 * 3600, note: 5000 };
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /** The YouTube video id of a link, or ''. */
@@ -457,6 +457,15 @@ function youtubeIdOf(link) {
   return YT_ID.test(found) ? found : '';
 }
 
+/** Multi-line text (line breaks kept, other control characters dropped); '' when missing. */
+function noteText(v, max, field) {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v !== 'string') fail(`${field} must be a string`);
+  const s = v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, '').trim();
+  if (s.length > max) fail(`${field} is too long`);
+  return s;
+}
+
 function num(v, min, max, field) {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) fail(`${field} must be a number between ${min} and ${max}`);
   return Math.round(v * 10) / 10;
@@ -470,10 +479,13 @@ function parseSheet(input) {
   if (!Array.isArray(input.videos) || !input.videos.length || input.videos.length > SHEET_LIMITS.videos) fail('sheet.videos is invalid');
   const videos = input.videos.map((v, k) => {
     if (!isObj(v) || typeof v.youtubeId !== 'string' || !YT_ID.test(v.youtubeId)) fail(`sheet.videos[${k}].youtubeId is invalid`);
+    // Goal timestamps in this video's own time, ready to post on YouTube (description or comment).
+    const note = noteText(v.youtubeNote, SHEET_LIMITS.note, `sheet.videos[${k}].youtubeNote`);
     return {
       youtubeId: v.youtubeId,
       offset: num(v.offset, -SHEET_LIMITS.duration, SHEET_LIMITS.duration, `sheet.videos[${k}].offset`),
       duration: num(v.duration, 1, SHEET_LIMITS.duration, `sheet.videos[${k}].duration`),
+      ...(note ? { youtubeNote: note } : {}),
     };
   });
   if (new Set(videos.map((v) => v.youtubeId)).size !== videos.length) fail('sheet.videos has duplicates');

@@ -72,6 +72,9 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
   const [all, setAll] = useState(false);
   const [muted, setMuted] = useState(false);
   const [out, setOut] = useState<boolean[]>(videos.map(() => false));
+  // Full screen: the browser's own where it can (desktop, Android), else the viewer just fills the window (iPhone).
+  const [full, setFull] = useState(false);
+  const dialog = useRef<HTMLDivElement>(null);
 
   const angleTime = useCallback((k: number, at: number) => at + videos[k].offset, [videos]);
   const covers = useCallback((k: number, at: number) => {
@@ -204,10 +207,32 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
   }, [ready, videos, goals, covers, angleTime, playGoal, pause, stopAll]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // Escape leaves the window-filling mode first; the browser's own full screen handles Escape itself.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (full && !document.fullscreenElement) setFull(false);
+      else if (!document.fullscreenElement) onClose();
+    };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, full]);
+
+  useEffect(() => {
+    const onChange = () => setFull(document.fullscreenElement === dialog.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, []);
+
+  const toggleFull = () => {
+    const el = dialog.current;
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (full) { setFull(false); return; }
+    if (el && el.requestFullscreen) el.requestFullscreen().catch(() => setFull(true));
+    else setFull(true);
+  };
 
   const toggle = () => {
     if (!ready) return;
@@ -243,8 +268,8 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
   };
 
   return (
-    <div className="sc-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sc-dialog sc-gv" role="dialog" aria-modal="true" aria-labelledby="sc-gv-title">
+    <div className={`sc-overlay${full ? ' sc-gv-full-layer' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={dialog} className={`sc-dialog sc-gv${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-labelledby="sc-gv-title">
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <header className="sc-gv-head">
           <div>
@@ -272,6 +297,9 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
             <i className={`bx ${playing ? 'bx-pause' : 'bx-play'}`} aria-hidden="true"></i>
           </button>
           <span className="sc-gv-clock">{fmt(t)} / {fmt(duration)}</span>
+          <button type="button" className="sc-gv-full-btn" onClick={toggleFull} aria-label={full ? 'Thu nhỏ' : 'Phóng to'} title={full ? 'Thu nhỏ' : 'Phóng to'}>
+            <i className={`bx ${full ? 'bx-exit-fullscreen' : 'bx-fullscreen'}`} aria-hidden="true"></i>
+          </button>
           {muted && <button type="button" className="sc-btn ghost small" onClick={unmute}><i className="bx bx-volume-full" aria-hidden="true"></i>Bật tiếng</button>}
           <button type="button" className="sc-btn small sc-gv-all" onClick={watchAll} disabled={!ready || !goals.length}>
             <i className={`bx ${all ? 'bx-stop' : 'bx-play-circle'}`} aria-hidden="true"></i>{all ? 'Dừng xem tất cả' : 'Xem tất cả bàn thắng'}

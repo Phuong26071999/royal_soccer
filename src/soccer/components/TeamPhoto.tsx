@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 
+import { SeasonalHeroAccent, useSeasonalHeadline, useSeasonalSubtitle } from './SeasonalDecorations';
+
 const SRC = `${process.env.PUBLIC_URL || ''}/team-photo.jpg`;
 
 /** Group photo banner above the top scorers; tap to see the whole photo. */
 const TeamPhoto = ({ count }: { count: number }) => {
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState(false);
+  const headline = useSeasonalHeadline('Giấc Mơ Sân Cỏ');
+  const subtitle = useSeasonalSubtitle();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -27,8 +31,10 @@ const TeamPhoto = ({ count }: { count: number }) => {
         <span className="sc-team-photo-shade" aria-hidden="true"></span>
         <span className="sc-team-photo-caption">
           <span className="sc-team-photo-tag"><i className="bx bx-group" aria-hidden="true"></i>{count} thành viên</span>
-          <b>Giấc Mơ Sân Cỏ</b>
+          <b>{headline}</b>
+          {subtitle && <span className="sc-team-photo-sub">{subtitle}</span>}
         </span>
+        <SeasonalHeroAccent />
         <span className="sc-team-photo-zoom" aria-hidden="true"><i className="bx bx-expand-alt"></i></span>
       </button>
       {open && (

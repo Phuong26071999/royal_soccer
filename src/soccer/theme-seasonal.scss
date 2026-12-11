@@ -1,0 +1,190 @@
+/* Seasonal themes: "Giáng Sinh Sân Cỏ" (christmas) and "Xuân Trên Sân Cỏ" (tet).
+   Same mechanism as the other themes: tokens on :root[data-sc-theme="<id>"], plus a few touches.
+   Ornaments are SVGs from /public/seasonal, drawn only by pseudo-elements or aria-hidden elements with pointer-events none. */
+
+/* ============================================================================
+   Giáng Sinh Sân Cỏ: navy night, stadium green, Christmas red, warm gold, snow white
+   ============================================================================ */
+:root[data-sc-theme="christmas"] {
+    --sc-bg: #081e2d; --sc-bg-rgb: 8, 30, 45; --sc-surface: #0a3a33; --sc-surface-rgb: 10, 58, 51; --sc-surface-2: #0e4a40; --sc-surface-lo: #082f2a;
+    --sc-text: #f4fbfd; --sc-soft: #d2e8e8;
+    --sc-accent: #f8ce72; --sc-accent-rgb: 248, 206, 114; --sc-accent-hi: #ffe09b; --sc-accent-ink: #2a1c00;
+    --sc-chalk-rgb: 218, 247, 240; --sc-ink-rgb: 3, 14, 22; --sc-ink: #030e16;
+    --sc-warn: #f8ce72; --sc-warn-rgb: 248, 206, 114; --sc-danger: #ff7480; --sc-danger-rgb: 255, 116, 128;
+    --sc-stripe-a: #093f36; --sc-stripe-b: #0c4a40; --sc-pitch: #1c8a5a; --sc-mint: #8fe8cf; --sc-hero: #093f36;
+    color-scheme: dark;
+}
+:root[data-sc-theme="christmas"] body { background: #081e2d; }
+:root[data-sc-theme="christmas"] .sc-page {
+    position: relative; isolation: isolate;
+    background:
+        radial-gradient(50rem 24rem at 15% -6%, rgba(255, 255, 255, .09), transparent 70%),
+        radial-gradient(50rem 24rem at 85% -6%, rgba(255, 255, 255, .07), transparent 70%),
+        linear-gradient(180deg, #081e2d 0%, #0a2a35 55%, #093f36 100%);
+}
+/* photo background (snowy floodlit stadium) under a dark veil so text stays readable */
+:root[data-sc-theme="christmas"] .sc-page::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8, 30, 45, .4) 0%, rgba(8, 30, 45, .62) 100%), var(--sea-bg-christmas) center bottom / cover no-repeat;
+}
+/* snowy pitch edge at the bottom of the screen */
+:root[data-sc-theme="christmas"] .sc-page::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 9rem; z-index: -1; pointer-events: none;
+    background: radial-gradient(60% 100% at 50% 130%, rgba(244, 251, 253, .22), transparent 70%), linear-gradient(0deg, rgba(28, 138, 90, .22), transparent);
+}
+/* header: gold hairline, snow cap along the top edge */
+:root[data-sc-theme="christmas"] .sc-header { background: rgba(8, 30, 45, .92); border-bottom: 0; box-shadow: 0 .1rem 0 rgba(248, 206, 114, .55), 0 .8rem 2.4rem rgba(0, 0, 0, .35); }
+:root[data-sc-theme="christmas"] .sc-header::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: .6rem; pointer-events: none;
+    background: radial-gradient(.5rem .5rem at 50% .1rem, #f4fbfd 98%, transparent) 0 0 / 2.4rem .6rem repeat-x, linear-gradient(#f4fbfd, #f4fbfd) 0 0 / 100% .2rem no-repeat;
+    opacity: .8;
+}
+/* Santa hat on the logo ball */
+:root[data-sc-theme="christmas"] .sc-title { position: relative; }
+:root[data-sc-theme="christmas"] .sc-title::before {
+    content: ""; position: absolute; left: -.5rem; top: .2rem; width: 2.8rem; height: 2.8rem; pointer-events: none;
+    background: var(--sea-santa-hat) center / contain no-repeat; transform: rotate(-14deg); z-index: 2;
+}
+:root[data-sc-theme="christmas"] .sc-tabs button.on { color: var(--sc-accent-hi); }
+
+/* cards, panels and dialogs: deep green, mint hairline at 20%, gold on hover */
+:root[data-sc-theme="christmas"] .sc-panel,
+:root[data-sc-theme="christmas"] .sc-stat,
+:root[data-sc-theme="christmas"] .sc-match,
+:root[data-sc-theme="christmas"] .sc-dialog { background: rgba(10, 58, 51, .94); box-shadow: inset 0 0 0 .1rem rgba(143, 232, 207, .2), 0 1rem 2.4rem rgba(0, 0, 0, .3); transition: box-shadow .2s; }
+:root[data-sc-theme="christmas"] .sc-panel:hover,
+:root[data-sc-theme="christmas"] .sc-stat:hover,
+:root[data-sc-theme="christmas"] .sc-match:hover { box-shadow: inset 0 0 0 .1rem rgba(248, 206, 114, .6), 0 1rem 2.4rem rgba(0, 0, 0, .3); }
+:root[data-sc-theme="christmas"] .sc-stat.highlight { background: linear-gradient(135deg, #d72f3d, #a31f2e); color: #fff; box-shadow: 0 .6rem 2rem rgba(215, 47, 61, .3); small, span, b { color: #fff; } }
+:root[data-sc-theme="christmas"] .sc-month { background: linear-gradient(170deg, #0e4a40 0%, #0a3a33 62%); box-shadow: inset 0 0 0 .1rem rgba(143, 232, 207, .25); }
+:root[data-sc-theme="christmas"] .sc-overlay { background: rgba(3, 14, 22, .75); }
+:root[data-sc-theme="christmas"] .sc-section-title::before { content: ""; display: inline-block; vertical-align: -.1em; width: 1em; height: 1em; margin-right: .5rem; background: var(--sea-snowflake) center / contain no-repeat; }
+:root[data-sc-theme="christmas"] ::selection { background: var(--sc-accent); color: #2a1c00; }
+
+/* ============================================================================
+   Xuân Trên Sân Cỏ: oxblood, ruby red, premium gold, cream, leaf green
+   ============================================================================ */
+:root[data-sc-theme="tet"] {
+    --sc-bg: #3d0d13; --sc-bg-rgb: 61, 13, 19; --sc-surface: #501319; --sc-surface-rgb: 80, 19, 25; --sc-surface-2: #5f1a22; --sc-surface-lo: #430f15;
+    --sc-text: #f7eddc; --sc-soft: #e6d0b8;
+    --sc-accent: #e6c176; --sc-accent-rgb: 230, 193, 118; --sc-accent-hi: #f1d79d; --sc-accent-ink: #3a0a00;
+    --sc-chalk-rgb: 255, 232, 196; --sc-ink-rgb: 30, 3, 6; --sc-ink: #1e0306;
+    --sc-warn: #e6c176; --sc-warn-rgb: 230, 193, 118; --sc-danger: #ff9a8f; --sc-danger-rgb: 255, 154, 143;
+    --sc-stripe-a: #4a1118; --sc-stripe-b: #55161e; --sc-pitch: #356745; --sc-mint: #a6d8a8; --sc-hero: #7a1218;
+    color-scheme: dark;
+}
+:root[data-sc-theme="tet"] body { background: #490c13; }
+:root[data-sc-theme="tet"] .sc-page {
+    position: relative; isolation: isolate;
+    background:
+        radial-gradient(54rem 26rem at 50% -8%, rgba(230, 193, 118, .08), transparent 70%),
+        linear-gradient(180deg, #3d0d13 0%, #4a1118 60%, #330a0f 100%);
+}
+/* red paper-cut background with plum-blossom branches and lanterns, under a light veil */
+:root[data-sc-theme="tet"] .sc-page::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(40, 6, 10, .38) 0%, rgba(40, 6, 10, .62) 100%), var(--sea-bg-tet) center / cover no-repeat;
+}
+:root[data-sc-theme="tet"] .sc-page::after {
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 9rem; z-index: -1; pointer-events: none;
+    background: linear-gradient(0deg, rgba(53, 103, 69, .4), transparent);
+}
+/* header: burgundy, gold edge, a blossom branch in each lower corner (clear of the logo and the switch) */
+:root[data-sc-theme="tet"] .sc-header { background: rgba(61, 13, 19, .94); border-bottom: 0; box-shadow: 0 .1rem 0 rgba(230, 193, 118, .5), 0 .8rem 2.4rem rgba(0, 0, 0, .35); }
+:root[data-sc-theme="tet"] .sc-header::before,
+:root[data-sc-theme="tet"] .sc-header::after {
+    content: ""; position: absolute; bottom: -3.2rem; width: 4.6rem; height: 4.6rem; pointer-events: none; z-index: 1;
+    background: var(--sea-hoa-mai) center / contain no-repeat; opacity: .95;
+}
+:root[data-sc-theme="tet"] .sc-header::before { left: .2rem; }
+:root[data-sc-theme="tet"] .sc-header::after { right: .2rem; background-image: var(--sea-hoa-dao); transform: scaleX(-1); }
+:root[data-sc-theme="tet"] .sc-tabs button.on { color: var(--sc-accent-hi); }
+
+/* cards: ruby with a thin gold edge */
+:root[data-sc-theme="tet"] .sc-panel,
+:root[data-sc-theme="tet"] .sc-stat,
+:root[data-sc-theme="tet"] .sc-match,
+:root[data-sc-theme="tet"] .sc-dialog { background: rgba(80, 19, 25, .95); box-shadow: inset 0 0 0 .1rem rgba(230, 193, 118, .25), 0 1rem 2.4rem rgba(0, 0, 0, .3); transition: box-shadow .2s; }
+:root[data-sc-theme="tet"] .sc-panel:hover,
+:root[data-sc-theme="tet"] .sc-stat:hover,
+:root[data-sc-theme="tet"] .sc-match:hover { box-shadow: inset 0 0 0 .1rem rgba(230, 193, 118, .6), 0 1rem 2.4rem rgba(0, 0, 0, .3); }
+:root[data-sc-theme="tet"] .sc-stat.highlight { background: linear-gradient(135deg, #e6c176, #c99a4a); box-shadow: 0 .6rem 2rem rgba(0, 0, 0, .25); }
+:root[data-sc-theme="tet"] .sc-month { background: linear-gradient(170deg, #5f1a22 0%, #501319 62%); box-shadow: inset 0 0 0 .1rem rgba(230, 193, 118, .3); }
+:root[data-sc-theme="tet"] .sc-overlay { background: rgba(30, 3, 6, .78); }
+:root[data-sc-theme="tet"] .sc-section-title::before { content: ""; display: inline-block; vertical-align: -.1em; width: 1em; height: 1em; margin-right: .5rem; background: var(--sea-hoa-mai) center / contain no-repeat; }
+:root[data-sc-theme="tet"] ::selection { background: var(--sc-accent); color: #3a0a00; }
+
+/* ---------- hero (team photo banner): tinted shade, subtitle, ornaments ---------- */
+:root[data-sc-theme="christmas"] .sc-team-photo-shade { background: linear-gradient(0deg, rgba(8, 30, 45, .88) 4%, rgba(8, 30, 45, .25) 55%, transparent), radial-gradient(60% 80% at 50% 120%, rgba(244, 251, 253, .22), transparent 65%); }
+:root[data-sc-theme="tet"] .sc-team-photo-shade { background: linear-gradient(0deg, rgba(10, 6, 6, .82) 4%, rgba(10, 6, 6, .2) 55%, transparent); }
+:root[data-sc-theme="christmas"] .sc-team-photo, :root[data-sc-theme="tet"] .sc-team-photo { box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .55); }
+:root[data-sc-theme="christmas"] .sc-team-photo-caption > b, :root[data-sc-theme="tet"] .sc-team-photo-caption > b { color: var(--sc-accent-hi); text-shadow: 0 .2rem 1.2rem rgba(0, 0, 0, .6); }
+.sc-team-photo-sub { font-size: 1.4rem; color: var(--sc-text); text-shadow: 0 .1rem .8rem rgba(0, 0, 0, .8); max-width: 100%; }
+
+.sc-season-hero { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.sc-hero-ball { position: absolute; right: 8rem; bottom: .8rem; width: 8rem; height: 8rem; filter: drop-shadow(0 .4rem .8rem rgba(0, 0, 0, .5)); }
+.sc-hero-lantern { position: absolute; top: -.4rem; width: 4.4rem; height: auto; transform-origin: 50% 0; animation: sc-sway 5s ease-in-out infinite; filter: drop-shadow(0 .4rem .6rem rgba(0, 0, 0, .35)); }
+.sc-hero-lantern.l1 { right: 9rem; }
+.sc-hero-lantern.l2 { right: 3rem; width: 3.4rem; animation-delay: -2.3s; animation-duration: 6s; }
+@keyframes sc-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+
+/* ---------- falling snow / blossom: few particles, transform + opacity only ---------- */
+.sc-season-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.sc-fall { position: absolute; top: -3rem; left: var(--x); width: var(--s); height: var(--s); background: center / contain no-repeat; opacity: 0; will-change: transform; animation: sc-fall var(--d) linear var(--delay) infinite; }
+.sc-fall-snow { background-image: var(--sea-snowflake); }
+.sc-fall-mai { background-image: var(--sea-hoa-mai); }
+.sc-fall-dao { background-image: var(--sea-hoa-dao); }
+@keyframes sc-fall {
+    0% { transform: translate3d(0, 0, 0) rotate(0); opacity: 0; }
+    8% { opacity: .85; }
+    90% { opacity: .7; }
+    100% { transform: translate3d(var(--sway), 108vh, 0) rotate(240deg); opacity: 0; }
+}
+@media (max-width: 760px) {
+    .sc-fall-snow:nth-child(n + 7) { display: none; }   /* 6 snowflakes on phones, 14 on desktop */
+    .sc-fall-mai:nth-child(n + 5), .sc-fall-dao:nth-child(n + 5) { display: none; }   /* 4 blossoms on phones, 10 on desktop */
+    .sc-hero-ball { right: 1rem; bottom: .6rem; width: 5.4rem; height: 5.4rem; }
+    .sc-hero-lantern.l1 { right: 5.6rem; width: 3.4rem; } .sc-hero-lantern.l2 { right: 1.6rem; width: 2.6rem; }
+    :root[data-sc-theme="christmas"] .sc-title::before { left: -.4rem; width: 2.4rem; height: 2.4rem; }
+    :root[data-sc-theme="tet"] .sc-header::before, :root[data-sc-theme="tet"] .sc-header::after { width: 3.4rem; height: 3.4rem; bottom: -2.4rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sc-season-fx { display: none; }
+    .sc-hero-lantern { animation: none; }
+}
+
+/* Giáng Sinh: holly + gold corner frames replace the default gold corner brackets on the team photo */
+:root[data-sc-theme="christmas"] .sc-team-photo { box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, .35); }
+:root[data-sc-theme="christmas"] .sc-team-photo::before,
+:root[data-sc-theme="christmas"] .sc-team-photo::after { display: none; }
+.sc-hero-frame { position: absolute; height: 54%; width: auto; aspect-ratio: 1; max-width: 60%; object-fit: contain; filter: drop-shadow(0 .2rem .6rem rgba(0, 0, 0, .35)); }
+.sc-hero-frame.tl { left: 0; top: 0; object-position: left top; }
+.sc-hero-frame.br { right: 0; bottom: 0; object-position: right bottom; }
+/* Giáng Sinh: the corner frame sits bottom-right, so the zoom button moves to the top-right corner */
+:root[data-sc-theme="christmas"] .sc-team-photo .sc-team-photo-zoom { top: 2.2rem; bottom: auto; right: 2.4rem; }
+
+/* Blocks that are see-through in the base styles (add-member form, reset note, empty states) get a solid surface so they
+   stand out from the photo backgrounds */
+:root[data-sc-theme="christmas"] .sc-inline-form,
+:root[data-sc-theme="christmas"] .sc-reset-base,
+:root[data-sc-theme="christmas"] .sc-empty,
+:root[data-sc-theme="christmas"] .sc-zone-empty { background: rgba(8, 40, 38, .94); border-style: solid; border-color: rgba(143, 232, 207, .3); color: var(--sc-text); }
+:root[data-sc-theme="tet"] .sc-inline-form,
+:root[data-sc-theme="tet"] .sc-reset-base,
+:root[data-sc-theme="tet"] .sc-empty,
+:root[data-sc-theme="tet"] .sc-zone-empty { background: rgba(78, 12, 20, .94); border-style: solid; border-color: rgba(255, 211, 108, .35); color: var(--sc-text); }
+:root[data-sc-theme="christmas"] .sc-inline-form, :root[data-sc-theme="tet"] .sc-inline-form { padding: 1.4rem 1.6rem; border-width: .1rem; border-radius: var(--sc-radius); }
+:root[data-sc-theme="christmas"] .sc-inline-form input, :root[data-sc-theme="tet"] .sc-inline-form input { background: rgba(0, 0, 0, .3); }
+
+/* Text fields: a solid, slightly lighter field with a clear border (the base style is see-through and sinks into the photo) */
+:root[data-sc-theme="christmas"] .sc-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) { background: rgba(5, 32, 34, .96); border-color: rgba(143, 232, 207, .4); }
+:root[data-sc-theme="tet"] .sc-page :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) { background: rgba(60, 8, 15, .96); border-color: rgba(255, 211, 108, .45); }
+:root[data-sc-theme="christmas"] .sc-page :is(input, select, textarea):focus { border-color: var(--sc-accent); box-shadow: 0 0 0 .2rem rgba(248, 206, 114, .3); }
+:root[data-sc-theme="tet"] .sc-page :is(input, select, textarea):focus { border-color: var(--sc-accent); box-shadow: 0 0 0 .2rem rgba(255, 211, 108, .3); }
+
+/* Text that sits straight on the photo backgrounds (page headings, captions, field labels, notes): soft dark halo for legibility */
+:root[data-sc-theme="christmas"] .sc-main :is(.sc-h2, h2, h3, .sc-muted, .sc-fee-note, .sc-vid-day-head, label > span, .sc-section-title),
+:root[data-sc-theme="tet"] .sc-main :is(.sc-h2, h2, h3, .sc-muted, .sc-fee-note, .sc-vid-day-head, label > span, .sc-section-title) { text-shadow: 0 .1rem .3rem rgba(0, 0, 0, .85), 0 0 1rem rgba(0, 0, 0, .6); }
+:root[data-sc-theme="christmas"] .sc-main .sc-panel :is(h2, h3, .sc-muted),
+:root[data-sc-theme="tet"] .sc-main .sc-panel :is(h2, h3, .sc-muted) { text-shadow: none; }

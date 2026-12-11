@@ -30,7 +30,7 @@ interface Props {
 /** Fun titles everyone can vote for, no typing needed. */
 const PRESET_TITLES = [
   // vui vẻ, châm biếm
-  'cá nhân', 'vua tốc độ', 'thú đẻo', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
+  'cá nhân', 'vua tốc độ', 'đi bộ dưỡng sinh', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
   'thánh sút lên trời', 'chân gỗ quốc dân', 'ngã nghề nghiệp', 'luật sư cãi trọng tài', 'bình luận viên', 'đến muộn về sớm',
   'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy', 'vua bước 1', 'tiền đạo phòng ngự', 'nghệ sĩ nhân dân', 'cơn lốc đường bench', 'tiền đạo tàng hình', 'cục nam châm', 'đóng gạch cực mạnh', 'gprs',
   // khen thật lòng

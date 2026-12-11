@@ -256,6 +256,56 @@ const StatsPanel = ({ match, state, onUpdate }: { match: Match; state: SoccerSta
   );
 };
 
+/** Goals reported through the Zalo bot, oldest first: clock time, match minute, who scored/assisted and who sent the report. */
+const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state: SoccerState; isAdmin: boolean; onUpdate: (m: Match) => void }) => {
+  const all = match.goalLog || [];
+  const log = all.filter((e) => state.members.some((m) => m.id === e.scorer));
+
+  /** Deleting a report also takes back what it added: the goal, the assist and one point of the scorer's team score. */
+  const remove = (e: NonNullable<Match['goalLog']>[number]) => {
+    const stats = { ...(match.stats || {}) };
+    const take = (id: string | undefined, key: 'g' | 'a') => {
+      if (!id || !stats[id]) return;
+      const next = { ...stats[id], [key]: Math.max(0, stats[id][key] - 1) };
+      if (next.g || next.a) stats[id] = next; else delete stats[id];
+    };
+    take(e.scorer, 'g');
+    take(e.assist, 'a');
+    const goalLog = all.filter((x) => x !== e);
+    const team = match.teams.findIndex((ids) => ids.includes(e.scorer));
+    const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
+    let score = match.score;
+    if (team >= 0 && was) { const v = [Number(was[1]), Number(was[2])]; v[team] = Math.max(0, v[team] - 1); score = `${v[0]}-${v[1]}`; }
+    const { stats: _s, goalLog: _g, ...rest } = match;
+    onUpdate({ ...rest, ...(score ? { score } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(goalLog.length ? { goalLog } : {}) });
+  };
+  if (!log.length) return null;
+  const byId = new Map(state.members.map((m) => [m.id, m]));
+  const kickoff = new Date(`${match.date}+07:00`).getTime();
+  const clock = (at: string) => new Date(at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  return (
+    <details className="sc-attend sc-goallog">
+      <summary><i className="bx bx-time-five" aria-hidden="true"></i> Diễn biến bàn thắng <span className="sc-attend-sum">{log.length} lần báo</span></summary>
+      <div className="sc-attend-body">
+        <ol className="sc-goallog-list">
+          {log.map((e, i) => {
+            const minute = Math.max(0, Math.round((new Date(e.at).getTime() - kickoff) / 60000));
+            const scorer = byId.get(e.scorer);
+            const assist = e.assist ? byId.get(e.assist) : undefined;
+            return (
+              <li key={`${e.at}-${i}`}>
+                <time dateTime={e.at}>{clock(e.at)}<small>phút {minute}</small></time>
+                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name}</b>{assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
+                <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </details>
+  );
+};
+
 /** "Ghi thành tích": add goals and assists for every player of the match. */
 const StatsDialog = ({ match, state, onUpdate, onClose }: { match: Match; state: SoccerState; onUpdate: (m: Match) => void; onClose: () => void }) => {
   React.useEffect(() => {
@@ -392,6 +442,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
         </div>
       )}
       <StatsPanel match={match} state={state} onUpdate={onUpdate} />
+      <GoalLogPanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (
         <div className="sc-match-actions">

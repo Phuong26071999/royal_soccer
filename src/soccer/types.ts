@@ -187,7 +187,8 @@ export interface VideoItem {
 export interface HighlightSheet {
   version: 1;
   publishedAt: string;
-  videos: { youtubeId: string; offset: number; duration: number }[];
+  /** youtubeNote: this video's goal timestamps as text, ready to post on YouTube (description or comment). */
+  videos: { youtubeId: string; offset: number; duration: number; youtubeNote?: string }[];
   duration: number;
   teams: { A: string; B: string };
   score: { A: number; B: number };

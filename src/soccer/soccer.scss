@@ -1281,6 +1281,25 @@ button.sc-gv-play { width: 4.6rem; height: 4.6rem; flex-shrink: 0; border-radius
     &.b::after { bottom: auto; top: calc(100% + .8rem); }
     &:hover::after, &:focus-visible::after { opacity: 1; } }
 .sc-gv-head-line { position: absolute; top: 0; bottom: 0; width: .2rem; translate: -50% 0; background: $text; border-radius: 1rem; pointer-events: none; }
+/* full screen ("Phóng to"): the viewer fills the screen, the videos take all the room the bar and timeline leave;
+   side by side when the screen is wide, one above the other when it is tall */
+button.sc-gv-full-btn { width: 4.2rem; height: 4.2rem; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 2.4rem; color: $text; box-shadow: inset 0 0 0 .15rem $line;
+    &:hover { box-shadow: inset 0 0 0 .15rem $chalk; } }
+.sc-overlay.sc-gv-full-layer { padding: 0; }
+html:has(.sc-gv.full) { overflow: hidden; }
+.sc-dialog.sc-gv.full { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column; overflow: hidden;
+    padding: max(1.2rem, env(safe-area-inset-top)) max(1.6rem, env(safe-area-inset-right)) max(.8rem, env(safe-area-inset-bottom)) max(1.6rem, env(safe-area-inset-left));
+    > * { flex-shrink: 0; }
+    .sc-close { top: max(1rem, env(safe-area-inset-top)); }
+    .sc-gv-head { margin-bottom: .8rem; h2 { font-size: 2.2rem; } .sc-muted { display: none; } .sc-gv-score b { font-size: 2.6rem; } }
+    .sc-gv-list { display: none; }
+    .sc-gv-bar { margin: .8rem 0 .2rem; .sc-gv-all { flex: 0 1 auto; margin-left: auto; } }
+    .sc-gv-players { flex: 1 1 auto; min-height: 0; container-type: size; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: .8rem; }
+    .sc-gv-player { flex: none; aspect-ratio: 16 / 9; width: min(100cqw, calc(100cqh * 16 / 9)); }
+    .sc-gv-players.n2 .sc-gv-player { width: min(calc((100cqw - .8rem) / 2), calc(100cqh * 16 / 9)); } }
+@media (orientation: portrait) {
+    .sc-dialog.sc-gv.full .sc-gv-players.n2 { flex-direction: column;
+        .sc-gv-player { width: min(100cqw, calc((100cqh - .8rem) / 2 * 16 / 9)); } } }
 /* desktop: videos + timeline stay pinned, only the goal list scrolls */
 @media (min-width: 761px) {
     .sc-gv { display: flex; flex-direction: column; overflow-y: hidden; padding-bottom: 0; }

@@ -342,11 +342,11 @@ const FundTab = ({
 
       {isAdmin ? (
         <form className="sc-fee sc-fee-bar" onSubmit={(e) => { e.preventDefault(); if (feeDraft >= 0) onSetFee(feeDraft); }}>
-          <label htmlFor="sc-fee-main">Tiền quỹ mỗi tháng</label>
+          <label htmlFor="sc-fee-main">Tiền quỹ tối thiểu mỗi lượt</label>
           <div><MoneyInput id="sc-fee-main" value={feeDraft} onChange={setFeeDraft} placeholder="100.000" /><button className="sc-btn small" type="submit">Lưu</button></div>
         </form>
       ) : (
-        <p className="sc-muted sc-fee-note">Tiền quỹ: <b>{formatMoney(state.fundFee)}</b>/người/tháng. Bấm vào một thành viên để xem lịch sử đóng quỹ.</p>
+        <p className="sc-muted sc-fee-note">Tiền quỹ: tối thiểu <b>{formatMoney(state.fundFee)}</b> mỗi lượt 1 người. Bấm vào một thành viên để xem lịch sử đóng quỹ.</p>
       )}
 
       {list.length ? (

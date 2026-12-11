@@ -270,3 +270,17 @@ describe('questions about the lineup ignore finished matches', () => {
   });
 });
 
+describe('random lineup uses the attendance list', () => {
+  it('a match with attendees but no teams still gets a random lineup of exactly those people', async () => {
+    const env = process.env;
+    const att = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const st = { members, matches: [{ id: 'att', date: '2999-12-18T18:00', location: 'Sports Club', teams: [], attendees: att }] };
+    const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random thử đội hình' } };
+    const out = await webhook.handleEvent(evt, { loadState: async () => st, now: '2999-12-01T00:00:00Z' });
+    process.env = env;
+    expect(out.photo).toMatch(/^\/api\/lineup\?m=att&x=/);
+    const ids = decodeURIComponent(out.photo.split('&x=')[1]).split('|').flatMap((t) => t.split(','));
+    expect(ids.sort()).toEqual(att);
+  });
+});
+

@@ -12,7 +12,8 @@ async function handler(req, res) {
     const params = new URL(req.url, 'http://x').searchParams;
     const id = params.get('m') || undefined;
     const state = await loadState();
-    const match = pickMatch(state, Date.now(), id);
+    // ?x= (random lineup) works for a match that has no saved teams yet
+    const match = params.get('x') && id ? (state.matches || []).find((m) => m.id === id) : pickMatch(state, Date.now(), id);
     if (!match) return send(res, 404, { error: { code: 'not_found' } });
     // ?bg= previews another background; otherwise the style saved on the site, else one picked per match
     const wanted = params.get('bg');

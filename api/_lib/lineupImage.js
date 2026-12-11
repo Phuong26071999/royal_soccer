@@ -164,7 +164,8 @@ function upcomingMatch(state, now = Date.now()) {
  */
 function randomTeams(state, match, rand = Math.random) {
   const tier = new Map((state.members || []).map((m) => [m.id, m.tier]));
-  const ids = [...new Set((match.teams || []).flat())].filter((id) => tier.has(id));
+  // who plays: the match's attendance (Điểm danh) when it has one, else whoever is already placed in its teams
+  const ids = [...new Set(match.attendees && match.attendees.length ? match.attendees : (match.teams || []).flat())].filter((id) => tier.has(id));
   if (!ids.length) return null;
   // S players who were teammates in the latest match before this one are kept apart when possible: best of 200 tries
   const together = lastSTeams(state, match);

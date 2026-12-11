@@ -217,7 +217,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     if (!match) return { chatId, text: 'Hiện chưa có trận sắp tới nào nên mình chưa random đội hình được. Tạo lịch trận trước rồi nhắn lại nha 📅' };
     const when = [whenText(match.date), match.location].filter(Boolean).join(' · ');
     const teams = randomTeams(state, match, deps.rand);
-    if (!teams) return { chatId, text: `Trận ${when} chưa có ai trong đội hình để random. Vào tab "Chia đội" trên website xếp người vào trận rồi nhắn lại nha.` };
+    if (!teams) return { chatId, text: `Trận ${when} chưa có ai tham gia để random. Điểm danh người đá ở thẻ trận trên website rồi nhắn lại nha.` };
     const text = `Đội hình random cho trận ${when} (chưa lưu, chốt trên website nha)`;
     return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&x=${teams.map((t) => t.join(',')).join('|')}`, fallback: text };
   }

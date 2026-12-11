@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SoccerApiError, fetchState, saveMember, saveState, sendFundReminder, verifyPin, voteTitle } from "./api";
-import { Expense, HighlightSheet, Member, SoccerState } from "./types";
+import { SoccerApiError, fetchState, logout, logoutMember, saveMember, saveState, sendFundReminder, setZaloLink, verifyPin, voteTitle } from "./api";
+import LoginDialog from "./components/LoginDialog";
+import { Expense, HighlightSheet, Me, Member, SoccerState } from "./types";
+import Avatar from "./components/Avatar";
 import { randomId, vnMonthOf } from "./utils";
 import MembersTab from "./components/MembersTab";
 import MemberDetail from "./components/MemberDetail";
@@ -51,6 +53,10 @@ const SoccerPage = () => {
   const [splitFocus, setSplitFocus] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [pinOpen, setPinOpen] = useState(false);
+  // logged-in member (session cookie set by the server); login: logging in is possible on this deployment
+  const [me, setMe] = useState<Me | null>(null);
+  const [loginOn, setLoginOn] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
   const [toast, setToast] = useState<{
     text: string;
     kind: "ok" | "error";
@@ -91,6 +97,8 @@ const SoccerPage = () => {
       setHighlights(res.highlights || {});
       setWritable(res.writable);
       setFundPin(res.fundPin);
+      setLoginOn(Boolean(res.login));
+      setMe(res.me || null);
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : "Không tải được dữ liệu.",
@@ -117,6 +125,8 @@ const SoccerPage = () => {
         const res = await fetchState();
         const sheets = res.highlights || {};
         setHighlights((was) => (JSON.stringify(was) === JSON.stringify(sheets) ? was : sheets));
+        // logged out elsewhere ("@Bot đăng xuất", admin): the page follows
+        setMe((was) => (JSON.stringify(was) === JSON.stringify(res.me || null) ? was : res.me || null));
         if (res.state.version !== versionRef.current && !savingRef.current && !dirtyRef.current && !memberBusyRef.current) applyServerState(res.state);
       } catch { /* try again next time */ }
     };
@@ -238,8 +248,53 @@ const SoccerPage = () => {
     });
   };
 
+  /** A member changed by the server (vote, Zalo link approval) replaces the local one. */
+  const mergeSavedMember = (saved: { member: Member; version: number }) => {
+    versionRef.current = saved.version;
+    const now = dataRef.current;
+    if (now) {
+      const merged = { ...now, version: saved.version, members: now.members.map((m) => (m.id === saved.member.id ? saved.member : m)) };
+      dataRef.current = merged;
+      setData(merged);
+    }
+  };
+
+  /** Admin (PIN): approve a member's Zalo link (so they can log in) or remove it. */
+  const changeZaloLink = async (memberId: string, op: "approve" | "unlink") => {
+    try {
+      mergeSavedMember(await setZaloLink(memberId, op, pin));
+      notify(op === "approve" ? "Đã duyệt liên kết Zalo." : "Đã gỡ liên kết Zalo và đăng xuất thành viên.");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không cập nhật được.", "error");
+    }
+  };
+
+  const logoutEverywhere = async (memberId: string) => {
+    try {
+      await logoutMember(memberId, pin);
+      notify("Đã đăng xuất thành viên trên mọi máy.");
+      if (me && me.id === memberId) setMe(null);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không đăng xuất được.", "error");
+    }
+  };
+
+  const signOut = async () => {
+    try {
+      await logout();
+      setMe(null);
+      notify("Đã đăng xuất.");
+    } catch (err) {
+      notify(err instanceof Error ? err.message : "Không đăng xuất được.", "error");
+    }
+  };
+
   /** Votes (or takes back a vote) for a fun title of one member; the saved member replaces the local one. */
   const voteMemberTitle = async (memberId: string, title: string, on: boolean) => {
+    if (!me) {
+      setLoginOpen(true);
+      return;
+    }
     try {
       const saved = await voteTitle(memberId, title, on);
       versionRef.current = saved.version;
@@ -250,6 +305,8 @@ const SoccerPage = () => {
         setData(merged);
       }
     } catch (err) {
+      // the session ended (logged out elsewhere): ask to log in again
+      if (err instanceof SoccerApiError && err.code === "login_required") { setMe(null); setLoginOpen(true); }
       notify(err instanceof Error ? err.message : "Không bầu được.", "error");
     }
   };
@@ -380,6 +437,16 @@ const SoccerPage = () => {
               </span>
             )}
             {!writable && <span className="sc-chip">Chế độ xem</span>}
+            {loginOn && (me ? (
+              <span className="sc-me">
+                <button type="button" className="sc-me-btn" onClick={() => setOpenId(me.id)} title="Hồ sơ của tôi">
+                  <Avatar member={me} size={28} /><span>{me.name}</span>
+                </button>
+                <button type="button" className="sc-icon-btn" onClick={signOut} aria-label="Đăng xuất" title="Đăng xuất"><i className="bx bx-log-out" aria-hidden="true"></i></button>
+              </span>
+            ) : (
+              <button type="button" className="sc-btn small ghost" onClick={() => setLoginOpen(true)}><i className="bx bx-log-in" aria-hidden="true"></i>Đăng nhập</button>
+            ))}
             <ThemeSwitch theme={theme} onChange={setTheme} />
           </div>
         </div>
@@ -523,9 +590,25 @@ const SoccerPage = () => {
           fundUnlocked={fundUnlocked}
           onChange={updateMember}
           onVoteTitle={voteMemberTitle}
+          me={me}
+          loginOn={loginOn}
+          onLogin={() => setLoginOpen(true)}
+          onZaloLink={changeZaloLink}
+          onLogoutMember={logoutEverywhere}
           onAddDeposit={(memberId, amount) => addDeposit(memberId, amount)}
           onRemove={removeMember}
           onClose={() => setOpenId(null)}
+        />
+      )}
+
+      {loginOpen && (
+        <LoginDialog
+          onClose={() => setLoginOpen(false)}
+          onLoggedIn={(who) => {
+            setMe(who);
+            setLoginOpen(false);
+            notify(`Chào ${who.name}! Bạn đã đăng nhập.`);
+          }}
         />
       )}
 

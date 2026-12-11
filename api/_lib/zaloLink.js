@@ -52,14 +52,22 @@ function linkMember(state, body, { senderName = '', senderId = '', admin = false
   if (mine.length && mine[0].id !== target.id && !admin) {
     return { reply: `Tên Zalo “${who}” đã liên kết với ${mine[0].name} rồi. Muốn đổi thì nhờ admin sửa trên website nha 🙏`, state: null };
   }
-  if ((target.zaloId || target.zaloName) && !isMe(target) && !admin) {
+  // a member already tied to another Zalo id stays theirs even if someone copies their display name
+  if (((target.zaloId || target.zaloName) && !isMe(target) || (target.zaloId && id && target.zaloId !== id)) && !admin) {
     return { reply: `${target.name} đã liên kết với tên Zalo khác rồi. Nếu nhầm thì nhờ admin sửa trong hồ sơ thành viên nha 🙏`, state: null };
   }
   if (isMe(target) && flat(target.zaloName || '') === flat(who) && (!id || target.zaloId === id)) {
     return { reply: `Bạn đã liên kết với ${target.name} từ trước rồi 👍`, state: null };
   }
-  const next = { ...state, members: members.map((m) => (m.id === target.id ? { ...m, zaloName: who, ...(id ? { zaloId: id } : {}) } : m)) };
-  return { reply: `✅ Đã liên kết tên Zalo “${who}” với ${target.name}${target.number != null ? ` (số ${target.number})` : ''}. Giờ bạn nói “tôi đã đóng quỹ” là mình biết là ai 😉`, state: next };
+  // a new Zalo account on the member needs the admin's approval again before it can log in to the website
+  const relinked = (id || target.zaloId) !== target.zaloId;
+  const next = { ...state, members: members.map((m) => {
+    if (m.id !== target.id) return m;
+    const { zaloVerified, ...rest } = m;
+    return { ...rest, zaloName: who, ...(id ? { zaloId: id } : {}), ...(zaloVerified && !relinked ? { zaloVerified } : {}) };
+  }) };
+  const approve = id && !(target.zaloVerified && !relinked) ? ' Muốn đăng nhập web thì nhờ admin duyệt liên kết trên web nha.' : '';
+  return { reply: `✅ Đã liên kết tên Zalo “${who}” với ${target.name}${target.number != null ? ` (số ${target.number})` : ''}. Giờ bạn nói “tôi đã đóng quỹ” là mình biết là ai 😉${approve}`, state: next };
 }
 
 module.exports = { linkIntent, selfIntro, resolveTarget, linkMember };

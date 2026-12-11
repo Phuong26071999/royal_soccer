@@ -403,7 +403,7 @@ describe('title votes', () => {
     expect(m.titles).toEqual([]);
   });
   it('rejects bad voters and titles', () => {
-    expect(() => applyTitleVote(base, { title: 'ok title', voter: 'x', on: true })).toThrow();
+    expect(() => applyTitleVote(base, { title: 'ok title', voter: 'Bad Voter!', on: true })).toThrow();
     expect(() => applyTitleVote(base, { title: 'a', voter: A, on: true })).toThrow();
   });
 });

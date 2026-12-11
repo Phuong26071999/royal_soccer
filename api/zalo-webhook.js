@@ -199,6 +199,8 @@ function verifiedMember(state, from) {
 }
 
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
+/** TEMPORARY, for testing the bot: goals may be reported into the upcoming match before it kicks off. Set to false to accept goals only once a match has started. */
+const GOALS_BEFORE_KICKOFF = true;
 const goalIntent = (body) => { const t = normalize0(body); return /\b(?:so \d{1,3}|toi) (?:da |vua |moi )*ghi ban\b/.test(t) && !/\b(ai|chua|may|bao nhieu)\b/.test(t) && !/\?/.test(t); };
 
 async function addGoal(body, message, deps) {
@@ -214,7 +216,7 @@ async function addGoal(body, message, deps) {
   const now = deps.now ? new Date(deps.now).getTime() : Date.now();
   const state = await (deps.loadState || loadState)();
   const match = upcomingMatch(state, now);
-  if (!match || new Date(`${match.date}+07:00`).getTime() > now) return { text: 'Chưa có trận nào đang đá nên mình chưa ghi bàn được ⚽' };
+  if (!match || (!GOALS_BEFORE_KICKOFF && new Date(`${match.date}+07:00`).getTime() > now)) return { text: 'Chưa có trận nào đang đá nên mình chưa ghi bàn được ⚽' };
   // only people playing this match can score or assist
   const pool = new Set(playersOf(state, match));
   if (!pool.size) return { text: 'Trận này chưa có danh sách tham gia nên mình chưa ghi bàn được. Điểm danh người đá trên website nha ✅' };

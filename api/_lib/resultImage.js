@@ -21,8 +21,10 @@ function potm(m, y) {
 
 /** teams: [{ name, logo }], score: [a, b] | null, scorers: [{ name, team, g, a }], mvp: { name, team } | null. */
 function buildResultSvg({ when = '', place = '', teams, score = null, scorers = [], mvp = null, background = null, goal = null }) {
+  // goal poster of a match without teams: no score to show, so it shows the scorer's goals and a centred list
+  const solo = !!goal && !score;
   const win = score && score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1) : -1;
-  const per = [1, 2].map((n) => scorers.filter((r) => r.team === n).slice(0, 10));
+  const per = solo ? [scorers.slice(0, 10), []] : [1, 2].map((n) => scorers.filter((r) => r.team === n).slice(0, 10));
   const rows = Math.max(per[0].length, per[1].length);
   const digits = score ? Math.max(String(score[0]).length, String(score[1]).length) : 1;
   const size = digits > 1 ? 330 : 420;
@@ -34,6 +36,7 @@ function buildResultSvg({ when = '', place = '', teams, score = null, scorers = 
   const color = (i) => (win === i ? '#c6f432' : '#fff');
 
   // one list per team, one ball per goal (up to 4, then one ball and "×n"), the name hugging the centre line
+  const soloList = () => per[0].map((r, k) => `<text x="540" y="${listY + k * rowH}" text-anchor="middle" font-size="38" fill="${goal && goal.id === r.id ? '#c6f432' : '#fff'}" letter-spacing="1">${esc(clip(r.name, 16).toUpperCase())}  ·  ${r.g} BÀN${r.a ? `  ·  ${r.a} KT` : ''}</text>`).join('');
   const list = (i) => per[i].map((r, k) => {
     const y = listY + k * rowH;
     const left = i === 0;
@@ -66,20 +69,20 @@ function buildResultSvg({ when = '', place = '', teams, score = null, scorers = 
   ${background ? `<image href="${background.href}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><rect width="${W}" height="${H}" fill="#000" fill-opacity="${Math.min(background.dim, 0.35)}"/>` : ''}
   <rect width="${W}" height="260" fill="url(#top)"/>
   <rect x="0" y="${listY - 330}" width="${W}" height="${H - listY + 330}" fill="url(#fade)"/>
-    <text x="495" y="${baseY}" text-anchor="end" font-size="${size}" fill="${color(0)}" letter-spacing="-6">${score ? score[0] : '-'}</text>
+    ${solo ? `<text x="540" y="${baseY + 50}" text-anchor="middle" font-size="${size}" fill="#c6f432">${goal.count || 1}</text><text x="540" y="${baseY + 140}" text-anchor="middle" font-size="46" fill="rgba(255,255,255,.85)" letter-spacing="8">BÀN TRONG TRẬN</text>` : `<text x="495" y="${baseY}" text-anchor="end" font-size="${size}" fill="${color(0)}" letter-spacing="-6">${score ? score[0] : '-'}</text>
   <text x="585" y="${baseY}" text-anchor="start" font-size="${size}" fill="${color(1)}" letter-spacing="-6">${score ? score[1] : '-'}</text>
-  <text x="540" y="${Math.round(baseY - size * 0.35 + 16)}" text-anchor="middle" font-size="48" fill="rgba(255,255,255,.85)" letter-spacing="2">VS</text>
+  <text x="540" y="${Math.round(baseY - size * 0.35 + 16)}" text-anchor="middle" font-size="48" fill="rgba(255,255,255,.85)" letter-spacing="2">VS</text>`}
   <circle cx="540" cy="62" r="40" fill="rgba(255,255,255,.95)"/>
   ${LOGO ? `<image href="${LOGO}" x="505" y="27" width="70" height="70" clip-path="url(#lg)"/>` : ''}
   <text x="540" y="156" text-anchor="middle" font-size="52" fill="#fff" letter-spacing="10">${goal ? 'GOAL!' : 'FULL TIME'}</text>
   <rect x="500" y="172" width="80" height="6" fill="#c6f432"/>
   ${goal ? `<text x="540" y="222" text-anchor="middle" font-size="40" fill="#fff" letter-spacing="3">${esc(clip(`${goal.scorer.name}${goal.scorer.number != null ? ` (${goal.scorer.number})` : ''}${goal.assist ? ` · KT ${goal.assist.name}${goal.assist.number != null ? ` (${goal.assist.number})` : ''}` : ''}`, 40).toUpperCase())}</text>` : ''}
-  ${teams.map(crest).join('\n  ')}
-  <text x="270" y="750" text-anchor="middle" font-size="36" fill="${color(0)}" letter-spacing="8">${esc(teams[0].name.toUpperCase())}</text>
-  <text x="810" y="750" text-anchor="middle" font-size="36" fill="${color(1)}" letter-spacing="8">${esc(teams[1].name.toUpperCase())}</text>
-  <line x1="540" y1="${listY - 34}" x2="540" y2="${footY - 40}" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
-  ${list(0)}
-  ${list(1)}
+  ${solo ? '' : teams.map(crest).join('\n  ')}
+  ${solo ? '' : `<text x="270" y="750" text-anchor="middle" font-size="36" fill="${color(0)}" letter-spacing="8">${esc(teams[0].name.toUpperCase())}</text>
+  <text x="810" y="750" text-anchor="middle" font-size="36" fill="${color(1)}" letter-spacing="8">${esc(teams[1].name.toUpperCase())}</text>`}
+  ${solo ? '' : `<line x1="540" y1="${listY - 34}" x2="540" y2="${footY - 40}" stroke="rgba(255,255,255,.25)" stroke-width="2"/>`}
+  ${solo ? soloList() : `${list(0)}
+  ${list(1)}`}
   ${mvp ? potm(mvp, footY + 30) : ''}
   <text x="${W / 2}" y="${H - 60}" text-anchor="middle" font-size="32" fill="rgba(255,255,255,.85)" letter-spacing="6">${esc(clip([when, place].filter(Boolean).join(' · '), 60).toUpperCase())}</text>
 </svg>`;

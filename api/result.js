@@ -48,6 +48,7 @@ async function handler(req, res) {
       score: d.score,
       scorers: d.scorers,
       mvp: d.mvp,
+      goal: goal && { ...goal, count: ((d.scorers.find((r) => r.id === goal.id)) || { g: 1 }).g },
       background: randomBackground(),
     }));
     return sendJpg(res, jpg);

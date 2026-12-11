@@ -254,6 +254,9 @@ function goalParts(body) {
   if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
   // "anh Châu", "em Thi": a leading form of address is not part of the name
   const refOf = (r0) => { const r = r0.replace(/^(?:(?:anh|chi|em|ban|bac|chu|co|ong|thay) )+(?=\S)/, ''); const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  // "tôi kiến tạo và ghi bàn": one goal cannot be both, so it is answered as a lie by addGoal (same person on both sides)
+  const both = /^(.+?)(?: (?:da|vua|moi))* (?:kien tao va ghi ban|ghi ban va kien tao)(?: roi| nhe| nha)?$/.exec(t);
+  if (both) { const who = refOf(both[1].trim()); return who ? { who, assist: who } : null; }
   // "Toàn phản lưới nhà": an own goal, which counts for the other team and gives nobody a goal
   const og = /^(.+?)\s*\b(?:(?:da|vua|moi) )*(?:ghi ban )?(?:phan luoi(?: nha)?|vao luoi (?:doi )?nha(?: minh)?)$/.exec(t);
   if (og) { const who = refOf(og[1].trim()); return who ? { who, assist: null, own: true } : null; }
@@ -331,7 +334,7 @@ async function addGoal(body, message, deps) {
   let assister = null;
   if (parts.assist) {
     assister = find(parts.assist);
-    if (assister.m && assister.m.id === scorer.m.id) return { text: 'Người ghi bàn và người kiến tạo không thể là một nha 😅' };
+    if (assister.m && assister.m.id === scorer.m.id) return { text: `🚫 Nói dối nha! Một bàn không thể vừa do ${scorer.m.name} ghi vừa do ${scorer.m.name} kiến tạo. Mình không ghi bàn này.` };
     if (!assister.m) return { text: assister.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assister.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
   }
   const stats = { ...(match.stats || {}) };

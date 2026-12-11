@@ -393,6 +393,10 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
   it('works without an assist, and rejects same player, unknown shirt, non-admin and no live match', async () => {
     expect((await run('số 8 ghi bàn')).saved.matches[0].stats.h.g).toBe(2);
     expect((await run('số 8 ghi bàn do số 8 kiến tạo')).saved).toBeNull();
+    const lie = await run('Người h kiến tạo và ghi bàn');
+    expect(lie.saved).toBeNull();
+    expect(lie.out.text).toContain('Nói dối');
+    expect((await run('số 8 ghi bàn do số 8 kiến tạo')).out.text).toContain('Nói dối');
     const nobody = await run('số 99 ghi bàn');
     expect(nobody.out.text).toContain('số 99');
     expect(nobody.saved).toBeNull();

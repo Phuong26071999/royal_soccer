@@ -30,6 +30,7 @@ const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
 const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
+const { findMembers } = require('./_lib/zaloData');
 const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
@@ -201,7 +202,29 @@ function verifiedMember(state, from) {
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
 /** TEMPORARY, for testing the bot: goals may be reported into the upcoming match before it kicks off. Set to false to accept goals only once a match has started. */
 const GOALS_BEFORE_KICKOFF = true;
-const goalIntent = (body) => { const t = normalize0(body); return /\b(?:so \d{1,3}|toi) (?:da |vua |moi )*ghi ban\b/.test(t) && !/\b(ai|chua|may|bao nhieu)\b/.test(t) && !/\?/.test(t); };
+/**
+ * "Số 8 ghi bàn do số 10 kiến tạo", "tôi đã ghi bàn", "Duy vừa ghi bàn": { who, assist } where each is { self } | { no } | { name }; null when it is not a goal report.
+ * Anything after "ghi bàn" other than an assist ("do số 10 kiến tạo") makes it chatter, not a report.
+ */
+function goalParts(body) {
+  const t = normalize0(body).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
+  const m = /^(.*?)\s*\b(?:(?:da|vua|moi) )*ghi ban\b ?(.*)$/.exec(t);
+  if (!m) return null;
+  const [, subject, rest] = m;
+  const refOf = (r) => { const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  const who = refOf(subject.trim());
+  if (!who) return null;
+  let assist = null;
+  if (rest) {
+    const a = /^(?:roi )?(?:(?:do|boi|nho) )?(.*?)(?: kien tao| assist)?$/.exec(rest);
+    if (!a || !(/^(?:roi )?(?:do|boi|nho) /.test(rest) || /(kien tao|assist)$/.test(rest))) return null;
+    assist = refOf(a[1].trim());
+    if (!assist) return null;
+  }
+  return { who, assist };
+}
+const goalIntent = (body) => !!goalParts(body);
 
 async function addGoal(body, message, deps) {
   const chatId = str(message.chat && message.chat.id, 100);
@@ -209,10 +232,7 @@ async function addGoal(body, message, deps) {
   if (!group || chatId !== group) return { text: 'Mình chỉ ghi bàn thắng trong nhóm chính thôi nha.' };
   const save = deps.saveState || (getBackend() ? saveState : null);
   if (!save) return { text: 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi bàn được.' };
-  const t = normalize0(body);
-  const self = /\btoi (?:da |vua |moi )*ghi ban\b/.test(t);
-  const scorerNo = self ? null : Number((t.match(/\bso (\d{1,3}) (?:da |vua |moi )*ghi ban\b/) || [])[1]);
-  const assistNo = Number((t.match(/\bso (\d{1,3}) (?:kien tao|assist)\b/) || t.match(/\b(?:do|boi|nho) so (\d{1,3})\b/) || [])[1]) || null;
+  const parts = goalParts(body);
   const now = deps.now ? new Date(deps.now).getTime() : Date.now();
   const state = await (deps.loadState || loadState)();
   const match = upcomingMatch(state, now);
@@ -220,25 +240,30 @@ async function addGoal(body, message, deps) {
   // only people playing this match can score or assist
   const pool = new Set(playersOf(state, match));
   if (!pool.size) return { text: 'Trận này chưa có danh sách tham gia nên mình chưa ghi bàn được. Điểm danh người đá trên website nha ✅' };
-  const find = (n) => {
-    const all = (state.members || []).filter((m) => m.number === n);
-    const mine = all.filter((m) => pool.has(m.id));
+  // a shirt number or a name (or "tôi") -> the member among this match's players: { m } | { clash } | { out } | { none }
+  const find = (ref) => {
+    let all;
+    if (ref.self) all = [verifiedMember(state, message.from)].filter(Boolean);
+    else if (ref.no !== undefined) all = (state.members || []).filter((x) => x.number === ref.no);
+    else all = findMembers(state, ref.name);
+    const mine = all.filter((x) => pool.has(x.id));
     if (mine.length === 1) return { m: mine[0] };
     if (mine.length) return { clash: true };
-    return { out: all[0] };
+    return all.length ? { out: all[0] } : { none: true };
   };
-  let scorer;
-  if (self) {
-    const me = verifiedMember(state, message.from);
-    if (!me) return { text: 'Mình chưa biết bạn là ai nên chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏' };
-    scorer = pool.has(me.id) ? { m: me } : { out: me };
-  } else scorer = find(scorerNo);
-  if (!scorer.m) return { text: scorer.clash ? `Số ${scorerNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorer.out.number}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo số ${scorerNo} 🤔` };
+  const label0 = (ref) => (ref.no !== undefined ? `số ${ref.no}` : ref.name || 'bạn');
+  const scorer = find(parts.who);
+  if (!scorer.m) {
+    // an unknown name is ordinary chatter ("Duy ghi bàn đẹp quá"), not a report: let the other replies answer
+    if (scorer.none && parts.who.name) return null;
+    if (scorer.none && parts.who.self) return { text: 'Mình chưa biết bạn là ai nên chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏' };
+    return { text: scorer.clash ? `${label0(parts.who)} có nhiều người trùng, bạn nói rõ hơn (tên đầy đủ hoặc số áo) giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorer.out.number}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo ${label0(parts.who)} 🤔` };
+  }
   let assister = null;
-  if (assistNo !== null) {
-    if (assistNo === scorer.m.number) return { text: 'Người ghi bàn và người kiến tạo không thể là một nha 😅' };
-    assister = find(assistNo);
-    if (!assister.m) return { text: assister.clash ? `Số ${assistNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assistNo}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai mặc áo số ${assistNo} 🤔` };
+  if (parts.assist) {
+    assister = find(parts.assist);
+    if (assister.m && assister.m.id === scorer.m.id) return { text: 'Người ghi bàn và người kiến tạo không thể là một nha 😅' };
+    if (!assister.m) return { text: assister.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assister.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
   }
   const stats = { ...(match.stats || {}) };
   const bump = (id, key) => { stats[id] = { g: 0, a: 0, ...stats[id] }; stats[id][key] += 1; };
@@ -316,7 +341,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
-  if (goalIntent(body)) return { chatId, ...(await addGoal(body, message, deps)) };
+  if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
   if (selfIntro(body) && resolveTarget(await (deps.loadState || loadState)(), body).target) return { chatId, text: await linkZaloName(body, message, deps) };

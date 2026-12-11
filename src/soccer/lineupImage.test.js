@@ -406,6 +406,16 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     const none = await webhook.handleEvent(evt('@Bot David Truong số 8 ghi bàn'), { loadState: async () => ({ ...live, matches: [] }), saveState: async () => {}, now: during });
     expect(none.text).toContain('Chưa có trận nào đang đá');
   });
+  it('accepts a name instead of a number, and ignores chatter', async () => {
+    const named = await run('Người h vừa ghi bàn do Người j kiến tạo');
+    expect(named.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', assist: 'j' });
+    const chat = await run('Người h ghi bàn đẹp quá trời');
+    expect(chat.saved).toBeNull();
+    expect(webhook.goalIntent('Người h ghi bàn đẹp quá')).toBe(false);
+    const nobody = await run('Ai Đó ghi bàn');
+    expect(nobody.saved).toBeNull();
+    expect(nobody.out.text || '').not.toContain('Bàn thắng');
+  });
   it('"tôi đã ghi bàn" credits the linked sender, and asks strangers to link first', async () => {
     const mine = { ...live, matches: [{ ...live.matches[0], teams: [['a', 'b', 'c', 'h', 'l'], ['d', 'e', 'f', 'j']] }] };
     let saved = null;

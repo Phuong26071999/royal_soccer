@@ -8,6 +8,8 @@
  *
  * POST { id, vote: { title, voter, on } } -> same reply: adds (on) or removes the voter's vote for a fun title of that member.
  *
+ * Changing `tier` needs the admin PIN (X-Admin-Pin header).
+ *
  * Only the named member changes: the patch is validated and merged onto the latest saved member, everything else
  * (other members, matches, funds…) is left exactly as it is. So editing a player never overwrites, or conflicts with,
  * someone else's changes elsewhere. Open to everyone like other member edits, rate limited per client.
@@ -15,6 +17,7 @@
 
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
+const { requireAdmin } = require('./_lib/adminAuth');
 const { ValidationError, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend } = require('./_lib/soccerStore');
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -30,6 +33,9 @@ const MESSAGES = {
   not_found: 'Member not found.',
   read_only: 'Editing is not set up on this deployment.',
   rate_limited: 'Too many changes. Please wait a moment.',
+  fund_locked: 'Changing a tier needs the admin PIN.',
+  wrong_pin: 'Wrong PIN.',
+  pin_locked: 'Too many wrong PINs. Try again later.',
   storage_error: 'Could not reach the database. Please try again.',
 };
 
@@ -52,6 +58,8 @@ async function handler(req, res) {
     const current = await loadState();
     const existing = current.members.find((m) => m.id === memberId);
     if (!existing) throw new RequestError(404, 'not_found');
+    // A member's tier is their rating: only the admin PIN may change it
+    if (!body.vote && 'tier' in body.patch && body.patch.tier !== existing.tier) await requireAdmin(req);
     const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter: body.vote.voter, on: body.vote.on !== false }) : applyMemberPatch(existing, body.patch);
     const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
     await saveState(next);

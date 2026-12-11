@@ -96,13 +96,13 @@ export async function saveState(state: SoccerState, version: number, pin: string
   return data.state;
 }
 
-/** Updates only ONE member (the changed fields): nothing else in the saved data is touched. Returns the saved member and the new data version. */
-export async function saveMember(id: string, patch: Partial<Member>): Promise<{ member: Member; version: number }> {
+/** Updates only ONE member (the changed fields; the PIN is needed only for a tier change): nothing else in the saved data is touched. Returns the saved member and the new data version. */
+export async function saveMember(id: string, patch: Partial<Member>, pin = ''): Promise<{ member: Member; version: number }> {
   let response: Response;
   try {
     response = await fetch('/api/soccer-member', {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(pin ? { 'X-Admin-Pin': pin } : {}) },
       body: JSON.stringify({ id, patch }),
     });
   } catch {

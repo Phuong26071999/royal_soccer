@@ -297,7 +297,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-tier-picker">
           <span className="sc-label">Tier (năng lực)</span>
-          {isAdmin ? (
+          {isAdmin && fundUnlocked ? (
             <div className="sc-segment" role="radiogroup" aria-label="Tier">
               {[5, 4, 3, 2, 1].map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={tier === t}
@@ -307,7 +307,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
               ))}
             </div>
           ) : (
-            <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span></div>
+            <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span>{isAdmin && <small className="sc-muted"> · Cần mở khóa bằng PIN admin để đổi tier</small>}</div>
           )}
         <p className="sc-muted sc-tier-note">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
         </div>

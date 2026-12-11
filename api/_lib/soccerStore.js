@@ -244,8 +244,24 @@ function parseMember(m, i) {
 const MAX_TITLES = 12;
 const VOTER = /^[a-z0-9-]{8,40}$/;
 
+/** Renamed titles (lowercase old → new): votes on the old name move to the new one, nothing else changes. */
+const RENAMED_TITLES = { 'thú đẻo': 'đi bộ dưỡng sinh' };
+function renameTitles(titles) {
+  if (!Array.isArray(titles)) return titles;
+  const out = [];
+  for (const t of titles) {
+    const to = t && typeof t.text === 'string' && RENAMED_TITLES[t.text.trim().toLowerCase()];
+    if (!to) { out.push(t); continue; }
+    const same = titles.find((o) => o && typeof o.text === 'string' && o.text.trim().toLowerCase() === to);
+    if (same) same.votes = [...new Set([...(same.votes || []), ...(t.votes || [])])];
+    else out.push({ ...t, text: to });
+  }
+  return out;
+}
+
 /** Fun titles ("vua tốc độ") with the voters behind each one; written only through applyTitleVote. */
 function parseTitles(input) {
+  input = renameTitles(input);
   if (!Array.isArray(input)) return [];
   const out = [];
   for (const t of input.slice(0, MAX_TITLES)) {
@@ -391,7 +407,7 @@ async function loadState(env = process.env) {
   if (backend && backend.type === 'file' && fs.existsSync(LOCAL_FILE)) raw = fs.readFileSync(LOCAL_FILE, 'utf8');
   const state = migrate(raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(seed)));
   // Older saves: drop the removed "role" field and default the shirt number.
-  state.members = (state.members || []).map(({ role, ...m }) => ({ ...m, number: m.number ?? null }));
+  state.members = (state.members || []).map(({ role, ...m }) => ({ ...m, number: m.number ?? null, ...(Array.isArray(m.titles) ? { titles: renameTitles(m.titles) } : {}) }));
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
   return state;

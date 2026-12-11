@@ -475,6 +475,11 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
     const next = saved.matches.find((m) => m.id === 'next');
     expect(next.teams.flat().sort()).toEqual(state.matches[1].teams.flat().sort());
   });
+  it('naming the goalkeepers ("thủ môn") in the message still saves', async () => {
+    const { out, saved } = await run(admin, state, 'random đội hình số 3 và số 5 là thủ môn');
+    expect(out.text).toContain('đã lưu vào trận');
+    expect(saved).not.toBeNull();
+  });
   it('"random thử" by the admin saves nothing', async () => {
     const { out, saved } = await run(admin, withKeepers(state), 'random thử đội hình');
     expect(out.photo).toBeTruthy();

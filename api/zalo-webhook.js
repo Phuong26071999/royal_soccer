@@ -464,7 +464,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     // the admin's random is saved into the match (group chat); "random thử" stays a preview
     const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
     const save = deps.saveState || (getBackend() ? saveState : null);
-    const preview = /\bthu\b/.test(normalize0(body)) || !save || !group || chatId !== group;
+    // "thử" means a preview, but "thủ môn" (goalkeeper) must not
+    const preview = /\bthu\b(?! mon)/.test(normalize0(body)) || !save || !group || chatId !== group;
     let saved = false;
     if (!preview) {
       try {

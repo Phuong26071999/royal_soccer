@@ -417,6 +417,15 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     const typo = await run('Duyn mới ghi bàn', duy);
     expect(typo.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
     expect((await run('Duxx mới ghi bàn', duy)).saved).toBeNull();
+    expect(webhook.goalIntent('tôi ghi bàn vào lưới đội nhà')).toBe(true);
+    expect(webhook.goalIntent('tôi ghi bàn rồi')).toBe(true);
+    expect(webhook.goalIntent('số 8 ghi bàn rồi nhé')).toBe(true);
+    expect(webhook.goalIntent('Duy đá phản lưới nhà')).toBe(true);
+    const og = await run('Người h phản lưới nhà');
+    expect(og.out.text).toContain('Phản lưới nhà');
+    expect(og.saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 } });
+    expect(og.saved.matches[0].score).toBe('0-1');
+    expect(og.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', og: true });
     const chat = await run('Người h ghi bàn đẹp quá trời');
     expect(chat.saved).toBeNull();
     expect(webhook.goalIntent('Người h ghi bàn đẹp quá')).toBe(false);

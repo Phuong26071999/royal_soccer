@@ -134,7 +134,7 @@ export interface Match {
   /** Goals (g) and assists (a) per member id in this match; members not listed scored/assisted nothing. */
   stats?: Record<string, { g: number; a: number }>;
   /** Goals reported through the Zalo bot: when, who scored/assisted, and who sent the report. */
-  goalLog?: { at: string; scorer: string; assist?: string; by: string }[];
+  goalLog?: { at: string; scorer: string; og?: boolean; assist?: string; by: string }[];
   /** Member id of the man of the match (MVP). */
   mvp?: string;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */

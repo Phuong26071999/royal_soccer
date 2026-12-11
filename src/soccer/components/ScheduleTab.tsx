@@ -269,13 +269,13 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
       const next = { ...stats[id], [key]: Math.max(0, stats[id][key] - 1) };
       if (next.g || next.a) stats[id] = next; else delete stats[id];
     };
-    take(e.scorer, 'g');
+    if (!e.og) take(e.scorer, 'g');
     take(e.assist, 'a');
     const goalLog = all.filter((x) => x !== e);
     const team = match.teams.findIndex((ids) => ids.includes(e.scorer));
     const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
     let score = match.score;
-    if (team >= 0 && was) { const v = [Number(was[1]), Number(was[2])]; v[team] = Math.max(0, v[team] - 1); score = `${v[0]}-${v[1]}`; }
+    if (team >= 0 && was) { const v = [Number(was[1]), Number(was[2])]; const side = e.og ? 1 - team : team; v[side] = Math.max(0, v[side] - 1); score = `${v[0]}-${v[1]}`; }
     const { stats: _s, goalLog: _g, ...rest } = match;
     onUpdate({ ...rest, ...(score ? { score } : {}), ...(Object.keys(stats).length ? { stats } : {}), ...(goalLog.length ? { goalLog } : {}) });
   };
@@ -295,7 +295,7 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
             return (
               <li key={`${e.at}-${i}`}>
                 <time dateTime={e.at}>{clock(e.at)}<small>phút {minute}</small></time>
-                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name}</b>{assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
+                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name}</b>{e.og ? <small> · phản lưới nhà</small> : null}{assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
                 <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
               </li>
             );

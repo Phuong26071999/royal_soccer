@@ -117,7 +117,7 @@ function matchGoalLog(v, ids) {
   if (!Array.isArray(v)) return [];
   return v.filter((e) => isObj(e) && ids.has(e.scorer) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)))
     .slice(-200)
-    .map((e) => ({ at: e.at.slice(0, 30), scorer: e.scorer, ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
+    .map((e) => ({ at: e.at.slice(0, 30), scorer: e.scorer, ...(e.og === true ? { og: true } : {}), ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
 }
 
 function matchCosts(v, i) {

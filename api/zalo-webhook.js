@@ -253,12 +253,21 @@ function goalParts(body) {
   const t = normalize0(body).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
   const refOf = (r) => { const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  // "Toàn phản lưới nhà": an own goal, which counts for the other team and gives nobody a goal
+  const og = /^(.+?)\s*\b(?:(?:da|vua|moi) )*(?:ghi ban )?(?:phan luoi(?: nha)?|vao luoi (?:doi )?nha(?: minh)?)$/.exec(t);
+  if (og) { const who = refOf(og[1].trim()); return who ? { who, assist: null, own: true } : null; }
   // "tôi kiến tạo cho Duy ghi bàn": the assister first
   const rev = /^(.+?) (?:kien tao|assist) cho (.+?)(?: (?:(?:da|vua|moi) )*ghi ban)?$/.exec(t);
   if (rev) { const who = refOf(rev[2].trim()); const assist = refOf(rev[1].trim()); return who && assist ? { who, assist } : null; }
   const m = /^(.*?)\s*\b(?:(?:da|vua|moi) )*ghi ban\b ?(.*)$/.exec(t);
   if (!m) return null;
-  const [, subject, rest] = m;
+  const [, subject, tail] = m;
+  // "tôi ghi bàn rồi", "... nhé": filler words around the report do not matter
+  const filler = new Set(['roi', 'nhe', 'nha', 'nhi', 'nhen', 'day', 'luon']);
+  const words = tail.split(' ').filter(Boolean);
+  while (words.length && filler.has(words[0])) words.shift();
+  while (words.length && filler.has(words[words.length - 1])) words.pop();
+  const rest = words.join(' ');
   const who = refOf(subject.trim());
   if (!who) return null;
   let assist = null;
@@ -321,16 +330,16 @@ async function addGoal(body, message, deps) {
   }
   const stats = { ...(match.stats || {}) };
   const bump = (id, key) => { stats[id] = { g: 0, a: 0, ...stats[id] }; stats[id][key] += 1; };
-  bump(scorer.m.id, 'g');
+  if (!parts.own) bump(scorer.m.id, 'g');
   if (assister) bump(assister.m.id, 'a');
-  // the score follows the goals when the scorer's team is known
+  // the score follows the goals when the scorer's team is known (an own goal counts for the other team)
   const teamNo = (match.teams || []).findIndex((ids) => ids.includes(scorer.m.id));
   const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
-  const score = teamNo < 0 ? match.score : (() => { const v = was ? [Number(was[1]), Number(was[2])] : [0, 0]; v[teamNo] += 1; return `${v[0]}-${v[1]}`; })();
+  const score = teamNo < 0 ? match.score : (() => { const v = was ? [Number(was[1]), Number(was[2])] : [0, 0]; v[parts.own ? 1 - teamNo : teamNo] += 1; return `${v[0]}-${v[1]}`; })();
   // every report is logged with its time and who sent it, so wrong ones can be tracked down later
   const at = new Date(now).toISOString();
   const by = str(message.from && message.from.display_name, 60);
-  const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
+  const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(parts.own ? { og: true } : {}), ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
   const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog, ...(score ? { score } : {}) } : x));
   try {
     await save({ ...state, matches, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
@@ -342,6 +351,12 @@ async function addGoal(body, message, deps) {
   const minute = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
   const label = (m) => `${m.name} (số ${m.number})`;
   const q = new URLSearchParams({ m: match.id, g: scorer.m.id, n: String(Date.now()) });
+  if (parts.own) {
+    return {
+      text: `🤦 Phản lưới nhà! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : 'Bàn này không tính cho ai vì chưa chia đội.\n'}${by && by !== scorer.m.name ? `📝 Báo bởi ${by}` : ''}`.trim(),
+      ...(score ? { photo: `/api/result?m=${encodeURIComponent(match.id)}&n=${Date.now()}` } : {}),
+    };
+  }
   if (assister) q.set('a', assister.m.id);
   return {
     text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${stats[scorer.m.id].g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,

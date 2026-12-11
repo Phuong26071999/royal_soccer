@@ -3,6 +3,8 @@ export interface Member {
   name: string;
   /** The member's name on Zalo: the bot also finds the member by it (fund payments, questions). */
   zaloName?: string;
+  /** Likes to play in goal: team splits put one such player in each team, in the goalkeeper slot. */
+  keeper?: boolean;
   /** Zalo user id, set when the member links themselves with the bot ("lk zalo" / "tôi là Kane"). */
   zaloId?: string;
   /** Fun titles voted by the team; the one with most votes is the member's current title. */

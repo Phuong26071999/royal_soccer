@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Member, PosterStyle, SoccerState } from '../types';
-import { shuffle, splitTeams, tierCounts } from '../teamSplit';
+import { shuffle, splitAvoiding, lastSTeams, tierCounts } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
 import { POSTER_BGS } from '../posterBg';
 import Avatar from './Avatar';
@@ -275,8 +275,11 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
   const randomize = () => {
     if (shuffling) return;
     // 5v5: a random 10 take the pitch (split fairly), the rest are split fairly into each team's subs.
-    const order = shuffle(playing);
-    const [t1, t2] = splitTeams(order.slice(0, TEAM_SIZE * 2), 2);
+    // keepers (like to play in goal) always start, so each team can get one
+    const order = [...shuffle(playing.filter((m) => m.keeper)), ...shuffle(playing.filter((m) => !m.keeper))];
+    // S players who were teammates in the latest match are kept apart
+    const target = state.matches.find((m) => m.id === matchId);
+    const [t1, t2] = splitAvoiding(order.slice(0, TEAM_SIZE * 2), 2, lastSTeams(state.members, state.matches, target?.date, matchId));
     // subs: strongest first, each goes to the team with fewer subs, then the lower total power (starters + subs)
     const s1: Member[] = [];
     const s2: Member[] = [];
@@ -293,7 +296,8 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     s2.forEach((m) => { final[m.id] = 'sub2'; });
     setShuffling(true);
     setSelected(null);
-    setSlots({});
+    // each team's keeper stands in goal
+    setSlots(Object.fromEntries([...t1, ...t2].filter((m) => m.keeper).map((m) => [m.id, GK_SLOT])));
     const tick = window.setInterval(() => {
       const preview = { ...base };
       shuffle(playing).forEach((m, i) => { preview[m.id] = i < TEAM_SIZE ? 'team1' : i < TEAM_SIZE * 2 ? 'team2' : i % 2 ? 'sub1' : 'sub2'; });

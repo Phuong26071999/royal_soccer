@@ -24,7 +24,7 @@ const { sendText, sendPhoto } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
-const { pickMatch, whenText } = require('./_lib/lineupImage');
+const { pickMatch, upcomingMatch, randomTeams, whenText } = require('./_lib/lineupImage');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
@@ -52,6 +52,9 @@ const GIF_LIMIT = { limit: 12, windowSeconds: 10 * 60 };
 
 /** "show đội hình", "xem đội hình": asking to SEE the lineup (not to split teams). */
 const lineupIntent = (body) => { const t = normalize(body); return t.includes('doihinh') || t.includes('teammatch'); };
+
+/** "random đội hình", "xáo trộn đội hình": reshuffle the lineup of the upcoming match. */
+const randomLineupIntent = (body) => { const t = normalize(body); return t.includes('doihinh') && /random|ngaunhien|xaotron|xao|tron/.test(t); };
 
 const sha = (v) => crypto.createHash('sha256').update(String(v)).digest();
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -207,6 +210,18 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (confirmIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, 'confirm') };
   if (paidIntent(body)) return { chatId, text: await recordFundPayment(body, message, deps, 'paid') };
 
+  // "random đội hình": reshuffle the players of the upcoming match (nothing is saved); no upcoming match -> say so
+  if (randomLineupIntent(body)) {
+    const state = await (deps.loadState || loadState)();
+    const match = upcomingMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
+    if (!match) return { chatId, text: 'Hiện chưa có trận sắp tới nào nên mình chưa random đội hình được. Tạo lịch trận trước rồi nhắn lại nha 📅' };
+    const when = [whenText(match.date), match.location].filter(Boolean).join(' · ');
+    const teams = randomTeams(state, match, deps.rand);
+    if (!teams) return { chatId, text: `Trận ${when} chưa có ai trong đội hình để random. Vào tab "Chia đội" trên website xếp người vào trận rồi nhắn lại nha.` };
+    const text = `Đội hình random cho trận ${when} (chưa lưu, chốt trên website nha)`;
+    return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&x=${teams.map((t) => t.join(',')).join('|')}`, fallback: text };
+  }
+
   // "show đội hình": send the picture of both teams of the next match
   if (lineupIntent(body)) {
     const state = await (deps.loadState || loadState)();
@@ -322,3 +337,4 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.handleEvent = handleEvent;
 module.exports.lineupIntent = lineupIntent;
+module.exports.randomLineupIntent = randomLineupIntent;

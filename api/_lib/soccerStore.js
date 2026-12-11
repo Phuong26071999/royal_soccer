@@ -224,6 +224,7 @@ function parseMember(m, i) {
     id: memberId,
     name: str(m.name, 60, `members[${i}].name`),
     zaloName: typeof m.zaloName === 'string' ? m.zaloName.trim().slice(0, 60) : '',
+    keeper: m.keeper === true,   // likes to play in goal: team splits give each team one such player
     zaloId: typeof m.zaloId === 'string' ? m.zaloId.trim().slice(0, 100) : '',   // set by the bot's "lk zalo", not editable on the site
     number: shirtNumber(m.number, `members[${i}].number`),
     tier: int(m.tier, 1, 5, `members[${i}].tier`),
@@ -273,7 +274,7 @@ function applyTitleVote(member, { title, voter, on }) {
 }
 
 /** Fields the per-member update may change (never the id). */
-const MEMBER_FIELDS = ['name', 'zaloName', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
+const MEMBER_FIELDS = ['name', 'zaloName', 'keeper', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
 
 /** Applies a partial change to one member and returns the validated member. Throws ValidationError for bad values. */
 function applyMemberPatch(existing, patch) {

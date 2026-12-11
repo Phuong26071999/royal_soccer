@@ -1,4 +1,4 @@
-const { buildLineupSvg, pickMatch, lineupOf, whenText } = require('../../api/_lib/lineupImage');
+const { buildLineupSvg, pickMatch, lineupOf, whenText, randomTeams } = require('../../api/_lib/lineupImage');
 const webhook = require('../../api/zalo-webhook');
 const { resetMemoryRateLimit } = require('../../api/_lib/rateLimit');
 
@@ -73,6 +73,27 @@ describe('"show đội hình" on the bot', () => {
     const out = await webhook.handleEvent(evt('@Bot David Truong show đội hình đi'), { loadState: async () => ({ members, matches: [] }) });
     expect(out.photo).toBeUndefined();
     expect(out.text).toContain('Chưa có trận');
+  });
+
+  it('random lineup: reshuffles the upcoming match, keeps everyone, saves nothing', async () => {
+    expect(webhook.randomLineupIntent('random đội hình')).toBe(true);
+    expect(webhook.randomLineupIntent('show đội hình đi')).toBe(false);
+    const before = JSON.stringify(state);
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
+    expect(out.photo).toMatch(/^\/api\/lineup\?m=next&x=/);
+    const [t1, t2] = decodeURIComponent(out.photo.split('&x=')[1]).split('|').map((t) => t.split(','));
+    expect([...t1, ...t2].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
+    expect(Math.abs(t1.length - t2.length)).toBeLessThanOrEqual(1);
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
+  it('random lineup: says so when there is no upcoming match, or nobody in it', async () => {
+    const none = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => ({ members, matches: [state.matches[0]] }) });
+    expect(none.photo).toBeUndefined();
+    expect(none.text).toContain('chưa có trận sắp tới');
+    const empty = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => ({ members, matches: [state.matches[2]] }), now: '2999-01-01T00:00:00Z' });
+    expect(empty.photo).toBeUndefined();
+    expect(empty.text).toContain('chưa có ai');
   });
 });
 
@@ -200,5 +221,38 @@ describe('leaderboard picture', () => {
     expect(rankingPhoto('top assists', st)).toBe('/api/ranking?t=assists');
     expect(rankingPhoto('chia đội', st)).toBe('');
     expect(rankingPhoto('ranking top goals', { members: [{ id: 'z', name: 'Z', tier: 1, goals: 0 }], matches: [] })).toBe('');
+  });
+
+});
+
+describe('random teams keep last match S players apart', () => {
+  const ms = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => ({ id, name: id, number: i, tier: i < 4 ? 5 : 2 }));
+  const st = {
+    members: ms,
+    matches: [
+      { id: 'last', date: '2999-01-01T18:00', teams: [['a', 'b', 'e', 'f'], ['c', 'd', 'g', 'h']] },
+      { id: 'next', date: '2999-01-08T18:00', teams: [['a', 'b', 'e', 'f'], ['c', 'd', 'g', 'h']] },
+    ],
+  };
+  it('never puts a+b or c+d together again', () => {
+    for (let i = 0; i < 30; i++) {
+      const teams = randomTeams(st, st.matches[1]);
+      teams.forEach((t) => { expect(t.includes('a') && t.includes('b')).toBe(false); expect(t.includes('c') && t.includes('d')).toBe(false); });
+    }
+  });
+});
+
+describe('random teams give each team one keeper', () => {
+  const ms = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id, i) => ({ id, name: id, number: i, tier: 3, keeper: id === 'a' || id === 'b' }));
+  const st = { members: ms, matches: [{ id: 'next', date: '2999-01-08T18:00', teams: [ms.slice(0, 5).map((m) => m.id), ms.slice(5).map((m) => m.id)] }] };
+  it('puts a and b in different teams, each in goal (5th slot)', () => {
+    for (let i = 0; i < 30; i++) {
+      const teams = randomTeams(st, st.matches[0]);
+      const ka = teams.findIndex((t) => t.includes('a'));
+      const kb = teams.findIndex((t) => t.includes('b'));
+      expect(ka).not.toBe(kb);
+      expect(teams[ka][4]).toBe('a');
+      expect(teams[kb][4]).toBe('b');
+    }
   });
 });

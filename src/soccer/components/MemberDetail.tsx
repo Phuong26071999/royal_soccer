@@ -30,7 +30,7 @@ interface Props {
 /** Fun titles everyone can vote for, no typing needed. */
 const PRESET_TITLES = [
   // vui vẻ, châm biếm
-  'cá nhân', 'vua tốc độ', 'thú đẻo', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
+  'cá nhân', 'vua tốc độ', 'đi bộ dưỡng sinh', 'lên công đéo về', 'xe tank cướp dò', 'người lego', 'không bao chuyền', 'tưởng mình là messi',
   'thánh sút lên trời', 'chân gỗ quốc dân', 'ngã nghề nghiệp', 'luật sư cãi trọng tài', 'bình luận viên', 'đến muộn về sớm',
   'thủ môn bất đắc dĩ', 'chạy bằng niềm tin', 'cầu thủ của tuần sau', 'lười như chưa từng chạy', 'vua bước 1', 'tiền đạo phòng ngự', 'nghệ sĩ nhân dân', 'cơn lốc đường bench', 'tiền đạo tàng hình', 'cục nam châm', 'đóng gạch cực mạnh', 'gprs',
   // khen thật lòng
@@ -44,6 +44,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
   const [zaloName, setZaloName] = useState(member.zaloName || '');
+  const [keeper, setKeeper] = useState(!!member.keeper);
   const [number, setNumber] = useState(member.number === null ? '' : String(member.number));
   const [numberError, setNumberError] = useState('');
   const [link, setLink] = useState(member.avatar.startsWith('https://') ? member.avatar : '');
@@ -86,7 +87,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
   const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
-  const dirty = lookChanged || name.trim() !== member.name || zaloName.trim() !== (member.zaloName || '') || draftNumber !== member.number || tier !== member.tier
+  const dirty = lookChanged || name.trim() !== member.name || zaloName.trim() !== (member.zaloName || '') || draftNumber !== member.number || tier !== member.tier || keeper !== !!member.keeper
     || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
@@ -183,7 +184,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, zaloName: zaloName.trim().slice(0, 60), number: draftNumber, tier, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, zaloName: zaloName.trim().slice(0, 60), number: draftNumber, tier, keeper, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -294,6 +295,10 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
             <><span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa đặt'}</span></>
           )}
         </div>
+
+        {isAdmin && (
+          <label className="sc-check"><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Thích làm thủ môn (chia đội sẽ xếp mỗi đội một người)</label>
+        )}
 
         <div className="sc-tier-picker">
           <span className="sc-label">Tier (năng lực)</span>

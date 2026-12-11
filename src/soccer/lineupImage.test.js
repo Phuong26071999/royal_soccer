@@ -354,3 +354,44 @@ describe('random lineup with the goalkeepers in the same message', () => {
   });
 });
 
+
+describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text, name = 'Hoàng Phương') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const live = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h'], ['d', 'e', 'f', 'j']], stats: { h: { g: 1, a: 0 } } }] };
+  const during = '2999-12-09T19:00:00+07:00';
+  const run = async (text, st = live, name) => {
+    let saved = null;
+    const out = await webhook.handleEvent(evt(`@Bot David Truong ${text}`, name), { loadState: async () => st, saveState: async (s) => { saved = s; }, now: during });
+    return { out, saved };
+  };
+
+  it('recognises goals, not questions', () => {
+    expect(webhook.goalIntent('số 8 ghi bàn do số 10 kiến tạo')).toBe(true);
+    expect(webhook.goalIntent('số 8 ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('ai ghi bàn nhiều nhất')).toBe(false);
+    expect(webhook.goalIntent('số 8 ghi bàn chưa')).toBe(false);
+  });
+  it('adds one goal to the scorer and one assist to the assister', async () => {
+    const { out, saved } = await run('số 8 ghi bàn do số 10 kiến tạo');
+    expect(out.text).toContain('Bàn thắng');
+    expect(saved.matches[0].stats).toEqual({ h: { g: 2, a: 0 }, j: { g: 0, a: 1 } });
+    expect(out.text).toContain('đã ghi 2 bàn');
+  });
+  it('works without an assist, and rejects same player, unknown shirt, non-admin and no live match', async () => {
+    expect((await run('số 8 ghi bàn')).saved.matches[0].stats.h.g).toBe(2);
+    expect((await run('số 8 ghi bàn do số 8 kiến tạo')).saved).toBeNull();
+    const none = await run('số 99 ghi bàn');
+    expect(none.out.text).toContain('số 99');
+    expect(none.saved).toBeNull();
+    const out = await run('số 8 ghi bàn do số 12 kiến tạo', { ...live, matches: [{ ...live.matches[0], teams: [['h', 'j'], []] }] });
+    expect(out.saved).toBeNull();
+    expect((await run('số 8 ghi bàn', live)).saved).not.toBeNull();
+    expect((await run('số 11 ghi bàn')).out.text).toContain('không có trong danh sách');
+    expect((await run('số 8 ghi bàn', live, 'Người Lạ')).out.text).toContain('Chỉ admin');
+    const future = await webhook.handleEvent(evt('@Bot David Truong số 8 ghi bàn'), { loadState: async () => live, saveState: async () => {}, now: '2999-12-09T10:00:00+07:00' });
+    expect(future.text).toContain('Chưa có trận nào đang đá');
+  });
+});

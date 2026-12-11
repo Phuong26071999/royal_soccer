@@ -190,6 +190,56 @@ async function setKeepers(body, message, deps) {
   return `🧤 Thủ môn: ${found.map((m) => `${m.name} (số ${m.number})`).join(', ')}. Chia đội và random đội hình sẽ xếp mỗi đội một người trong số này.${missing.length ? `\nKhông thấy ai mặc số ${missing.join(', ')}.` : ''}${clash.length ? `\nSố ${clash.join(', ')} có nhiều người mặc nên mình bỏ qua.` : ''}`;
 }
 
+/** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
+const goalIntent = (body) => { const t = normalize0(body); return /\bso \d{1,3} ghi ban\b/.test(t) && !/\b(ai|chua|may|bao nhieu)\b/.test(t) && !/\?/.test(t); };
+
+async function addGoal(body, message, deps) {
+  const chatId = str(message.chat && message.chat.id, 100);
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  if (!group || chatId !== group) return 'Mình chỉ ghi bàn thắng trong nhóm chính thôi nha.';
+  if (!isAdminSender(message.from)) return `Chỉ admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} mới ghi bàn thắng qua bot được nha 🙏`;
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi bàn được.';
+  const t = normalize0(body);
+  const scorerNo = Number((t.match(/\bso (\d{1,3}) ghi ban\b/) || [])[1]);
+  const assistNo = Number((t.match(/\bso (\d{1,3}) (?:kien tao|assist)\b/) || t.match(/\b(?:do|boi|nho) so (\d{1,3})\b/) || [])[1]) || null;
+  const now = deps.now ? new Date(deps.now).getTime() : Date.now();
+  const state = await (deps.loadState || loadState)();
+  const match = upcomingMatch(state, now);
+  if (!match || new Date(`${match.date}+07:00`).getTime() > now) return 'Chưa có trận nào đang đá nên mình chưa ghi bàn được ⚽';
+  // only people playing this match can score or assist
+  const pool = new Set(playersOf(state, match));
+  if (!pool.size) return 'Trận này chưa có danh sách tham gia nên mình chưa ghi bàn được. Điểm danh người đá trên website nha ✅';
+  const find = (n) => {
+    const all = (state.members || []).filter((m) => m.number === n);
+    const mine = all.filter((m) => pool.has(m.id));
+    if (mine.length === 1) return { m: mine[0] };
+    if (mine.length) return { clash: true };
+    return { out: all[0] };
+  };
+  const scorer = find(scorerNo);
+  if (!scorer.m) return scorer.clash ? `Số ${scorerNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorerNo}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo số ${scorerNo} 🤔`;
+  let assister = null;
+  if (assistNo !== null) {
+    if (assistNo === scorerNo) return 'Người ghi bàn và người kiến tạo không thể là một nha 😅';
+    assister = find(assistNo);
+    if (!assister.m) return assister.clash ? `Số ${assistNo} có nhiều người mặc, bạn nói tên giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assistNo}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai mặc áo số ${assistNo} 🤔`;
+  }
+  const stats = { ...(match.stats || {}) };
+  const bump = (id, key) => { stats[id] = { g: 0, a: 0, ...stats[id] }; stats[id][key] += 1; };
+  bump(scorer.m.id, 'g');
+  if (assister) bump(assister.m.id, 'a');
+  const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats } : x));
+  try {
+    await save({ ...state, matches, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[zalo-webhook] could not save the goal');
+    return 'Mình chưa ghi được bàn thắng lúc này, bạn thử lại sau nha.';
+  }
+  const label = (m) => `${m.name} (số ${m.number})`;
+  return `⚽ Bàn thắng! ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${scorer.m.name} đã ghi ${stats[scorer.m.id].g} bàn trong trận ${whenText(match.date)}.`;
+}
+
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
 async function handleEvent(event, deps = {}) {
   const dedupe = deps.dedupe || ((id) => hitLimit('zalo-event', id, DEDUPE));
@@ -236,6 +286,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
+  if (goalIntent(body)) return { chatId, text: await addGoal(body, message, deps) };
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
   if (selfIntro(body) && resolveTarget(await (deps.loadState || loadState)(), body).target) return { chatId, text: await linkZaloName(body, message, deps) };
@@ -388,3 +439,4 @@ module.exports.handleEvent = handleEvent;
 module.exports.lineupIntent = lineupIntent;
 module.exports.randomLineupIntent = randomLineupIntent;
 module.exports.keeperIntent = keeperIntent;
+module.exports.goalIntent = goalIntent;

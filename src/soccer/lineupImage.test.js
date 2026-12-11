@@ -346,5 +346,11 @@ describe('random lineup with the goalkeepers in the same message', () => {
     expect(teams.findIndex((t) => t.includes('c'))).not.toBe(teams.findIndex((t) => t.includes('e')));
     teams.forEach((t) => { if (t.includes('c')) expect(t[4]).toBe('c'); if (t.includes('e')) expect(t[4]).toBe('e'); });
   });
+  it('says which named number nobody wears', async () => {
+    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình, thủ môn là số 5 và số 99'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
+    expect(out.photo).toBeUndefined();
+    expect(out.text).toContain('đang có 1');
+    expect(out.text).toContain('Không có ai mặc số 99');
+  });
 });
 

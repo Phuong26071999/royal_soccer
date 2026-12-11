@@ -257,7 +257,9 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     const st = named.length ? { ...state, members: (state.members || []).map((m) => ({ ...m, keeper: named.includes(m.number) })) } : state;
     const keepers = (st.members || []).filter((m) => m.keeper && pool.includes(m.id));
     if (pool.length && keepers.length < 2) {
-      return { chatId, text: `Chưa đủ thủ môn để random (cần 2 người, mỗi đội một, đang có ${keepers.length} trong danh sách tham gia). ${isAdminSender(message.from) ? 'Bạn nhắn' : 'Nhờ admin nhắn'} cho mình, ví dụ: "thủ môn là số 7 và 88" 🧤` };
+      const noOne = named.filter((n) => !(st.members || []).some((m) => m.number === n && pool.includes(m.id)));
+      const why = noOne.length ? `\nKhông có ai mặc số ${noOne.join(', ')} trong danh sách tham gia của trận này.` : '';
+      return { chatId, text: `Chưa đủ thủ môn để random (cần 2 người, mỗi đội một, đang có ${keepers.length} trong danh sách tham gia).${why}\n${isAdminSender(message.from) ? 'Bạn nhắn' : 'Nhờ admin nhắn'} cho mình, ví dụ: "thủ môn là số 7 và 88" 🧤` };
     }
     const teams = randomTeams(st, match, deps.rand);
     if (!teams) return { chatId, text: `Trận ${when} chưa có ai tham gia để random. Điểm danh người đá ở thẻ trận trên website rồi nhắn lại nha.` };

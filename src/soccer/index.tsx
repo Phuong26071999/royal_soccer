@@ -215,7 +215,7 @@ const SoccerPage = () => {
     memberChain.current = memberChain.current.then(async () => {
       try {
         while (savingRef.current) await new Promise((ok) => window.setTimeout(ok, 60));
-        const saved = await saveMember(member.id, patch as Partial<Member>);
+        const saved = await saveMember(member.id, patch as Partial<Member>, pin);
         versionRef.current = saved.version;
         const now = dataRef.current;
         if (now) {
@@ -224,6 +224,10 @@ const SoccerPage = () => {
           setData(merged);
         }
       } catch (err) {
+        if (err instanceof SoccerApiError && ["wrong_pin", "pin_locked", "fund_locked"].includes(err.code)) {
+          setPin("");
+          if (err.code !== "pin_locked" && fundPin) setPinOpen(true);
+        }
         notify(err instanceof Error ? `${err.message} Đang tải lại dữ liệu.` : "Lưu thất bại.", "error");
         load();
       } finally {

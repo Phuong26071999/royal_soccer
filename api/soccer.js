@@ -16,15 +16,14 @@
  * be bypassed from the client. Failed PIN attempts and writes are rate limited.
  */
 
-const crypto = require('crypto');
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
+const { requireAdmin, adminPin } = require('./_lib/adminAuth');
 const { ValidationError, validateState, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
 
 const { notifyMatchChanges, sendReminder, sendFundReminder, unpaidMembers, vnMonth } = require('./_lib/zaloNotify');
 
 const MAX_BODY_BYTES = 128 * 1024;
-const PIN_LIMIT = { limit: 5, windowSeconds: 15 * 60 };
 // Open edits are unauthenticated, so cap them per client to stop spam.
 // One Zalo reminder per match per window, and a per-client cap, so the button can't spam the group.
 const REMIND_MATCH_LIMIT = { limit: 1, windowSeconds: 10 * 60 };
@@ -58,31 +57,12 @@ function sendError(res, status, code, extra = {}, headers) {
   send(res, status, { error: { code, message: MESSAGES[code] || MESSAGES.internal_error, ...extra } }, headers);
 }
 
-const sha = (value) => crypto.createHash('sha256').update(String(value)).digest();
-const adminPin = () => (process.env.SOCCER_ADMIN_PIN || '').trim();
-
 /** Snapshot of the fund account (deposits, waiting requests, expenses, monthly fee), used to detect fund changes. */
 function fundKey(s) {
   // fixed field order, so the same data always gives the same key
   const pick = (items, keys) => [...(items || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((x) => keys.map((k) => x[k] ?? ''));
   const money = ['id', 'memberId', 'amount', 'month', 'at', 'note'];
   return JSON.stringify([s.fundFee, pick(s.deposits, money), pick(s.pending, money), pick(s.expenses, ['id', 'date', 'note', 'amount', 'matchId'])]);
-}
-
-/** Throws unless the request carries the admin PIN; failures are rate limited. */
-async function requireAdmin(req) {
-  const expected = adminPin();
-  if (!expected || !getBackend()) throw new RequestError(403, expected ? 'read_only' : 'fund_locked');
-
-  const ip = getClientIp(req);
-  const room = await hitLimit('soccer-pin', ip, { ...PIN_LIMIT, peek: true });
-  if (!room.allowed) throw Object.assign(new RequestError(429, 'pin_locked'), { retryAfter: room.retryAfter });
-
-  const given = String(req.headers['x-admin-pin'] || '').trim();
-  if (!given || !crypto.timingSafeEqual(sha(given), sha(expected))) {
-    await hitLimit('soccer-pin', ip, PIN_LIMIT);
-    throw new RequestError(401, 'wrong_pin');
-  }
 }
 
 async function handler(req, res) {

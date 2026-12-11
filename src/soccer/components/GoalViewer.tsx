@@ -319,18 +319,26 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
           <span className="sc-gv-lane b">{teams.B}</span>
         </div>
 
-        <ol className="sc-gv-list">
-          {goals.map((g, i) => (
-            <li key={g.n}>
-              <button type="button" className={`${g.team === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`} disabled={!ready} onClick={() => playGoal(i, false)}>
-                <span className="n">{g.n}</span>
-                <span className="when">{fmt(g.start)}</span>
-                <span className="who">{teams[g.team]}</span>
-                <b>{g.score.replace('-', '–')}</b>
-              </button>
-            </li>
+        <div className="sc-gv-lists">
+          {(['A', 'B'] as const).map((side) => (
+            <section key={side} className={`sc-gv-col ${side === 'A' ? 'a' : 'b'}`}>
+              <h3>{teams[side]} <b>{sheet.score[side]}</b></h3>
+              <ol className="sc-gv-list">
+                {goals.map((g, i) => g.team !== side ? null : (
+                  <li key={g.n}>
+                    <button type="button" className={`${side === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`} disabled={!ready} onClick={() => playGoal(i, false)}>
+                      <span className="n">{g.n}</span>
+                      <span className="when">{fmt(g.start)}</span>
+                      <span className="who">{teams[g.team]}</span>
+                      <b>{g.score.replace('-', '–')}</b>
+                    </button>
+                  </li>
+                ))}
+                {!goals.some((g) => g.team === side) && <li className="sc-muted sc-gv-none">Chưa có bàn thắng</li>}
+              </ol>
+            </section>
           ))}
-        </ol>
+        </div>
       </div>
     </div>
   );

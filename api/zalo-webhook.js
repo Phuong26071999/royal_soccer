@@ -435,7 +435,10 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     const match = upcomingMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
     if (!match) return { chatId, text: 'Hiện chưa có trận sắp tới nào nên mình chưa random đội hình được. Tạo lịch trận trước rồi nhắn lại nha 📅' };
     const when = [whenText(match.date), match.location].filter(Boolean).join(' · ');
-    const admin = isAdminSender(message.from);
+    // the admin and the members named in ZALO_LINEUP_MEMBERS (default: song-toan) run the random; it is saved into the match
+    const hosts = (process.env.ZALO_LINEUP_MEMBERS || 'song-toan').split(',').map((x) => x.trim()).filter(Boolean);
+    const me = verifiedMember(state, message.from);
+    const admin = isAdminSender(message.from) || !!(me && hosts.includes(me.id));
     // anyone else only learns whether the teams are already split (and sees them)
     if (!admin) {
       const sizes = (match.teams || []).map((t) => t.length);
@@ -443,7 +446,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
         const text = `Trận ${when} đã chia đội rồi ✅ (Đội 1: ${sizes[0]} người, Đội 2: ${sizes[1]} người)`;
         return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}`, fallback: text };
       }
-      return { chatId, text: `Trận ${when} chưa chia đội. Admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} sẽ chia đội bằng lệnh "random đội hình" nha 🙏` };
+      return { chatId, text: `Trận ${when} chưa chia đội. ${[(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT, ...(state.members || []).filter((m) => hosts.includes(m.id)).map((m) => m.zaloName || m.name)].join(' hoặc ')} sẽ chia đội bằng lệnh "random đội hình" nha 🙏` };
     }
     // one goalkeeper per team must be known first: the admin tells the bot their shirt numbers
     const pool = playersOf(state, match);

@@ -481,6 +481,15 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
     expect(saved).toBeNull();
     expect(out.text).toContain('xem thử');
   });
+  it('a member named in ZALO_LINEUP_MEMBERS (default song-toan) runs it too', async () => {
+    const st = withKeepers({ ...state, members: state.members.map((m) => (m.id === 'k' ? { ...m, zaloName: 'Song Toàn' } : m)).map((m) => (m.id === 'k' ? { ...m, id: 'k' } : m)) });
+    process.env.ZALO_LINEUP_MEMBERS = 'k';
+    const { out, saved } = await run({ id: 'u7', display_name: 'Song Toàn' }, st);
+    expect(out.text).toContain('đã lưu vào trận');
+    expect(saved).not.toBeNull();
+    const other = await run({ id: 'u9', display_name: 'Người Lạ' }, st);
+    expect(other.saved).toBeNull();
+  });
   it('anyone else is told whether the teams are split, and nothing changes', async () => {
     const split = await run({ id: 'u9', display_name: 'Người Lạ' });
     expect(split.saved).toBeNull();

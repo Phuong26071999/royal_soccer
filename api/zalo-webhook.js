@@ -30,7 +30,7 @@ const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
 const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
-const { findMembers } = require('./_lib/zaloData');
+const { findMembers, senderOf } = require('./_lib/zaloData');
 const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
@@ -252,12 +252,13 @@ function oneOff(a, b) {
 function goalParts(body) {
   const t = normalize0(body).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
-  const refOf = (r) => { const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  // "anh Châu", "em Thi": a leading form of address is not part of the name
+  const refOf = (r0) => { const r = r0.replace(/^(?:(?:anh|chi|em|ban|bac|chu|co|ong|thay) )+(?=\S)/, ''); const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
   // "Toàn phản lưới nhà": an own goal, which counts for the other team and gives nobody a goal
   const og = /^(.+?)\s*\b(?:(?:da|vua|moi) )*(?:ghi ban )?(?:phan luoi(?: nha)?|vao luoi (?:doi )?nha(?: minh)?)$/.exec(t);
   if (og) { const who = refOf(og[1].trim()); return who ? { who, assist: null, own: true } : null; }
   // "tôi kiến tạo cho Duy ghi bàn": the assister first
-  const rev = /^(.+?) (?:kien tao|assist) cho (.+?)(?: (?:(?:da|vua|moi) )*ghi ban)?$/.exec(t);
+  const rev = /^(.+?)(?: (?:da|vua|moi))* (?:kien tao|assist) cho (.+?)(?: (?:(?:da|vua|moi) )*ghi ban)?$/.exec(t);
   if (rev) { const who = refOf(rev[2].trim()); const assist = refOf(rev[1].trim()); return who && assist ? { who, assist } : null; }
   const m = /^(.*?)\s*\b(?:(?:da|vua|moi) )*ghi ban\b ?(.*)$/.exec(t);
   if (!m) return null;
@@ -298,14 +299,19 @@ async function addGoal(body, message, deps) {
   // a shirt number or a name (or "tôi") -> the member among this match's players: { m } | { clash } | { out } | { none }
   const find = (ref) => {
     let all;
-    if (ref.self) all = [verifiedMember(state, message.from)].filter(Boolean);
+    // "tôi": the linked member, else the one whose name matches the Zalo display name (like the other "tôi …" commands)
+    if (ref.self) all = [verifiedMember(state, message.from) || senderOf(state, str(message.from && message.from.display_name, 80), str(message.from && message.from.id, 100))].filter(Boolean);
     else if (ref.no !== undefined) all = (state.members || []).filter((x) => x.number === ref.no);
     else {
       all = findMembers(state, ref.name);
       // a one-letter typo ("Duyn" for Duy) still finds the player when it picks exactly one of this match's players
       if (!all.length) {
         const typed = ref.name.split(' ').filter((w) => w.length >= 3);
-        all = (state.members || []).filter((x) => pool.has(x.id) && typed.some((w) => oneOff(w, normalize0(x.name).split(' ').pop())));
+        const wordsOf = (x) => [normalize0(x.name).split(' ').pop(), ...normalize0(x.zaloName || '').split(' ').filter(Boolean).slice(-1)];
+        const players = (state.members || []).filter((x) => pool.has(x.id));
+        // first a word that is exactly one of the player's own names (the last word of the site name or of the Zalo name), then a one-letter typo of it
+        all = players.filter((x) => typed.some((w) => wordsOf(x).includes(w)));
+        if (!all.length) all = players.filter((x) => typed.some((w) => wordsOf(x).some((v) => oneOff(w, v))));
         if (all.length > 1) all = [];
       }
     }
@@ -423,11 +429,19 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "random đội hình": reshuffle the players of the upcoming match (nothing is saved); no upcoming match -> say so
   if (randomLineupIntent(body)) {
     const state = await (deps.loadState || loadState)();
-    // only the admin or a member whose Zalo is linked (by id, or by the Zalo name saved on the site) may split the teams
-    if (!isAdminSender(message.from) && !verifiedMember(state, message.from)) return { chatId, text: 'Mình chỉ chia đội cho thành viên đã liên kết Zalo thôi nha. Nhắn "tôi là <tên bạn trên web>" để liên kết trước rồi gọi lại giúp mình 🙏' };
     const match = upcomingMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
     if (!match) return { chatId, text: 'Hiện chưa có trận sắp tới nào nên mình chưa random đội hình được. Tạo lịch trận trước rồi nhắn lại nha 📅' };
     const when = [whenText(match.date), match.location].filter(Boolean).join(' · ');
+    const admin = isAdminSender(message.from);
+    // anyone else only learns whether the teams are already split (and sees them)
+    if (!admin) {
+      const sizes = (match.teams || []).map((t) => t.length);
+      if (sizes.length === 2 && sizes.some(Boolean)) {
+        const text = `Trận ${when} đã chia đội rồi ✅ (Đội 1: ${sizes[0]} người, Đội 2: ${sizes[1]} người)`;
+        return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}`, fallback: text };
+      }
+      return { chatId, text: `Trận ${when} chưa chia đội. Admin ${(process.env.ZALO_ADMIN_NAME || '').trim() || ADMIN_DEFAULT} sẽ chia đội bằng lệnh "random đội hình" nha 🙏` };
+    }
     // one goalkeeper per team must be known first: the admin tells the bot their shirt numbers
     const pool = playersOf(state, match);
     // goalkeepers named in this very message win over the saved ones (and are not saved: a random is only a preview)
@@ -441,7 +455,18 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     }
     const teams = randomTeams(st, match, deps.rand);
     if (!teams) return { chatId, text: `Trận ${when} chưa có ai tham gia để random. Điểm danh người đá ở thẻ trận trên website rồi nhắn lại nha.` };
-    const text = `Đội hình random cho trận ${when} (chưa lưu, chốt trên website nha)\n🧤 Thủ môn: ${keepers.map((m) => `${m.name} (số ${m.number})`).join(', ')}`;
+    // the admin's random is saved into the match (group chat); "random thử" stays a preview
+    const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+    const save = deps.saveState || (getBackend() ? saveState : null);
+    const preview = /\bthu\b/.test(normalize0(body)) || !save || !group || chatId !== group;
+    let saved = false;
+    if (!preview) {
+      try {
+        await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, teams } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+        saved = true;
+      } catch (err) { console.error('[zalo-webhook] could not save the random teams'); }
+    }
+    const text = `Đội hình random cho trận ${when} (${saved ? 'đã lưu vào trận ✅' : preview ? 'chỉ xem thử, chưa lưu' : 'chưa lưu được, thử lại sau nha'})\n🧤 Thủ môn: ${keepers.map((m) => `${m.name} (số ${m.number})`).join(', ')}`;
     // every random also draws two different club crests and another background
     const rnd = deps.rand || Math.random;
     const crests = [...CREST_IDS].sort(() => rnd() - 0.5).slice(0, 2);

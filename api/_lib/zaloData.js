@@ -751,4 +751,4 @@ function shirtPhoto(raw, state) {
   return hit && hit.owners.length === 1 ? `/api/member-card?m=${encodeURIComponent(hit.owners[0].id)}` : '';
 }
 
-module.exports = { LOW_BALANCE, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, PRESET_VENUES };
+module.exports = { LOW_BALANCE, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, senderOf, PRESET_VENUES };

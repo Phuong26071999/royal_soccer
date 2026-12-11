@@ -54,7 +54,7 @@ describe('"show đội hình" on the bot', () => {
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
   afterEach(() => { process.env = env; });
-  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
 
   it('recognises asking to see the lineup', () => {
     expect(webhook.lineupIntent('show đội hình đi')).toBe(true);
@@ -146,7 +146,7 @@ describe('random GIF on the bot', () => {
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
   afterEach(() => { process.env = env; });
-  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
   const giphy = (tags) => async (url) => { tags.push(new URL(url).searchParams.get('tag')); return { ok: true, json: async () => ({ data: { url: 'https://giphy.com/gifs/x', images: { downsized: { url: 'https://media2.giphy.com/media/abc/giphy.gif' } } } }) }; };
 
   it('recognises the command and its topic', () => {
@@ -276,7 +276,7 @@ describe('random lineup uses the attendance list', () => {
     const env = process.env;
     const att = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const st = withKeepers({ members, matches: [{ id: 'att', date: '2999-12-18T18:00', location: 'Sports Club', teams: [], attendees: att }] });
-    const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random thử đội hình' } };
+    const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random thử đội hình' } };
     const out = await webhook.handleEvent(evt, { loadState: async () => st, now: '2999-12-01T00:00:00Z' });
     process.env = env;
     expect(out.photo).toMatch(/^\/api\/lineup\?m=att&x=/);
@@ -321,7 +321,7 @@ describe('random lineup needs the goalkeepers first', () => {
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
   afterEach(() => { process.env = env; });
-  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
   it('refuses until two keepers are among the players, and says how to set them', async () => {
     const one = { ...state, members: state.members.map((m) => ({ ...m, keeper: m.id === 'a' })) };
     const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => one, now: '2999-12-01T00:00:00Z' });
@@ -335,7 +335,7 @@ describe('random lineup with the goalkeepers in the same message', () => {
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
   afterEach(() => { process.env = env; });
-  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
   it('"random đội hình, số 3 và số 5 sẽ là GK": random with those two in goal, nothing saved', async () => {
     let saved = false;
     const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình, số 3 và số 5 sẽ là GK'), { loadState: async () => state, saveState: async () => { saved = true; }, now: '2999-12-01T00:00:00Z' });
@@ -373,6 +373,8 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     expect(webhook.goalIntent('số 8 ghi bàn')).toBe(true);
     expect(webhook.goalIntent('số 10 đã ghi bàn')).toBe(true);
     expect(webhook.goalIntent('tôi kiến tạo cho Duy ghi bàn')).toBe(true);
+    expect(webhook.goalIntent('tôi đã kiến tạo cho Thi')).toBe(true);
+    expect(webhook.goalIntent('Hùng vừa kiến tạo cho số 8 ghi bàn')).toBe(true);
     expect(webhook.goalIntent('Người j kiến tạo cho số 8')).toBe(true);
     expect(webhook.goalIntent('số 10 vừa ghi bàn do số 8 kiến tạo')).toBe(true);
     expect(webhook.goalIntent('ai ghi bàn nhiều nhất')).toBe(false);
@@ -417,7 +419,11 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     const typo = await run('Duyn mới ghi bàn', duy);
     expect(typo.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
     expect((await run('Duxx mới ghi bàn', duy)).saved).toBeNull();
+    expect((await run('anh Người h ghi bàn do Người j kiến tạo')).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
+    const zalo = { ...live, members: live.members.map((m) => (m.id === 'j' ? { ...m, name: 'shinichi kuthi', zaloName: 'Minh Thi' } : m)) };
+    expect((await run('Thi ghi bàn do Người h kiến tạo', zalo)).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'j', assist: 'h' });
     expect(webhook.goalIntent('tôi ghi bàn vào lưới đội nhà')).toBe(true);
+    expect(webhook.goalIntent('Khang đã phản lưới')).toBe(true);
     expect(webhook.goalIntent('tôi ghi bàn rồi')).toBe(true);
     expect(webhook.goalIntent('số 8 ghi bàn rồi nhé')).toBe(true);
     expect(webhook.goalIntent('Duy đá phản lưới nhà')).toBe(true);
@@ -440,26 +446,45 @@ describe('"số 8 ghi bàn do số 10 kiến tạo"', () => {
     expect(ok.text).toContain('Người l');
     expect(saved.matches[0].stats.l).toEqual({ g: 1, a: 0 });
     expect(saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'l', assist: 'j' });
-    const stranger = await webhook.handleEvent({ ...evt('@Bot David Truong tôi ghi bàn'), message: { ...evt('@Bot David Truong tôi ghi bàn').message, from: { id: 'zz', display_name: 'Người Lạ', is_bot: false } } }, { loadState: async () => mine, saveState: async () => {}, now: during });
+    const stranger = await webhook.handleEvent({ ...evt('@Bot David Truong tôi ghi bàn'), message: { ...evt('@Bot David Truong tôi ghi bàn').message, from: { id: 'zz', display_name: 'Kẻ Xa Xôi', is_bot: false } } }, { loadState: async () => mine, saveState: async () => {}, now: during });
     expect(stranger.text).toContain('liên kết');
     const lie = await webhook.handleEvent(evt('@Bot David Truong tôi đã ghi 10 bàn'), { loadState: async () => mine, saveState: async () => { throw new Error('must not save'); }, now: during });
     expect(lie.text).not.toContain('Bàn thắng');
   });
 });
 
-describe('random lineup is for verified callers only', () => {
+describe('random lineup: admin saves it, everyone else hears the status', () => {
   const env = process.env;
-  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
   afterEach(() => { process.env = env; });
-  const evt = (from) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { is_bot: false, ...from }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random đội hình' } });
-  const run = (from) => webhook.handleEvent(evt(from), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
-  it('refuses a stranger and points to the link command', async () => {
-    const out = await run({ id: 'zz', display_name: 'Người Lạ' });
-    expect(out.photo).toBeUndefined();
-    expect(out.text).toContain('liên kết');
+  const evt = (from, text = 'random đội hình') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { is_bot: false, ...from }, chat: { id: 'g1', chat_type: 'GROUP' }, text: `@Bot David Truong ${text}` } });
+  const admin = { id: 'zz', display_name: 'Hoàng Phương' };
+  const run = async (from, st = withKeepers(state), text) => {
+    let saved = null;
+    const out = await webhook.handleEvent(evt(from, text), { loadState: async () => st, saveState: async (s) => { saved = s; }, now: '2999-12-01T00:00:00Z' });
+    return { out, saved };
+  };
+  it('the admin\'s random is saved into the match', async () => {
+    const { out, saved } = await run(admin);
+    expect(out.photo).toBeTruthy();
+    expect(out.text).toContain('đã lưu vào trận');
+    const next = saved.matches.find((m) => m.id === 'next');
+    expect(next.teams.flat().sort()).toEqual(state.matches[1].teams.flat().sort());
   });
-  it('lets a linked member (by id) and the admin through', async () => {
-    expect((await run({ id: 'u1', display_name: 'Tên khác' })).photo).toBeTruthy();
-    expect((await run({ id: 'zz', display_name: 'Hoàng Phương' })).photo).toBeTruthy();
+  it('"random thử" by the admin saves nothing', async () => {
+    const { out, saved } = await run(admin, withKeepers(state), 'random thử đội hình');
+    expect(out.photo).toBeTruthy();
+    expect(saved).toBeNull();
+    expect(out.text).toContain('xem thử');
+  });
+  it('anyone else is told whether the teams are split, and nothing changes', async () => {
+    const split = await run({ id: 'u9', display_name: 'Người Lạ' });
+    expect(split.saved).toBeNull();
+    expect(split.out.text).toContain('đã chia đội');
+    const open = { ...state, matches: [{ ...state.matches[1], teams: [[], []] }] };
+    const none = await run({ id: 'u9', display_name: 'Người Lạ' }, open);
+    expect(none.saved).toBeNull();
+    expect(none.out.photo).toBeUndefined();
+    expect(none.out.text).toContain('chưa chia đội');
   });
 });

@@ -40,10 +40,13 @@ function loadYouTubeApi(): Promise<void> {
   return youtubeApi;
 }
 
-/** Match minutes, football style: 81:03, 117:05. */
+/** Clock time: 5:03 under an hour, 1:57:05 from an hour on. */
 const fmt = (t: number) => {
   const s = Math.max(0, Math.round(t));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 const isPlaying = (p: YTPlayer) => [1, 3].includes(p.getPlayerState()); // PLAYING, BUFFERING
 

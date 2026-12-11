@@ -296,6 +296,9 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
         </div>
 
         <div className="sc-gv-bar">
+          <button type="button" className="sc-gv-play" onClick={toggle} disabled={!ready} aria-label={playing ? 'Tạm dừng' : 'Phát'}>
+            <i className={`bx ${playing ? 'bx-pause' : 'bx-play'}`} aria-hidden="true"></i>
+          </button>
           <span className="sc-gv-clock">{fmt(t)} / {fmt(duration)}</span>
           <button type="button" className="sc-gv-full-btn" onClick={toggleFull} aria-label={full ? 'Thu nhỏ' : 'Phóng to'} title={full ? 'Thu nhỏ' : 'Phóng to'}>
             <i className={`bx ${full ? 'bx-exit-fullscreen' : 'bx-fullscreen'}`} aria-hidden="true"></i>
@@ -307,28 +310,26 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
         </div>
 
         <div className="sc-gv-timeline">
-          <button type="button" className="sc-gv-play" onClick={toggle} disabled={!ready} aria-label={playing ? 'Tạm dừng' : 'Phát'}>
-            <i className={`bx ${playing ? 'bx-pause' : 'bx-play'}`} aria-hidden="true"></i>
-          </button>
           <div className="sc-gv-track" onClick={seekTimeline}>
             {goals.map((g, i) => (
               <button key={g.n} type="button" className={`sc-gv-dot ${g.team === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`}
                 style={{ left: pct(g.start) }} data-tip={label(i)} aria-label={label(i)} disabled={!ready}
                 onClick={(e) => { e.stopPropagation(); playGoal(i, false); }} />
             ))}
+            <span className="sc-gv-fill" style={{ width: pct(t) }} aria-hidden="true" />
             <span className="sc-gv-head-line" style={{ left: pct(t) }} aria-hidden="true" />
           </div>
         </div>
 
         <div className="sc-gv-lists">
           {(['A', 'B'] as const).map((side) => (
-            <section key={side} className={`sc-gv-col ${side === 'A' ? 'a' : 'b'}`}>
-              <h3>{teams[side]} <b>{sheet.score[side]}</b></h3>
+            <div key={side} className={`sc-gv-col ${side === 'A' ? 'a' : 'b'}`}>
+              <h3>{teams[side]}<span>{sheet.score[side]} bàn thắng</span></h3>
               <ol className="sc-gv-list">
                 {goals.map((g, i) => g.team !== side ? null : (
                   <li key={g.n}>
                     <button type="button" className={`${side === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`} disabled={!ready} onClick={() => playGoal(i, false)}>
-                      <span className="n">{g.n}</span>
+                      <span className="n">{goals.slice(0, i).filter((x) => x.team === side).length + 1}</span>
                       <span className="when">{fmt(g.start)}</span>
                       <span className="who">{teams[g.team]}</span>
                       <b>{g.score.replace('-', '–')}</b>
@@ -337,7 +338,7 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
                 ))}
                 {!goals.some((g) => g.team === side) && <li className="sc-muted sc-gv-none">Chưa có bàn thắng</li>}
               </ol>
-            </section>
+            </div>
           ))}
         </div>
       </div>

@@ -272,6 +272,7 @@ const FundTab = ({
   const summary = fundSummary(state);
   const rows = useMemo(() => state.members.map((m) => ({ member: m, ledger: memberLedger(state, m.id) })), [state]);
   const lowCount = rows.filter((r) => r.ledger.balance < LOW_BALANCE).length;
+  const sosCount = rows.filter((r) => r.ledger.balance < 0).length;
 
   const q = query.trim().toLowerCase();
   const byName = (a: Member, b: Member) => a.name.localeCompare(b.name, 'vi');
@@ -308,8 +309,8 @@ const FundTab = ({
         <div className="sc-stat"><small>Tổng đã chi</small><b>{formatMoney(summary.totalOut)}</b><span>{state.expenses.length} khoản</span></div>
         <div className="sc-stat">
           <small>Cần đóng quỹ</small>
-          <b className={lowCount ? 'warn' : ''}>{lowCount}/{rows.length}</b>
-          <span>{lowCount ? `người quỹ dưới ${formatMoney(LOW_BALANCE)}` : 'không ai dưới mức tối thiểu'}</span>
+          <b className={sosCount ? 'sos' : lowCount ? 'warn' : ''}>{lowCount}/{rows.length}</b>
+          <span>{lowCount ? `${lowCount - sosCount} sắp hết · ${sosCount} SOS` : 'không ai dưới mức tối thiểu'}</span>
         </div>
       </div>
 
@@ -352,7 +353,7 @@ const FundTab = ({
       {list.length ? (
         <div className="sc-table-wrap">
           <table className="sc-fund-table">
-            <caption className="sc-sr">Số dư quỹ của từng thành viên. Dòng đỏ là quỹ dưới {formatMoney(LOW_BALANCE)}.</caption>
+            <caption className="sc-sr">Số dư quỹ của từng thành viên. Dòng vàng là quỹ dưới {formatMoney(LOW_BALANCE)} (sắp hết), dòng đỏ là quỹ âm (SOS).</caption>
             <thead>
               <tr>
                 <th scope="col">#</th>
@@ -367,8 +368,9 @@ const FundTab = ({
             <tbody>
               {list.map(({ member: m, ledger }, i) => {
                 const low = ledger.balance < LOW_BALANCE;
+                const sos = ledger.balance < 0;
                 return (
-                  <tr key={m.id} className={low ? 'low' : ''} tabIndex={0} onClick={() => setOpenId(m.id)}
+                  <tr key={m.id} className={sos ? 'sos' : low ? 'low' : ''} tabIndex={0} onClick={() => setOpenId(m.id)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(m.id); } }}
                     aria-label={`Xem lịch sử đóng quỹ của ${m.name}`}>
                     <td className="muted">{i + 1}</td>
@@ -376,10 +378,12 @@ const FundTab = ({
                     <td className="num">{m.number !== null && m.number !== undefined ? m.number : '–'}</td>
                     <td className="num in">{formatMoney(ledger.contributed)}<small>{ledger.deposits.length} lượt</small></td>
                     <td className="num used">{ledger.spent ? formatMoney(ledger.spent) : '–'}<small>{ledger.history.length} buổi</small></td>
-                    <td className={`num bal ${low ? 'neg' : 'pos'}`}>{ledger.balance < 0 ? '-' : ''}{formatMoney(Math.abs(ledger.balance))}</td>
+                    <td className={`num bal ${sos ? 'neg' : low ? 'warn' : 'pos'}`}>{ledger.balance < 0 ? '-' : ''}{formatMoney(Math.abs(ledger.balance))}</td>
                     <td>
                       {low
-                        ? <span className="sc-status red"><i className={`bx ${ledger.balance < 0 ? 'bxs-error-circle' : 'bxs-error'}`} aria-hidden="true"></i>{ledger.balance < 0 ? 'Đang nợ' : 'Sắp hết'}</span>
+                        ? (sos
+                          ? <span className="sc-status sos"><i className="bx bxs-error-circle" aria-hidden="true"></i>SOS</span>
+                          : <span className="sc-status warn"><i className="bx bxs-error" aria-hidden="true"></i>Sắp hết</span>)
                         : <span className="sc-status ok"><i className="bx bxs-check-circle" aria-hidden="true"></i>Ổn</span>}
                     </td>
                   </tr>

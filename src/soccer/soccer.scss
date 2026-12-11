@@ -209,6 +209,8 @@ $ease: cubic-bezier(.16, 1, .3, 1);
 .sc-detail-head .sc-field-name { flex: 1; input { width: 100%; font-size: 3.2rem !important; letter-spacing: .03em; padding: .2rem 1.4rem 0 !important; } }
 .sc-detail-head .sc-field-number { flex-shrink: 0; width: 8rem; > span { text-align: center; } input { width: 100%; text-align: center; font-size: 3.2rem !important; padding: .2rem .4rem 0 !important; } }
 .sc-detail-head .sc-shirt.big { align-self: center; }
+.sc-detail-head .sc-field-tier { flex-shrink: 0; > span { text-align: center; } .sc-tier-static { height: 4.8rem; justify-content: center; gap: .6rem; i { color: $soft; font-size: 1.8rem; } } }
+.sc-segment.compact { display: flex; gap: .4rem; button { width: 4rem; height: 4.8rem; padding: 0; justify-content: center; b { font-size: 2.2rem; } } }
 .sc-dialog-actions { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 1rem; margin: 1.4rem -2.4rem 0; padding: 1.2rem 2.4rem; background: $surface; border-top: .1rem solid $line; .sc-btn { min-width: 11rem; } }
 .sc-photo-btn { position: relative; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; padding: 0; width: 88px; height: 88px; align-self: center; .sc-avatar { display: grid; width: 100% !important; height: 100% !important; font-size: 3.4rem !important; } img.sc-avatar { display: block; }
     &:disabled { cursor: progress; }
@@ -218,7 +220,7 @@ $ease: cubic-bezier(.16, 1, .3, 1);
 .sc-warn { display: block; color: $warn; margin: -1.2rem 0 1.6rem; }
 .sc-detail-head + .sc-error { margin: -1.2rem 0 1.6rem; }
 .sc-label { display: block; color: $soft; font-size: 1.35rem; margin-bottom: .8rem; }
-.sc-tier-picker { margin-bottom: 1.4rem; }
+.sc-tier-note { margin: 0 0 1.6rem; }
 .sc-segment { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem;
     button { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .9rem .4rem .8rem; border-radius: $r-sm;
         background: rgba(var(--sc-ink-rgb), .35) !important; box-shadow: inset 0 0 0 .1rem $line; transition: transform .2s $ease, box-shadow .2s, background .2s;
@@ -1831,7 +1833,7 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
     h3 i { color: $accent; } .sc-muted { margin: 0 0 .8rem; font-size: 1.25rem; } }
 .sc-wait-tag { margin-left: .8rem; padding: .15rem .8rem; border-radius: 99rem; font-size: 1.1rem; font-weight: 600; color: $accent; background: rgba(var(--sc-accent-rgb), .14); white-space: nowrap; }
 .sc-tab-badge { margin-left: .5rem; min-width: 1.9rem; height: 1.9rem; padding: 0 .5rem; border-radius: 99rem; display: inline-grid; place-items: center; font-size: 1.1rem; font-weight: 800; color: $accent-ink; background: $accent; }
-.sc-zalo-name { margin-bottom: 1.4rem; .sc-link-field { display: flex; flex-direction: column; gap: .5rem; } }
+.sc-zalo-name { display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1.4rem; .sc-link-field { display: flex; flex-direction: column; gap: .5rem; } }
 .sc-waiting-dialog { width: min(52rem, 100%); h2 { display: flex; align-items: center; gap: .8rem; i { color: $accent; } small { font-size: 1.4rem; color: $soft; } } .sc-paylist { max-height: 56vh; overflow-y: auto; } .sc-wait-sub { display: block; font-size: 1.15rem; color: $soft; font-weight: 500; } }
 .sc-wait-btn .sc-tab-badge { margin-left: .6rem; }
 

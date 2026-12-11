@@ -152,6 +152,9 @@ async function handler(req, res) {
       const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);
       if (!writes.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: writes.retryAfter });
     }
+    // the Zalo link belongs to the bot ("tôi là …"): a site save keeps what is stored, never what the client sent
+    const linked = new Map(current.members.map((m) => [m.id, m]));
+    clean.members = clean.members.map((m) => ({ ...m, zaloName: (linked.get(m.id) || {}).zaloName || '', zaloId: (linked.get(m.id) || {}).zaloId || '' }));
     const next = { version: current.version + 1, updatedAt: new Date().toISOString(), ...clean };
     await saveState(next);
     // Saved for real: announce created/deleted matches. Never throws, never blocks the save result.

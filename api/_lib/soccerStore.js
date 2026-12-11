@@ -290,7 +290,7 @@ function applyTitleVote(member, { title, voter, on }) {
 }
 
 /** Fields the per-member update may change (never the id). */
-const MEMBER_FIELDS = ['name', 'zaloName', 'keeper', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
+const MEMBER_FIELDS = ['name', 'keeper', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
 
 /** Applies a partial change to one member and returns the validated member. Throws ValidationError for bad values. */
 function applyMemberPatch(existing, patch) {

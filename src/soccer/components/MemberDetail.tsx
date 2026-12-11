@@ -43,7 +43,6 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
-  const [zaloName, setZaloName] = useState(member.zaloName || '');
   const [keeper, setKeeper] = useState(!!member.keeper);
   const [number, setNumber] = useState(member.number === null ? '' : String(member.number));
   const [numberError, setNumberError] = useState('');
@@ -87,7 +86,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
   const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
-  const dirty = lookChanged || name.trim() !== member.name || zaloName.trim() !== (member.zaloName || '') || draftNumber !== member.number || tier !== member.tier || keeper !== !!member.keeper
+  const dirty = lookChanged || name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier || keeper !== !!member.keeper
     || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
@@ -184,7 +183,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, zaloName: zaloName.trim().slice(0, 60), number: draftNumber, tier, keeper, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, keeper, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -265,11 +264,25 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
                     onChange={(e) => { setNumber(e.target.value.replace(/[^0-9]/g, '')); setNumberError(""); }}
                     onKeyDown={(e) => e.key === "Enter" && save()} />
                 </label>
+                <div className="sc-field sc-field-tier">
+                  <span>Tier</span>
+                  {fundUnlocked ? (
+                    <div className="sc-segment compact" role="radiogroup" aria-label="Tier">
+                      {[5, 4, 3, 2, 1].map((t) => (
+                        <button key={t} type="button" role="radio" aria-checked={tier === t} title={TIERS[t].name}
+                          className={`t${t}${tier === t ? ' on' : ''}`} onClick={() => setTier(t)}><b>{TIERS[t].label}</b></button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="sc-tier-static" title="Cần mở khóa bằng PIN admin để đổi tier"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><i className="bx bx-lock-alt" aria-hidden="true"></i></div>
+                  )}
+                </div>
               </>
             ) : (
               <>
                 <h2 id="sc-detail-name">{member.name}</h2>
                 <span className="sc-shirt big">{member.number ?? "--"}</span>
+                <b className={`sc-tier big t${member.tier}`} title={TIERS[member.tier].name}>{TIERS[member.tier].label}</b>
               </>
             )}
           </div>
@@ -288,34 +301,13 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-dpane" hidden={tab !== 'card'}>
         <div className="sc-zalo-name">
-          {isAdmin ? (
-            <label className="sc-link-field"><span>Tên trên Zalo (bot dùng để tìm thành viên khi báo đóng quỹ, duyệt…)</span>
-              <input value={zaloName} maxLength={60} placeholder="Tên hiển thị trong nhóm Zalo, VD: Hoangphuong" onChange={(e) => setZaloName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></label>
-          ) : (
-            <><span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa đặt'}</span></>
-          )}
+          <span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa liên kết'}</span>
         </div>
 
         {isAdmin && (
           <label className="sc-check"><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Thích làm thủ môn (chia đội sẽ xếp mỗi đội một người)</label>
         )}
 
-        <div className="sc-tier-picker">
-          <span className="sc-label">Tier (năng lực)</span>
-          {isAdmin && fundUnlocked ? (
-            <div className="sc-segment" role="radiogroup" aria-label="Tier">
-              {[5, 4, 3, 2, 1].map((t) => (
-                <button key={t} type="button" role="radio" aria-checked={tier === t}
-                  className={`t${t}${tier === t ? ' on' : ''}`} onClick={() => setTier(t)}>
-                  <b>{TIERS[t].label}</b><small>{TIERS[t].name}</small>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span>{isAdmin && <small className="sc-muted"> · Cần mở khóa bằng PIN admin để đổi tier</small>}</div>
-          )}
-        <p className="sc-muted sc-tier-note">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
-        </div>
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>

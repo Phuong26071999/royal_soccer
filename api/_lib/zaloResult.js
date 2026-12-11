@@ -27,7 +27,7 @@ function resultData(state, matchId) {
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const teamOf = (id) => (match.teams || []).findIndex((ids) => ids.includes(id)) + 1;
   const scorers = Object.entries(match.stats || {})
-    .map(([id, s]) => ({ name: (byId.get(id) || {}).name, team: teamOf(id), g: s.g || 0, a: s.a || 0 }))
+    .map(([id, s]) => ({ id, name: (byId.get(id) || {}).name, team: teamOf(id), g: s.g || 0, a: s.a || 0 }))
     .filter((r) => r.name && r.g + r.a > 0)
     .sort((x, y) => y.g - x.g || y.a - x.a)
     ;

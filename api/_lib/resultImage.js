@@ -20,7 +20,7 @@ function potm(m, y) {
 }
 
 /** teams: [{ name, logo }], score: [a, b] | null, scorers: [{ name, team, g, a }], mvp: { name, team } | null. */
-function buildResultSvg({ when = '', place = '', teams, score = null, scorers = [], mvp = null, background = null }) {
+function buildResultSvg({ when = '', place = '', teams, score = null, scorers = [], mvp = null, background = null, goal = null }) {
   const win = score && score[0] !== score[1] ? (score[0] > score[1] ? 0 : 1) : -1;
   const per = [1, 2].map((n) => scorers.filter((r) => r.team === n).slice(0, 10));
   const rows = Math.max(per[0].length, per[1].length);
@@ -44,7 +44,7 @@ function buildResultSvg({ when = '', place = '', teams, score = null, scorers = 
     const balls = r.g > 4
       ? `<use href="#ball" transform="translate(${from + ox} ${y - 26})"/><text x="${from + dir * 34}" y="${y}" text-anchor="${left ? 'end' : 'start'}" font-size="32" fill="#c6f432">×${r.g}</text>`
       : Array.from({ length: n }, (_, j) => `<use href="#ball" transform="translate(${from + dir * j * 30 + ox} ${y - 26})"/>`).join('');
-    return `<text x="${left ? 366 : 714}" y="${y}" text-anchor="${left ? 'end' : 'start'}" font-size="38" fill="#fff" letter-spacing="1">${esc(clip(r.name, 12).toUpperCase())}${r.a ? `<tspan dx="8" dy="-5" fill="rgba(255,255,255,.55)" font-size="26">${r.a} KT</tspan>` : ''}</text>${balls}`;
+    return `<text x="${left ? 366 : 714}" y="${y}" text-anchor="${left ? 'end' : 'start'}" font-size="38" fill="${goal && goal.id === r.id ? '#c6f432' : '#fff'}" letter-spacing="1">${esc(clip(r.name, 12).toUpperCase())}${r.a ? `<tspan dx="8" dy="-5" fill="rgba(255,255,255,.55)" font-size="26">${r.a} KT</tspan>` : ''}</text>${balls}`;
   }).join('');
 
   const crest = (t, i) => {
@@ -71,8 +71,9 @@ function buildResultSvg({ when = '', place = '', teams, score = null, scorers = 
   <text x="540" y="${Math.round(baseY - size * 0.35 + 16)}" text-anchor="middle" font-size="48" fill="rgba(255,255,255,.85)" letter-spacing="2">VS</text>
   <circle cx="540" cy="62" r="40" fill="rgba(255,255,255,.95)"/>
   ${LOGO ? `<image href="${LOGO}" x="505" y="27" width="70" height="70" clip-path="url(#lg)"/>` : ''}
-  <text x="540" y="156" text-anchor="middle" font-size="52" fill="#fff" letter-spacing="10">FULL TIME</text>
+  <text x="540" y="156" text-anchor="middle" font-size="52" fill="#fff" letter-spacing="10">${goal ? 'GOAL!' : 'FULL TIME'}</text>
   <rect x="500" y="172" width="80" height="6" fill="#c6f432"/>
+  ${goal ? `<text x="540" y="222" text-anchor="middle" font-size="40" fill="#fff" letter-spacing="3">${esc(clip(`${goal.scorer.name}${goal.scorer.number != null ? ` (${goal.scorer.number})` : ''}${goal.assist ? ` · KT ${goal.assist.name}${goal.assist.number != null ? ` (${goal.assist.number})` : ''}` : ''}`, 40).toUpperCase())}</text>` : ''}
   ${teams.map(crest).join('\n  ')}
   <text x="270" y="750" text-anchor="middle" font-size="36" fill="${color(0)}" letter-spacing="8">${esc(teams[0].name.toUpperCase())}</text>
   <text x="810" y="750" text-anchor="middle" font-size="36" fill="${color(1)}" letter-spacing="8">${esc(teams[1].name.toUpperCase())}</text>

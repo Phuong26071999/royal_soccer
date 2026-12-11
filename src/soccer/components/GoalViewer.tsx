@@ -40,10 +40,13 @@ function loadYouTubeApi(): Promise<void> {
   return youtubeApi;
 }
 
-/** Match minutes, football style: 81:03, 117:05. */
+/** Clock time: 5:03 under an hour, 1:57:05 from an hour on. */
 const fmt = (t: number) => {
   const s = Math.max(0, Math.round(t));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 };
 const isPlaying = (p: YTPlayer) => [1, 3].includes(p.getPlayerState()); // PLAYING, BUFFERING
 
@@ -270,7 +273,7 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
   return (
     <div className={`sc-overlay${full ? ' sc-gv-full-layer' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dialog} className={`sc-dialog sc-gv${full ? ' full' : ''}`} role="dialog" aria-modal="true" aria-labelledby="sc-gv-title">
-        <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
+        <button type="button" className="sc-close sc-gv-close" onClick={onClose}><i className="bx bx-x" aria-hidden="true"></i>Đóng</button>
         <header className="sc-gv-head">
           <div>
             <h2 id="sc-gv-title">Bàn thắng</h2>
@@ -319,18 +322,26 @@ const GoalViewer = ({ sheet, title, onClose }: Props) => {
           <span className="sc-gv-lane b">{teams.B}</span>
         </div>
 
-        <ol className="sc-gv-list">
-          {goals.map((g, i) => (
-            <li key={g.n}>
-              <button type="button" className={`${g.team === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`} disabled={!ready} onClick={() => playGoal(i, false)}>
-                <span className="n">{g.n}</span>
-                <span className="when">{fmt(g.start)}</span>
-                <span className="who">{teams[g.team]}</span>
-                <b>{g.score.replace('-', '–')}</b>
-              </button>
-            </li>
+        <div className="sc-gv-lists">
+          {(['A', 'B'] as const).map((side) => (
+            <section key={side} className={`sc-gv-col ${side === 'A' ? 'a' : 'b'}`}>
+              <h3>{teams[side]} <b>{sheet.score[side]}</b></h3>
+              <ol className="sc-gv-list">
+                {goals.map((g, i) => g.team !== side ? null : (
+                  <li key={g.n}>
+                    <button type="button" className={`${side === 'A' ? 'a' : 'b'}${goal === i ? ' on' : ''}`} disabled={!ready} onClick={() => playGoal(i, false)}>
+                      <span className="n">{g.n}</span>
+                      <span className="when">{fmt(g.start)}</span>
+                      <span className="who">{teams[g.team]}</span>
+                      <b>{g.score.replace('-', '–')}</b>
+                    </button>
+                  </li>
+                ))}
+                {!goals.some((g) => g.team === side) && <li className="sc-muted sc-gv-none">Chưa có bàn thắng</li>}
+              </ol>
+            </section>
           ))}
-        </ol>
+        </div>
       </div>
     </div>
   );

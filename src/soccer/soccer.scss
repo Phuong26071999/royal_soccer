@@ -1247,7 +1247,7 @@ $team-a: $bib;      // top lane
 $team-b: $accent;   // bottom lane
 .sc-vid-goals { align-self: flex-start; }
 .sc-gv { width: min(116rem, 100%); max-height: calc(100dvh - 3rem); overflow-x: hidden; }
-.sc-gv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; padding-right: 4.4rem;
+.sc-gv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.6rem; flex-wrap: wrap; margin-bottom: 1.4rem; padding-right: 10rem;
     h2 { font-family: $display; font-weight: 800; font-size: 3rem; line-height: 1; text-transform: uppercase; }
     .sc-muted { margin-top: .3rem; font-size: 1.5rem; } }
 .sc-gv-score { display: flex; align-items: center; gap: 1rem; font-size: 1.5rem; font-weight: 600;
@@ -1286,28 +1286,29 @@ button.sc-gv-play { width: 4.6rem; height: 4.6rem; flex-shrink: 0; border-radius
 button.sc-gv-full-btn { width: 4.2rem; height: 4.2rem; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; font-size: 2.4rem; color: $text; box-shadow: inset 0 0 0 .15rem $line;
     &:hover { box-shadow: inset 0 0 0 .15rem $chalk; } }
 .sc-overlay.sc-gv-full-layer { padding: 0; }
-html:has(.sc-gv.full) { overflow: hidden; }
-.sc-dialog.sc-gv.full { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column; overflow: hidden;
+html:has(.sc-gv) { overflow: hidden; }
+/* the viewer always fills the window: big videos on top, the two goal lists (one per team) pinned below */
+.sc-overlay:has(.sc-gv) { padding: 0; }
+.sc-dialog.sc-gv { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; display: flex; flex-direction: column; overflow: hidden;
     padding: max(1.2rem, env(safe-area-inset-top)) max(1.6rem, env(safe-area-inset-right)) max(.8rem, env(safe-area-inset-bottom)) max(1.6rem, env(safe-area-inset-left));
     > * { flex-shrink: 0; }
-    .sc-close { top: max(1rem, env(safe-area-inset-top)); }
+    .sc-close.sc-gv-close { top: max(1rem, env(safe-area-inset-top)); right: max(1.4rem, env(safe-area-inset-right)); z-index: 5; width: auto; height: 4rem; padding: 0 1.6rem 0 1rem; border-radius: 2rem; display: inline-flex; align-items: center; gap: .4rem; font-size: 1.6rem; font-weight: 700; color: $accent-ink; background: $accent; box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .45); i { font-size: 2.4rem; } &:hover { background: $text; color: $bg; } }
     .sc-gv-head { margin-bottom: .8rem; h2 { font-size: 2.2rem; } .sc-muted { display: none; } .sc-gv-score b { font-size: 2.6rem; } }
-    .sc-gv-list { display: none; }
     .sc-gv-bar { margin: .8rem 0 .2rem; .sc-gv-all { flex: 0 1 auto; margin-left: auto; } }
-    .sc-gv-players { flex: 1 1 auto; min-height: 0; container-type: size; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: .8rem; }
+    .sc-gv-timeline { padding-bottom: .6rem; }
+    .sc-gv-players { flex: 1 1 auto; min-height: 12rem; container-type: size; display: flex; flex-wrap: nowrap; align-items: center; justify-content: center; gap: .8rem; }
     .sc-gv-player { flex: none; aspect-ratio: 16 / 9; width: min(100cqw, calc(100cqh * 16 / 9)); }
     .sc-gv-players.n2 .sc-gv-player { width: min(calc((100cqw - .8rem) / 2), calc(100cqh * 16 / 9)); } }
 @media (orientation: portrait) {
-    .sc-dialog.sc-gv.full .sc-gv-players.n2 { flex-direction: column;
+    .sc-dialog.sc-gv .sc-gv-players.n2 { flex-direction: column;
         .sc-gv-player { width: min(100cqw, calc((100cqh - .8rem) / 2 * 16 / 9)); } } }
-/* desktop: videos + timeline stay pinned, only the goal list scrolls */
-@media (min-width: 761px) {
-    .sc-gv { display: flex; flex-direction: column; overflow-y: hidden; padding-bottom: 0; }
-    .sc-gv > :not(.sc-gv-list) { flex-shrink: 0; }
-    .sc-gv-list { flex: 1 1 auto; min-height: 9rem; overflow-y: auto; align-content: start; padding-bottom: 2rem; }
-}
-.sc-gv-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); gap: .6rem; padding-bottom: .4rem;
-    button { width: 100%; display: grid; grid-template-columns: 2.4rem 5.4rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .7rem 1rem; border-radius: $r-sm; text-align: left; font-size: 1.5rem; color: $text; background: rgba(var(--sc-ink-rgb), .38); box-shadow: inset 0 0 0 .1rem $line; transition: box-shadow .15s;
+.sc-gv-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; max-height: 24dvh; min-height: 9rem; }
+.sc-gv-col { min-height: 0; display: flex; flex-direction: column; gap: .4rem;
+    h3 { flex-shrink: 0; display: flex; align-items: baseline; gap: .8rem; font-size: 1.6rem; font-weight: 700; b { font-family: $display; font-size: 1.9rem; } }
+    &.a h3 { color: $team-a; } &.b h3 { color: $team-b; } }
+.sc-gv-none { padding: .6rem 0; font-size: 1.4rem; }
+.sc-gv-list { list-style: none; display: grid; grid-template-columns: 1fr; gap: .5rem; flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; padding-bottom: .4rem;
+    button { width: 100%; display: grid; grid-template-columns: 2.4rem 7rem minmax(0, 1fr) auto; align-items: center; gap: .8rem; padding: .6rem 1rem; border-radius: $r-sm; text-align: left; font-size: 1.5rem; color: $text; background: rgba(var(--sc-ink-rgb), .38); box-shadow: inset 0 0 0 .1rem $line; transition: box-shadow .15s;
         &:hover:not(:disabled) { box-shadow: inset 0 0 0 .15rem $chalk; }
         &.on { box-shadow: inset 0 0 0 .2rem $accent; }
         .n { color: $soft; font-variant-numeric: tabular-nums; }
@@ -1316,12 +1317,11 @@ html:has(.sc-gv.full) { overflow: hidden; }
         &.a .who::before { background: $team-a; } &.b .who::before { background: $team-b; }
         b { font-family: $display; font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; } } }
 @media (max-width: 760px) {
-    .sc-gv { max-height: calc(100dvh - 2rem); }
-    .sc-gv-head { padding-right: 4rem; h2 { font-size: 2.6rem; } }
-    .sc-gv-players.n2 { grid-template-columns: 1fr; }
+    .sc-gv-head { padding-right: 9rem; }
     .sc-gv-bar .sc-gv-all { margin-left: 0; flex: 1 1 100%; }
     .sc-gv-timeline { grid-template-columns: 1fr; grid-template-areas: "a" "track" "b"; row-gap: .4rem; .sc-gv-lane { line-height: 2rem; } }
-    .sc-gv-list { grid-template-columns: 1fr; } }
+    .sc-gv-lists { gap: .6rem; max-height: 28dvh; }
+    .sc-gv-list button { grid-template-columns: 1.8rem 5.6rem minmax(0, 1fr) auto; gap: .4rem; padding: .5rem .6rem; font-size: 1.3rem; b { font-size: 1.6rem; } } }
 .sc-vid-links .sc-vid-meta b { color: $text; }
 
 /* five tabs on a phone: tighter buttons so they all fit */

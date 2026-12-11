@@ -7,6 +7,8 @@ export interface Member {
   keeper?: boolean;
   /** Zalo user id, set when the member links themselves with the bot ("lk zalo" / "tôi là Kane"). */
   zaloId?: string;
+  /** The admin approved this Zalo link on the website: the member can log in with a code sent to the bot. */
+  zaloVerified?: boolean;
   /** Fun titles voted by the team; the one with most votes is the member's current title. */
   titles?: { text: string; votes: string[] }[];
   /** Shirt number 0-99, null when not set. */
@@ -30,6 +32,14 @@ export interface Member {
   avatarShape?: string;
   /** Look of the player figure on the "Nhân vật" card; absent = a stable automatic look. */
   character?: CharacterLook;
+}
+
+/** The logged-in member (from the session cookie). */
+export interface Me {
+  id: string;
+  name: string;
+  number: number | null;
+  avatar: string;
 }
 
 export interface CharacterLook {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
-import { CharacterLook, Member, SoccerState } from '../types';
+import { CharacterLook, Me, Member, SoccerState } from '../types';
 import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
@@ -9,7 +9,6 @@ import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, norm
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
-import { voterId } from '../api';
 
 interface Props {
   member: Member;
@@ -25,6 +24,14 @@ interface Props {
   onAddDeposit: (memberId: string, amount: number) => void;
   onRemove: (memberId: string) => void;
   onClose: () => void;
+  /** The logged-in member: votes are cast as them. */
+  me: Me | null;
+  /** Logging in is possible on this deployment. */
+  loginOn: boolean;
+  onLogin: () => void;
+  /** Admin (PIN): approve / remove this member's Zalo link, log them out everywhere. */
+  onZaloLink: (memberId: string, op: 'approve' | 'unlink') => void;
+  onLogoutMember: (memberId: string) => void;
 }
 
 /** Fun titles everyone can vote for, no typing needed. */
@@ -39,7 +46,7 @@ const PRESET_TITLES = [
 
 type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 
-const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose }: Props) => {
+const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose, me, loginOn, onLogin, onZaloLink, onLogoutMember }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
@@ -304,6 +311,32 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
           <span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa liên kết'}</span>
         </div>
 
+        {fundUnlocked && loginOn && (
+          <div className="sc-zalo-login">
+            <span className="sc-label">Đăng nhập web bằng Zalo</span>
+            {member.zaloId ? (
+              <>
+                <span className={`sc-chip${member.zaloVerified ? ' ok' : ''}`}>
+                  <i className={`bx ${member.zaloVerified ? 'bx-check-shield' : 'bx-time-five'}`} aria-hidden="true"></i>{' '}
+                  {member.zaloVerified ? 'Đã duyệt' : 'Chờ duyệt'} · Zalo “{member.zaloName || '?'}” · ID …{member.zaloId.slice(-4)}
+                </span>
+                <p className="sc-muted">{member.zaloVerified
+                  ? `${member.name} đăng nhập web được bằng mã gửi cho bot.`
+                  : `Kiểm tra đúng tài khoản Zalo của ${member.name} rồi bấm duyệt. Chỉ khi duyệt, tài khoản này mới đăng nhập web được.`}</p>
+                <div className="sc-zalo-login-actions">
+                  {!member.zaloVerified && <button type="button" className="sc-btn small" onClick={() => onZaloLink(member.id, 'approve')}><i className="bx bx-check" aria-hidden="true"></i>Duyệt liên kết</button>}
+                  {member.zaloVerified && <button type="button" className="sc-btn small ghost" onClick={() => onLogoutMember(member.id)}><i className="bx bx-log-out" aria-hidden="true"></i>Đăng xuất mọi máy</button>}
+                  <button type="button" className="sc-btn small sc-danger ghost" onClick={() => window.confirm(`Gỡ liên kết Zalo của ${member.name}? ${member.name} sẽ bị đăng xuất và phải “lk zalo” lại.`) && onZaloLink(member.id, 'unlink')}>
+                    <i className="bx bx-unlink" aria-hidden="true"></i>Gỡ liên kết
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm, rồi admin duyệt ở đây.</p>
+            )}
+          </div>
+        )}
+
         {isAdmin && (
           <label className="sc-check"><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Thích làm thủ môn (chia đội sẽ xếp mỗi đội một người)</label>
         )}
@@ -431,13 +464,19 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>
           <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Cần {TITLE_MIN_VOTES} người bầu cho {member.name} thì danh hiệu nhiều phiếu nhất mới thành danh hiệu của {member.name} (hiện có {votersOf(member)}/{TITLE_MIN_VOTES} người).</p>
+          {loginOn && !me && (
+            <p className="sc-login-hint">
+              <i className="bx bx-lock-alt" aria-hidden="true"></i> Đăng nhập để bầu, mỗi thành viên một phiếu.{' '}
+              <button type="button" className="sc-btn small" onClick={onLogin}><i className="bx bx-log-in" aria-hidden="true"></i>Đăng nhập</button>
+            </p>
+          )}
           <ul className="sc-titles">
                         {titleList.map((t, i) => {
-              const mine = t.votes.includes(voterId());
+              const mine = Boolean(me) && t.votes.includes(me!.id);
               return (
                 <li key={t.text} className={i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES ? 'top' : ''}>
                   <span>{i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {titleCase(t.text)}</span>
-                  <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
+                  <button type="button" className={mine ? 'on' : ''} disabled={!loginOn} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
                     <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
                   </button>
                 </li>

@@ -1935,3 +1935,39 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-ucard-title { position: relative; text-align: center; font-family: $display; font-weight: 700; font-size: 5.2cqw; line-height: 1.1; text-transform: uppercase; letter-spacing: .08em; color: #f5c542; padding: 1.2cqw 4cqw 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .sc-check { display: flex; align-items: center; gap: .8rem; margin: 1rem 0; font-size: 1.5rem; cursor: pointer; input { width: 1.8rem; height: 1.8rem; accent-color: $accent; } }
+
+/* ---------- logging in with a code confirmed by the Zalo bot ---------- */
+.sc-me { display: inline-flex; align-items: center; gap: .2rem; }
+.sc-me-btn { display: inline-flex; align-items: center; gap: .7rem; padding: .3rem 1.1rem .3rem .3rem; border-radius: 99rem; font-weight: 600; font-size: 1.4rem;
+    box-shadow: inset 0 0 0 .1rem $line; max-width: 18rem;
+    span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &:hover { box-shadow: inset 0 0 0 .1rem $chalk; } }
+.sc-login-dialog { width: min(44rem, 100%); padding-bottom: 2.4rem;
+    h2 { margin-bottom: .6rem; padding-right: 4rem; } }
+.sc-login-lead { font-size: 1.55rem; line-height: 1.5; color: $soft; b { color: $text; } }
+.sc-login-code { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; width: 100%; margin: 1.6rem 0 1.8rem;
+    padding: 1.4rem 1.4rem 1.4rem 2rem; border-radius: 1.6rem; text-align: left; cursor: pointer;
+    background: rgba(var(--sc-accent-rgb), .08); box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .35); transition: box-shadow .2s;
+    &:hover { box-shadow: inset 0 0 0 .15rem rgba(var(--sc-accent-rgb), .7); } }
+.sc-login-code-text { display: flex; align-items: baseline; gap: 1rem; min-width: 0;
+    span { font-size: 1.8rem; font-weight: 600; color: $soft; }
+    b { font-family: $display; font-size: clamp(3.2rem, 10vw, 4.2rem); letter-spacing: .1em; line-height: 1; color: $text; white-space: nowrap; } }
+.sc-login-copy { display: inline-flex; align-items: center; gap: .4rem; flex-shrink: 0; padding: .6rem 1.2rem; border-radius: 99rem;
+    font-size: 1.3rem; font-weight: 600; color: $accent-ink; background: $accent; i { font-size: 1.6rem; }
+    &.done { background: rgba(var(--sc-accent-rgb), .2); color: $accent; } }
+.sc-login-wait { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 1.45rem; color: $soft;
+    > span:first-child { display: inline-flex; align-items: center; gap: .6rem; } }
+.sc-login-clock { font-family: $display; font-size: 1.9rem; font-weight: 700; color: $text; font-variant-numeric: tabular-nums; &.low { color: $danger; } }
+.sc-login-bar { height: .5rem; margin-top: .8rem; border-radius: 99rem; background: rgba(var(--sc-chalk-rgb), .08); overflow: hidden;
+    span { display: block; height: 100%; border-radius: inherit; background: $accent; transition: width 1s linear; } }
+.sc-login-status { display: flex; align-items: center; gap: .8rem; margin: 1.2rem 0; font-size: 1.5rem; color: $soft;
+    i { font-size: 2rem; flex-shrink: 0; } &.error { color: $danger; } }
+.sc-login-who { display: flex; align-items: center; gap: 1.4rem; margin: 1.6rem 0; padding: 1.4rem; border-radius: 1.6rem; background: rgba(var(--sc-chalk-rgb), .05);
+    div { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+    b { font-family: $display; font-size: 2.4rem; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    span { font-size: 1.4rem; color: $soft; } }
+.sc-login-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.6rem; .sc-btn { flex: 1 1 14rem; } }
+.sc-login-hint { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin: 1rem 0; font-size: 1.4rem; }
+.sc-zalo-login { display: flex; flex-direction: column; align-items: flex-start; gap: .8rem; margin-bottom: 1.6rem;
+    p { font-size: 1.35rem; } }
+.sc-zalo-login-actions { display: flex; flex-wrap: wrap; gap: .8rem; }

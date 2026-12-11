@@ -146,6 +146,62 @@ function pickMatch(state, now = Date.now(), matchId) {
   return [...withTeams].sort((a, b) => at(b) - at(a))[0] || null;
 }
 
+/** The nearest match that has not finished yet (started less than 3 hours ago, or later), with or without teams; null when none. */
+function upcomingMatch(state, now = Date.now()) {
+  const at = (m) => new Date(`${m.date}+07:00`).getTime();
+  return (state.matches || []).filter((m) => at(m) >= now - 3 * 3600 * 1000).sort((a, b) => at(a) - at(b))[0] || null;
+}
+
+/**
+ * Reshuffles the players already placed in the match's two teams: strongest tier first, each player to the team
+ * with fewer players, then lower total tier (ties random). Returns [[ids], [ids]], or null when nobody is placed.
+ */
+function randomTeams(state, match, rand = Math.random) {
+  const tier = new Map((state.members || []).map((m) => [m.id, m.tier]));
+  const ids = [...new Set((match.teams || []).flat())].filter((id) => tier.has(id));
+  if (!ids.length) return null;
+  // S players who were teammates in the latest match before this one are kept apart when possible: best of 200 tries
+  const together = lastSTeams(state, match);
+  const keeper = new Set((state.members || []).filter((m) => m.keeper).map((m) => m.id));
+  const kept = (teams) => { const k = teams.map((t) => t.filter((id) => keeper.has(id)).length); return Math.max(...k) - Math.min(...k) > 1 || (ids.filter((id) => keeper.has(id)).length >= 2 && Math.min(...k) === 0) ? 1000 : 0; };
+  const repeats = (teams) => kept(teams) + together.reduce((n, g) => n + teams.reduce((c, t) => { const k = g.filter((id) => t.includes(id)).length; return c + (k * (k - 1)) / 2; }, 0), 0);
+  let best = shuffleSplit(ids, tier, rand);
+  let score = repeats(best);
+  for (let i = 0; i < 200 && score > 0; i++) {
+    const next = shuffleSplit(ids, tier, rand);
+    const s = repeats(next);
+    if (s < score) { best = next; score = s; }
+  }
+  // the keeper stands in goal: the 5th starter (GK_INDEX)
+  best.forEach((t) => { const k = t.findIndex((id) => keeper.has(id)); if (k >= 0 && t.length > GK_INDEX) [t[k], t[GK_INDEX]] = [t[GK_INDEX], t[k]]; });
+  return best;
+}
+
+/** S players (tier 5) of each team in the latest match with teams before `match`: the groups of 2+ who played together. */
+function lastSTeams(state, match) {
+  const prev = (state.matches || [])
+    .filter((m) => m.id !== match.id && m.date < match.date && Array.isArray(m.teams) && m.teams.length === 2 && m.teams.some((t) => t.length))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!prev) return [];
+  const s = new Set((state.members || []).filter((m) => m.tier === 5).map((m) => m.id));
+  const played = prev.attendees ? new Set(prev.attendees) : null;
+  return prev.teams.map((t) => t.filter((id) => s.has(id) && (!played || played.has(id)))).filter((g) => g.length > 1);
+}
+
+function shuffleSplit(ids0, tier, rand) {
+  const ids = [...ids0];
+  const jitter = new Map(ids.map((id) => [id, rand()]));
+  ids.sort((a, b) => tier.get(b) - tier.get(a) || jitter.get(a) - jitter.get(b));
+  const teams = [[], []];
+  const power = [0, 0];
+  ids.forEach((id) => {
+    const k = teams[0].length !== teams[1].length ? (teams[0].length < teams[1].length ? 0 : 1) : power[0] !== power[1] ? (power[0] < power[1] ? 0 : 1) : (rand() < 0.5 ? 0 : 1);
+    teams[k].push(id);
+    power[k] += tier.get(id);
+  });
+  return teams;
+}
+
 function lineupOf(state, match) {
   const byId = new Map((state.members || []).map((m) => [m.id, m]));
   const teams = match.teams.map((ids, i) => ({
@@ -160,4 +216,4 @@ function lineupOf(state, match) {
 /** One of the built-in backgrounds, picked at random (the bot's ranking / member / matchup pictures). */
 const randomBackground = (rand = Math.random) => loadBackground(BG_KEYS[Math.floor(rand() * BG_KEYS.length)]);
 
-module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, lineupOf, whenText, TEAM_SIZE };
+module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, upcomingMatch, randomTeams, lastSTeams, lineupOf, whenText, TEAM_SIZE };

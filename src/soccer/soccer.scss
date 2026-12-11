@@ -1913,3 +1913,5 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-title-add { display: flex; gap: 8px; }
 .sc-title-add input { flex: 1; min-width: 0; }
 .sc-ucard-title { position: relative; text-align: center; font-family: $display; font-weight: 700; font-size: 5.2cqw; line-height: 1.1; text-transform: uppercase; letter-spacing: .08em; color: #f5c542; padding: 1.2cqw 4cqw 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sc-check { display: flex; align-items: center; gap: .8rem; margin: 1rem 0; font-size: 1.5rem; cursor: pointer; input { width: 1.8rem; height: 1.8rem; accent-color: $accent; } }

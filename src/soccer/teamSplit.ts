@@ -1,4 +1,4 @@
-import { Member } from './types';
+import { Member, Match } from './types';
 import { teamPower } from './utils';
 
 export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
@@ -69,6 +69,46 @@ export function splitTeams(players: Member[], count: number, rng: () => number =
     [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
   }
   return teams;
+}
+
+const S_TIER = 5;
+
+/**
+ * Groups of S players who were on the same team in the latest match with teams before `beforeDate`
+ * (a group needs 2+ players). Only players who actually played count when the match lists attendees.
+ */
+export function lastSTeams(members: Member[], matches: Match[], beforeDate = '9999', excludeId = ''): string[][] {
+  const prev = matches
+    .filter((m) => m.id !== excludeId && m.date < beforeDate && m.teams.length === 2 && m.teams.some((t) => t.length))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!prev) return [];
+  const s = new Set(members.filter((m) => m.tier === S_TIER).map((m) => m.id));
+  const played = prev.attendees ? new Set(prev.attendees) : null;
+  return prev.teams.map((t) => t.filter((id) => s.has(id) && (!played || played.has(id)))).filter((g) => g.length > 1);
+}
+
+/**
+ * splitTeams, but one keeper (member.keeper) goes to each team when there are enough, and S players who were teammates last match (`together`, from lastSTeams) are kept apart when possible:
+ * tries up to 200 fair splits and keeps the one with the fewest repeated S pairs.
+ */
+export function splitAvoiding(players: Member[], count: number, together: string[][], rng: () => number = Math.random): Member[][] {
+  // keepers (like to play in goal) are spread: no team gets two while another has none
+  const keepers = (teams: Member[][]) => {
+    const k = teams.map((t) => t.filter((m) => m.keeper).length);
+    return Math.max(...k) - Math.min(...k) > 1 || (players.filter((m) => m.keeper).length >= count && Math.min(...k) === 0) ? 1000 : 0;
+  };
+  const repeats = (teams: Member[][]) => keepers(teams) + together.reduce((n, g) => n + teams.reduce((c, t) => {
+    const k = g.filter((id) => t.some((m) => m.id === id)).length;
+    return c + (k * (k - 1)) / 2;
+  }, 0), 0);
+  let best = splitTeams(players, count, rng);
+  let score = repeats(best);
+  for (let i = 0; i < 200 && score > 0; i++) {
+    const next = splitTeams(players, count, rng);
+    const s = repeats(next);
+    if (s < score) { best = next; score = s; }
+  }
+  return best;
 }
 
 /** "S×1 A×2 B×5" style summary, strongest first. */

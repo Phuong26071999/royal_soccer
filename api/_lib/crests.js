@@ -32,4 +32,6 @@ function crestHref(clubId) {
   try { return `data:image/png;base64,${fs.readFileSync(path.join(__dirname, 'crests', `${n}.png`)).toString('base64')}`; } catch (err) { return ''; }
 }
 
-module.exports = { crestHref, clubLook };
+const CREST_IDS = Object.keys(CREST);
+
+module.exports = { crestHref, clubLook, CREST_IDS };

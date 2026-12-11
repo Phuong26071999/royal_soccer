@@ -12,6 +12,7 @@ import ScheduleTab from "./components/ScheduleTab";
 import VideosTab from "./components/VideosTab";
 import SoccerBall from "./components/SoccerBall";
 import ThemeSwitch from "./components/ThemeSwitch";
+import { SeasonalDecorations } from "./components/SeasonalDecorations";
 import { useTheme } from "./theme";
 import { startSpinningFavicon } from "./spinFavicon";
 import "@fontsource/barlow/400";
@@ -27,6 +28,7 @@ import "./theme.scss";
 import "./theme-picker.scss";
 import "./theme-sport.scss";
 import "./theme-premium.scss";
+import "./theme-seasonal.scss";
 
 type Tab = "members" | "split" | "fund" | "schedule" | "videos";
 const TABS: { key: Tab; label: string; icon: string }[] = [
@@ -403,6 +405,7 @@ const SoccerPage = () => {
 
   return (
     <div className="sc-page">
+      <SeasonalDecorations />
       <header className="sc-header">
         <div className="sc-wrap sc-header-row">
           <div className="sc-title">

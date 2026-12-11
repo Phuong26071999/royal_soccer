@@ -158,14 +158,19 @@ function upcomingMatch(state, now = Date.now()) {
   return (state.matches || []).filter((m) => at(m) >= now - 3 * 3600 * 1000).sort((a, b) => at(a) - at(b))[0] || null;
 }
 
+/** Who plays: the match's attendance (Điểm danh) when it has one, else whoever is already placed in its teams. */
+function playersOf(state, match) {
+  const known = new Set((state.members || []).map((m) => m.id));
+  return [...new Set(match.attendees && match.attendees.length ? match.attendees : (match.teams || []).flat())].filter((id) => known.has(id));
+}
+
 /**
  * Reshuffles the players already placed in the match's two teams: strongest tier first, each player to the team
  * with fewer players, then lower total tier (ties random). Returns [[ids], [ids]], or null when nobody is placed.
  */
 function randomTeams(state, match, rand = Math.random) {
   const tier = new Map((state.members || []).map((m) => [m.id, m.tier]));
-  // who plays: the match's attendance (Điểm danh) when it has one, else whoever is already placed in its teams
-  const ids = [...new Set(match.attendees && match.attendees.length ? match.attendees : (match.teams || []).flat())].filter((id) => tier.has(id));
+  const ids = playersOf(state, match);
   if (!ids.length) return null;
   // S players who were teammates in the latest match before this one are kept apart when possible: best of 200 tries
   const together = lastSTeams(state, match);
@@ -223,4 +228,4 @@ function lineupOf(state, match) {
 /** One of the built-in backgrounds, picked at random (the bot's ranking / member / matchup pictures). */
 const randomBackground = (rand = Math.random) => loadBackground(BG_KEYS[Math.floor(rand() * BG_KEYS.length)]);
 
-module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, upcomingMatch, nextLinedUp, randomTeams, lastSTeams, lineupOf, whenText, TEAM_SIZE };
+module.exports = { LOGO, esc, backgroundKeyFor, loadBackground, randomBackground, BG_KEYS, buildLineupSvg, renderJpg, pickMatch, upcomingMatch, nextLinedUp, playersOf, randomTeams, lastSTeams, lineupOf, whenText, TEAM_SIZE };

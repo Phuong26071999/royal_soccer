@@ -953,3 +953,26 @@ describe('low-fund sticker after a fund question', () => {
     expect(lowFundSticker('Bình ghi bao nhiêu bàn', state)).toBe('');
   });
 });
+
+describe('insult sticker', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { STICKERS } = require('../../api/_lib/zaloData');
+  const env = process.env;
+  beforeEach(() => { process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; resetMemoryRateLimit(); });
+  afterEach(() => { process.env = env; });
+  const event = (text) => ({ event_name: 'message.text.received', message: { message_id: 'x' + Math.random(), from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const deps = { loadState: async () => ({ members: [], matches: [], deposits: [] }), repeat: async () => ({ allowed: true }) };
+
+  it('"bot ngu" and cursing get the insult sticker after the answer', async () => {
+    for (const text of ['@Bot David Truong bot ngu quá', '@Bot David Truong dm']) {
+      const action = await webhook.handleEvent(event(text), deps);
+      expect(action.text).toBeTruthy();
+      expect(STICKERS.insult).toContain(action.sticker);
+    }
+  });
+
+  it('a normal question has no sticker', async () => {
+    const action = await webhook.handleEvent(event('@Bot David Truong website'), deps);
+    expect(action.sticker).toBeUndefined();
+  });
+});

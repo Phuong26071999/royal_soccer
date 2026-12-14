@@ -751,6 +751,7 @@ const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
 const STICKERS = {
   lowFund: ['8430b11e8d5b64053d4a', '6a35d119ed5c04025d4d', 'b30e61805dc5b49bedd4', '3ea7b919855c6c02354d', '0055de3be27e0b20526f'], // fund question about a member under LOW_BALANCE
   okFund: ['0f5fd331ef74062a5f65', '79b61f3b237eca20936f', 'e5732c9d10d8f986a0c9', '2bfff691cad4238a7ac5', '2fb0fadec69b2fc5768a'], // fund question about a member with LOW_BALANCE and up
+  insult: ['82ff394d0508ec56b519'], // someone swears at / insults the bot
 };
 
 /** A random sticker id from the set under `key`, '' when the set is missing or empty. */

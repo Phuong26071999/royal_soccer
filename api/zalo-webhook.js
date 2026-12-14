@@ -31,11 +31,13 @@ const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
 const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
 const { findMembers, senderOf } = require('./_lib/zaloData');
-const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, lowFundSticker, norm } = require('./_lib/zaloData');
+const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, lowFundSticker, pickSticker, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
-const { FALLBACKS } = require('./_lib/zaloSmartReplies');
+const { FALLBACKS, matchBotReply } = require('./_lib/zaloSmartReplies');
+// friendly-rule kinds that mean the message is rude to the bot (zaloSmartReplies: 'botinsult' = "bot ngu", 'swear' = cursing)
+const INSULT_KINDS = ['botinsult', 'swear'];
 const { linkIntent, selfIntro, resolveTarget, linkMember } = require('./_lib/zaloLink');
 const { defaultKv } = require('./_lib/kv');
 const { loginCodeIn, logoutIntent, confirmCode, logoutByBot } = require('./_lib/auth');
@@ -548,6 +550,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     } catch (err) { /* text alone */ }
   }
   // "tôi là ai": the card says it all, no caption (the text only goes out if the picture cannot)
+  // someone swears at / insults the bot: its own sticker set
+  if (!sticker && INSULT_KINDS.includes(matchBotReply(body).kind)) sticker = pickSticker('insult', deps.rand);
   // a fund question about a member: a sticker goes out after the answer (one for under 50k, another for 50k and up)
   const extra = sticker ? { sticker } : {};
   if (photo && titlesPic) return { chatId, text: '', photo, fallback: reply, ...extra };

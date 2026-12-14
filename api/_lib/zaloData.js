@@ -744,6 +744,29 @@ function rankingPhoto(raw, state) {
 
 const isWhoAmI = (raw) => WHO_AM_I.test(norm(raw));
 
+/**
+ * Zalo sticker sets by key: one id of the set is picked at random each time.
+ * Add more ids to a set (or a new key) to vary what the bot sends.
+ */
+const STICKERS = {
+  lowFund: ['8430b11e8d5b64053d4a', '6a35d119ed5c04025d4d', 'b30e61805dc5b49bedd4', '3ea7b919855c6c02354d', '0055de3be27e0b20526f'], // fund question about a member under LOW_BALANCE
+  okFund: ['0f5fd331ef74062a5f65', '79b61f3b237eca20936f', 'e5732c9d10d8f986a0c9', '2bfff691cad4238a7ac5', '2fb0fadec69b2fc5768a'], // fund question about a member with LOW_BALANCE and up
+};
+
+/** A random sticker id from the set under `key`, '' when the set is missing or empty. */
+function pickSticker(key, rand = Math.random) {
+  const set = STICKERS[key] || [];
+  return set.length ? set[Math.floor(rand() * set.length) % set.length] : '';
+}
+
+/** The sticker id when the message asks about one member's fund (lowFund / okFund by LOW_BALANCE), else ''. */
+function lowFundSticker(raw, state, senderName, senderId, rand = Math.random) {
+  if (!state || !Array.isArray(state.members)) return '';
+  const q = memberQuery({ ...state, funds: state.funds || [] }, norm(raw), senderName, senderId);
+  if (!q || !q.member || !(q.topics.includes('balance') || q.topics.includes('paid'))) return '';
+  return pickSticker(ledgerOf(state, q.member.id).balance < LOW_BALANCE ? 'lowFund' : 'okFund', rand);
+}
+
 /** Card picture for "8 là ai" when exactly one member wears that number, else ''. */
 function shirtPhoto(raw, state) {
   if (!state || !Array.isArray(state.members)) return '';
@@ -751,4 +774,4 @@ function shirtPhoto(raw, state) {
   return hit && hit.owners.length === 1 ? `/api/member-card?m=${encodeURIComponent(hit.owners[0].id)}` : '';
 }
 
-module.exports = { LOW_BALANCE, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, senderOf, PRESET_VENUES };
+module.exports = { LOW_BALANCE, STICKERS, pickSticker, lowFundSticker, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, senderOf, PRESET_VENUES };

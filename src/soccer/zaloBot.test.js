@@ -922,3 +922,34 @@ describe('Zalo: "nhắc Hùng đóng quỹ" teases one member with a GIF', () =>
     expect(dm.out.text).toContain('nhóm chính');
   });
 });
+
+describe('low-fund sticker after a fund question', () => {
+  const { lowFundSticker, pickSticker, STICKERS } = require('../../api/_lib/zaloData');
+  const state = {
+    members: [{ id: 'a', name: 'Nguyễn Hùng' }, { id: 'b', name: 'Trần Bình' }],
+    deposits: [{ id: 'd1', memberId: 'a', amount: 200000, month: '2026-11' }, { id: 'd2', memberId: 'b', amount: 40000, month: '2026-11' }],
+    matches: [],
+  };
+
+  it('picks one id of the set at random, none for an unknown key', () => {
+    const saved = STICKERS.lowFund;
+    STICKERS.lowFund = ['x1', 'x2', 'x3'];
+    try {
+      expect(pickSticker('lowFund', () => 0)).toBe('x1');
+      expect(pickSticker('lowFund', () => 0.5)).toBe('x2');
+      expect(pickSticker('lowFund', () => 0.99)).toBe('x3');
+    } finally { STICKERS.lowFund = saved; }
+    expect(pickSticker('nope')).toBe('');
+  });
+
+  it('sends the sticker when the member asked about is under 50k', () => {
+    expect(STICKERS.lowFund).toContain(lowFundSticker('Bình còn quỹ bao nhiêu', state));
+    expect(STICKERS.lowFund).toContain(lowFundSticker('Bình đóng quỹ chưa', state));
+    expect(STICKERS.lowFund).toContain(lowFundSticker('quỹ của tôi còn bao nhiêu', state, 'Trần Bình'));
+  });
+
+  it('the other sticker for 50k and up, none for questions that are not about the fund', () => {
+    expect(STICKERS.okFund).toContain(lowFundSticker('Hùng còn quỹ bao nhiêu', state));
+    expect(lowFundSticker('Bình ghi bao nhiêu bàn', state)).toBe('');
+  });
+});

@@ -20,7 +20,7 @@
 const crypto = require('crypto');
 const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
-const { sendText, sendPhoto } = require('./_lib/zaloNotify');
+const { sendText, sendPhoto, sendSticker } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
 const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
@@ -31,7 +31,7 @@ const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
 const { routeInfo } = require('./_lib/infoRouter');
 const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
 const { findMembers, senderOf } = require('./_lib/zaloData');
-const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, norm } = require('./_lib/zaloData');
+const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, lowFundSticker, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
 const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
@@ -538,7 +538,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "thông tin <tên>": the member's photo goes along with the profile text
   let photo = '';
   let titlesPic = '';
-  try { { const st = await (deps.loadState || loadState)(); titlesPic = titlesPhoto(body, st, from.display_name, str(from.id, 100)) || shirtPhoto(body, st); photo = titlesPic || lastMatchPhoto(body, st, from.display_name, str(from.id, 100), deps.now ? new Date(deps.now).getTime() : Date.now()) || memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
+  let sticker = '';
+  try { { const st = await (deps.loadState || loadState)(); sticker = lowFundSticker(body, st, from.display_name, str(from.id, 100), deps.rand); titlesPic = titlesPhoto(body, st, from.display_name, str(from.id, 100)) || shirtPhoto(body, st); photo = titlesPic || lastMatchPhoto(body, st, from.display_name, str(from.id, 100), deps.now ? new Date(deps.now).getTime() : Date.now()) || memberPhoto(body, st, from.display_name, str(from.id, 100)) || rankingPhoto(body, st); } } catch (err) { /* text alone */ }
   // nobody understood the question: the grumpy line comes with a grumpy GIF (short wait, text alone if it fails)
   if (!photo && FALLBACKS.includes(reply)) {
     try {
@@ -547,9 +548,11 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     } catch (err) { /* text alone */ }
   }
   // "tôi là ai": the card says it all, no caption (the text only goes out if the picture cannot)
-  if (photo && titlesPic) return { chatId, text: '', photo, fallback: reply };
-  if (photo && isWhoAmI(body)) return { chatId, text: '', photo, fallback: reply };
-  return photo ? { chatId, text: reply, photo } : { chatId, text: reply };
+  // a fund question about a member: a sticker goes out after the answer (one for under 50k, another for 50k and up)
+  const extra = sticker ? { sticker } : {};
+  if (photo && titlesPic) return { chatId, text: '', photo, fallback: reply, ...extra };
+  if (photo && isWhoAmI(body)) return { chatId, text: '', photo, fallback: reply, ...extra };
+  return photo ? { chatId, text: reply, photo, ...extra } : { chatId, text: reply, ...extra };
 }
 
 async function handler(req, res) {
@@ -580,6 +583,9 @@ async function handler(req, res) {
           }
         }
         if (!sent) await sendText(action.fallback || action.text, globalThis.fetch, action.chatId); // no picture possible: the text alone
+        if (action.sticker) {
+          try { await sendSticker(action.sticker, globalThis.fetch, action.chatId); } catch (err) { console.error('[zalo-webhook] sticker failed'); }
+        }
       } catch (err) {
         console.error('[zalo-webhook] reply failed:', err && err.name === 'AbortError' ? 'timeout' : 'network error');
       }

@@ -316,23 +316,20 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
             <span className="sc-label">Đăng nhập web bằng Zalo</span>
             {member.zaloId ? (
               <>
-                <span className={`sc-chip${member.zaloVerified ? ' ok' : ''}`}>
-                  <i className={`bx ${member.zaloVerified ? 'bx-check-shield' : 'bx-time-five'}`} aria-hidden="true"></i>{' '}
-                  {member.zaloVerified ? 'Đã duyệt' : 'Chờ duyệt'} · Zalo “{member.zaloName || '?'}” · ID …{member.zaloId.slice(-4)}
+                <span className="sc-chip ok">
+                  <i className="bx bx-check-shield" aria-hidden="true"></i>{' '}
+                  Đã liên kết · Zalo “{member.zaloName || '?'}” · ID …{member.zaloId.slice(-4)}
                 </span>
-                <p className="sc-muted">{member.zaloVerified
-                  ? `${member.name} đăng nhập web được bằng mã gửi cho bot.`
-                  : `Kiểm tra đúng tài khoản Zalo của ${member.name} rồi bấm duyệt. Chỉ khi duyệt, tài khoản này mới đăng nhập web được.`}</p>
+                <p className="sc-muted">{`${member.name} đăng nhập web được bằng mã gửi cho bot.`}</p>
                 <div className="sc-zalo-login-actions">
-                  {!member.zaloVerified && <button type="button" className="sc-btn small" onClick={() => onZaloLink(member.id, 'approve')}><i className="bx bx-check" aria-hidden="true"></i>Duyệt liên kết</button>}
-                  {member.zaloVerified && <button type="button" className="sc-btn small ghost" onClick={() => onLogoutMember(member.id)}><i className="bx bx-log-out" aria-hidden="true"></i>Đăng xuất mọi máy</button>}
+                  <button type="button" className="sc-btn small ghost" onClick={() => onLogoutMember(member.id)}><i className="bx bx-log-out" aria-hidden="true"></i>Đăng xuất mọi máy</button>
                   <button type="button" className="sc-btn small sc-danger ghost" onClick={() => window.confirm(`Gỡ liên kết Zalo của ${member.name}? ${member.name} sẽ bị đăng xuất và phải “lk zalo” lại.`) && onZaloLink(member.id, 'unlink')}>
                     <i className="bx bx-unlink" aria-hidden="true"></i>Gỡ liên kết
                   </button>
                 </div>
               </>
             ) : (
-              <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm, rồi admin duyệt ở đây.</p>
+              <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm là đăng nhập web được.</p>
             )}
           </div>
         )}

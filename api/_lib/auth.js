@@ -128,8 +128,8 @@ async function finishLogin({ kv, req, state, accept, now = Date.now(), env = pro
   if (!record.memberId) throw new RequestError(409, 'login_pending');
   const member = loginMemberOf(state, record.zaloId);
   const revokedAt = await kv.get(revokedKey(record.memberId));
-  // still linked to the same Zalo account and approved, not logged out by the bot since the code was confirmed
-  if (!member || member.id !== record.memberId || !member.zaloVerified || !allowed(member.id, env) || (revokedAt && revokedAt >= record.confirmedAt)) {
+  // still linked to the same Zalo account, not logged out by the bot since the code was confirmed
+  if (!member || member.id !== record.memberId || !allowed(member.id, env) || (revokedAt && revokedAt >= record.confirmedAt)) {
     await kv.del(loginKey(login.code));
     throw Object.assign(new RequestError(403, 'login_denied'), { cookies: [clear] });
   }
@@ -148,8 +148,8 @@ async function currentMember({ kv, req, state }) {
   const revokedAt = await kv.get(revokedKey(session.memberId));
   if (revokedAt && revokedAt >= session.at) return null;
   const member = (state.members || []).find((m) => m.id === session.memberId);
-  // unlinked, relinked to another Zalo account or approval taken back: the session no longer counts
-  if (!member || !member.zaloVerified || member.zaloId !== session.zaloId) return null;
+  // unlinked or relinked to another Zalo account: the session no longer counts
+  if (!member || member.zaloId !== session.zaloId) return null;
   return member;
 }
 
@@ -177,7 +177,7 @@ function loginCodeIn(body) {
 /** "đăng xuất", "đăng xuất web", "logout" */
 const logoutIntent = (body) => /^(dang xuat|logout)( web)?( het| tat ca| moi thiet bi| moi may)?$/.test(plain(body));
 
-const NOT_LINKED = 'Tài khoản Zalo của bạn chưa liên kết thành viên nào. Gõ “@Bot lk zalo <tên hoặc số áo>” rồi nhờ admin duyệt trên web nha.';
+const NOT_LINKED = 'Tài khoản Zalo của bạn chưa liên kết thành viên nào. Gõ “@Bot lk zalo <tên hoặc số áo>” rồi đăng nhập lại nha.';
 
 async function confirmCode({ kv, state, code, from, now = Date.now(), env = process.env }) {
   if (!kv) return 'Trang web chưa bật lưu dữ liệu nên chưa đăng nhập được.';
@@ -187,7 +187,6 @@ async function confirmCode({ kv, state, code, from, now = Date.now(), env = proc
   const zaloId = String((from && from.id) || '');
   const member = loginMemberOf(state, zaloId);
   if (!member) return NOT_LINKED;
-  if (!member.zaloVerified) return `Liên kết Zalo của ${member.name} chưa được admin duyệt nên chưa đăng nhập web được. Nhờ admin vào chi tiết thành viên bấm “Duyệt liên kết” nha.`;
   if (!allowed(member.id, env)) return 'Đăng nhập web đang chạy thử, hiện chỉ mở cho vài người thôi nha.';
   const left = Math.ceil((record.at + CODE_TTL * 1000 - now) / 1000);
   if (left <= 0) return `Mã ${code} đã hết hạn. Bấm “Đăng nhập” trên web để lấy mã mới nha.`;

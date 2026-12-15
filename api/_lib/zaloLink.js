@@ -66,8 +66,7 @@ function linkMember(state, body, { senderName = '', senderId = '', admin = false
     const { zaloVerified, ...rest } = m;
     return { ...rest, zaloName: who, ...(id ? { zaloId: id } : {}), ...(zaloVerified && !relinked ? { zaloVerified } : {}) };
   }) };
-  const approve = id && !(target.zaloVerified && !relinked) ? ' Muốn đăng nhập web thì nhờ admin duyệt liên kết trên web nha.' : '';
-  return { reply: `✅ Đã liên kết tên Zalo “${who}” với ${target.name}${target.number != null ? ` (số ${target.number})` : ''}. Giờ bạn nói “tôi đã đóng quỹ” là mình biết là ai 😉${approve}`, state: next };
+  return { reply: `✅ Đã liên kết tên Zalo “${who}” với ${target.name}${target.number != null ? ` (số ${target.number})` : ''}. Giờ bạn nói “tôi đã đóng quỹ” là mình biết là ai 😉${id ? ' Giờ đăng nhập web bằng mã từ bot được luôn rồi nha.' : ''}`, state: next };
 }
 
 module.exports = { linkIntent, selfIntro, resolveTarget, linkMember };

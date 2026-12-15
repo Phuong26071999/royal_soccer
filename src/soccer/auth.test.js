@@ -120,13 +120,13 @@ describe('login code', () => {
     expect(await auth.currentMember({ kv, req: thief.req(), state: st })).toBe(null);
   });
 
-  it('refuses unknown, unlinked and not yet approved accounts', async () => {
+  it('refuses unknown and unlinked accounts; a linked one needs no approval', async () => {
     const kv = memoryKv(() => NOW);
     const st = state();
     expect(await auth.confirmCode({ kv, state: st, code: '999999', from: { id: 'zk' }, now: NOW })).toMatch(/không đúng hoặc đã hết hạn/);
     const code = await start(kv, browser());
     expect(await auth.confirmCode({ kv, state: st, code, from: { id: 'stranger' }, now: NOW })).toMatch(/chưa liên kết/);
-    expect(await auth.confirmCode({ kv, state: st, code, from: { id: 'zh' }, now: NOW })).toMatch(/chưa được admin duyệt/);
+    expect(await auth.confirmCode({ kv, state: st, code, from: { id: 'zh' }, now: NOW })).toMatch(/đã nhận mã/);
     expect(await auth.loginStatus({ kv, req: browser().req(), state: st })).toEqual({ status: 'expired' });
   });
 
@@ -178,15 +178,15 @@ describe('login code', () => {
     expect((await auth.currentMember({ kv, req: laptop.req(), state: st })).id).toBe('kane');
   });
 
-  it('a session stops counting when the Zalo link changes or is no longer approved', async () => {
+  it('a session stops counting when the Zalo link changes', async () => {
     const kv = memoryKv(() => NOW);
     const st = state();
     const b = browser();
     await login(kv, b, st, 'zk');
     const relinked = { ...st, members: st.members.map((m) => (m.id === 'kane' ? { ...m, zaloId: 'other', zaloVerified: true } : m)) };
     expect(await auth.currentMember({ kv, req: b.req(), state: relinked })).toBe(null);
-    const unapproved = { ...st, members: st.members.map((m) => (m.id === 'kane' ? { ...m, zaloVerified: false } : m)) };
-    expect(await auth.currentMember({ kv, req: b.req(), state: unapproved })).toBe(null);
+    const unlinked = { ...st, members: st.members.map((m) => (m.id === 'kane' ? { ...m, zaloId: '' } : m)) };
+    expect(await auth.currentMember({ kv, req: b.req(), state: unlinked })).toBe(null);
   });
 });
 
@@ -291,7 +291,7 @@ describe('lk zalo and the approval', () => {
     expect(admin.state.members[0].zaloId).toBe('za');
     expect(admin.state.members[0].zaloVerified).toBeUndefined();
     const fresh = linkMember(st, 'lk zalo Nam', { senderName: 'Nam Z', senderId: 'zn' });
-    expect(fresh.reply).toMatch(/admin duyệt/);
+    expect(fresh.reply).toMatch(/đăng nhập web bằng mã từ bot được luôn/);
     expect(fresh.state.members[2].zaloVerified).toBeUndefined();
   });
 

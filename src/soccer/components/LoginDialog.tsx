@@ -19,12 +19,11 @@ const POLL_MS = 2500;
 
 /**
  * Log in with a code: the page shows a 6-digit code (tied to this browser by an httpOnly cookie), the member sends
- * "login <code>" to the bot in the Zalo group, then confirms "Bạn là X?" here. Closing and reopening keeps the same code.
+ * "login <code>" to the bot in the Zalo group, and once the bot confirms the page logs in right away. Closing and reopening keeps the same code.
  */
 const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
   const [step, setStep] = useState<Step>({ kind: 'loading' });
   const [now, setNow] = useState(Date.now());
-  const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const alive = useRef(true);
 
@@ -70,18 +69,25 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
     return () => { window.clearInterval(tick); window.clearInterval(poll); };
   }, [pending]);
 
-  const finish = async (accept: boolean) => {
-    setBusy(true);
-    try {
-      const out = await finishLogin(accept);
-      if (accept && out.me) onLoggedIn(out.me);
-      else begin(true);
-    } catch (err) {
-      setStep({ kind: 'error', message: err instanceof Error ? err.message : 'Không đăng nhập được.' });
-    } finally {
-      setBusy(false);
-    }
-  };
+  // the bot confirmed the code: log in right away, no "is this you?" question
+  const finishing = useRef(false);
+  const confirmed = step.kind === 'confirmed';
+  useEffect(() => {
+    if (!confirmed || finishing.current) return;
+    finishing.current = true;
+    (async () => {
+      try {
+        const out = await finishLogin(true);
+        if (!alive.current) return;
+        if (out.me) onLoggedIn(out.me);
+        else setStep({ kind: 'error', message: 'Không đăng nhập được.' });
+      } catch (err) {
+        if (alive.current) setStep({ kind: 'error', message: err instanceof Error ? err.message : 'Không đăng nhập được.' });
+      } finally {
+        finishing.current = false;
+      }
+    })();
+  }, [confirmed, onLoggedIn]);
 
   const copy = async (code: string) => {
     try {
@@ -123,7 +129,6 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
 
         {step.kind === 'confirmed' && (
           <>
-            <p className="sc-login-lead">Bot đã nhận mã. Đây có phải bạn không?</p>
             <div className="sc-login-who">
               <Avatar member={step.member} size={64} />
               <div>
@@ -131,10 +136,7 @@ const LoginDialog = ({ onClose, onLoggedIn }: Props) => {
                 {step.member.number !== null && <span>Áo số {step.member.number}</span>}
               </div>
             </div>
-            <div className="sc-login-actions">
-              <button type="button" className="sc-btn" disabled={busy} onClick={() => finish(true)}><i className="bx bx-check" aria-hidden="true"></i>Đúng, là tôi</button>
-              <button type="button" className="sc-btn ghost" disabled={busy} onClick={() => finish(false)}>Không phải tôi</button>
-            </div>
+            <p className="sc-login-status"><i className="bx bx-loader-alt bx-spin" aria-hidden="true"></i><span>Đang đăng nhập…</span></p>
           </>
         )}
 

@@ -976,3 +976,24 @@ describe('insult sticker', () => {
     expect(action.sticker).toBeUndefined();
   });
 });
+
+describe('everyday "cho" does not match member "A 7 Chọ"', () => {
+  const { dataReply, memberPhoto } = require('../../api/_lib/zaloData');
+  const state = {
+    members: [
+      { id: 'c7', name: 'A 7 Chọ', number: 7, goals: 5 },
+      { id: 'h1', name: 'Nguyễn Hùng', number: 10, goals: 8 },
+    ],
+    matches: [],
+    funds: [],
+  };
+
+  it('ignores "cho" in ordinary questions, while still matching full name "A 7 Chọ"', () => {
+    expect(dataReply('xếp hạng cho cả đội', state)).toBeNull();
+    expect(dataReply('thông tin cho mình biết', state)).toBeNull();
+    expect(dataReply('thông tin cho mình biết lịch đá', state)).not.toContain('A 7 Chọ');
+    expect(memberPhoto('thông tin cho mình biết', state)).toBe('');
+    expect(dataReply('A 7 Chọ ghi bao nhiêu bàn', state)).toContain('A 7 Chọ');
+    expect(memberPhoto('thông tin A 7 Chọ', state)).toBe('/api/member-card?m=c7');
+  });
+});

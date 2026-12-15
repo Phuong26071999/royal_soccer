@@ -93,14 +93,21 @@ function zaloNameIn(m, input) {
   return k.length >= 3 && !ZALO_NAME_BLOCK.has(k) && ` ${input} `.includes(` ${k} `);
 }
 
+/** Everyday function words that must not match a member's short name/nickname in ordinary questions (e.g. "cho" vs "Chọ"). */
+const DEFAULT_IGNORE_WORDS = new Set('cho nha cua voi nhe nhen roi xong vua luon ok giup tui tao tau mn'.split(' '));
+
 /**
  * Members named in the text. `ignore` = everyday words ("cho", "nha"...) that must not count as a member's short name, so "duyệt cho 12"
  * does not pick the member whose given name is "Chọ".
  */
-function findMembers(state, input, ignore = new Set()) {
+function findMembers(state, input, ignore = DEFAULT_IGNORE_WORDS) {
   const words = new Set(input.split(' '));
+  const padded = ` ${input} `;
   // the member's name on the site or their name on Zalo
-  const full = state.members.filter((m) => (norm(m.name).length >= 3 && !ignore.has(norm(m.name)) && input.includes(norm(m.name))) || zaloNameIn(m, input));
+  const full = state.members.filter((m) => {
+    const k = norm(m.name);
+    return (k.length >= 3 && !ignore.has(k) && padded.includes(` ${k} `)) || zaloNameIn(m, input);
+  });
   if (full.length) {
     return full.filter((m) => !full.some((o) => o !== m && norm(o.name).includes(norm(m.name)) && !zaloNameIn(m, input)));
   }

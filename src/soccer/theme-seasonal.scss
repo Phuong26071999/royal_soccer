@@ -129,6 +129,16 @@
 @keyframes sc-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 
 /* ---------- falling snow / blossom: few particles, transform + opacity only ---------- */
+/* round sound switch for themes that have a song (see THEME_MUSIC in theme.ts) */
+.sc-music { position: fixed; left: 1.6rem; bottom: calc(1.6rem + env(safe-area-inset-bottom, 0px)); z-index: 25; width: 4.4rem; height: 4.4rem; border-radius: 50%; display: grid; place-items: center;
+    font-size: 2.2rem; color: var(--sc-accent-ink); background: var(--sc-accent); border: .2rem solid rgba(255, 255, 255, .35); box-shadow: 0 .6rem 1.8rem rgba(0, 0, 0, .35); cursor: pointer;
+    transition: transform .15s ease, opacity .15s ease;
+    &:not(.on) { opacity: .7; background: var(--sc-surface); color: var(--sc-accent); border-color: rgba(var(--sc-accent-rgb), .5); }
+    &.on { animation: sc-music-pulse 2.4s ease-in-out infinite; }
+    &:hover { transform: scale(1.08); } }
+@keyframes sc-music-pulse { 0%, 100% { box-shadow: 0 .6rem 1.8rem rgba(0, 0, 0, .35), 0 0 0 0 rgba(var(--sc-accent-rgb), .45); } 50% { box-shadow: 0 .6rem 1.8rem rgba(0, 0, 0, .35), 0 0 0 .9rem rgba(var(--sc-accent-rgb), 0); } }
+@media (prefers-reduced-motion: reduce) { .sc-music.on { animation: none; } }
+
 .sc-season-fx { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .sc-fall { position: absolute; top: -3rem; left: var(--x); width: var(--s); height: var(--s); background: center / contain no-repeat; opacity: 0; will-change: transform; animation: sc-fall var(--d) linear var(--delay) infinite; }
 .sc-fall-snow { background-image: var(--sea-snowflake); }

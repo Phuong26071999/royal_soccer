@@ -42,6 +42,12 @@ export const THEMES: ThemeOption[] = [
     preview: { bg: '#490c13', veil: 'rgba(73,12,19,.1)', surface: 'rgba(94,16,25,.92)', accent: '#ffd36c', ink: '#3a0a00', hero: 'linear-gradient(120deg,#7a1218,#b91c1c)' } },
 ];
 
+/** Background music per theme (files under public/). A theme that is not listed here plays nothing:
+ *  to give another theme a song, drop the mp3 in public/seasonal/ and add its id here. */
+export const THEME_MUSIC: Partial<Record<ThemeId, { src: string; title: string }>> = {
+  christmas: { src: 'seasonal/christmas/mistletoe.mp3', title: 'Justin Bieber — Mistletoe' },
+};
+
 const KEY = 'soccer-theme';
 const CHANGE_EVENT = 'sc-theme-change';
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);

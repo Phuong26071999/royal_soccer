@@ -11,6 +11,7 @@ import VideosTab from "./components/VideosTab";
 import SoccerBall from "./components/SoccerBall";
 import ThemeSwitch from "./components/ThemeSwitch";
 import { SeasonalDecorations } from "./components/SeasonalDecorations";
+import { ThemeMusic } from "./components/ThemeMusic";
 import { useTheme } from "./theme";
 import { startSpinningFavicon } from "./spinFavicon";
 import "@fontsource/barlow/400";
@@ -349,6 +350,7 @@ const SoccerPage = () => {
   return (
     <div className="sc-page">
       <SeasonalDecorations />
+      <ThemeMusic ready={!!data} />
       <header className="sc-header">
         <div className="sc-wrap sc-header-row">
           <div className="sc-title">

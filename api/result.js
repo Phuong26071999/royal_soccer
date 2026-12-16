@@ -38,6 +38,9 @@ async function handler(req, res) {
     const d = resultData(state, id);
     if (!d) return send(res, 404, { error: { code: 'no_result' } });
     const poster = state.poster || {};
+    // ?g=<scorer id>[&a=<assist id>]: the "goal just scored" version of the poster
+    const who = (k) => { const m = state.members.find((x) => x.id === q.get(k)); return m ? { name: m.name, number: m.number } : null; };
+    const goal = who('g') ? { id: q.get('g'), scorer: who('g'), assist: who('a') } : null;
     const jpg = renderJpg(buildResultSvg({
       when: whenText(d.match.date),
       place: d.match.location,
@@ -45,6 +48,7 @@ async function handler(req, res) {
       score: d.score,
       scorers: d.scorers,
       mvp: d.mvp,
+      goal: goal && { ...goal, count: ((d.scorers.find((r) => r.id === goal.id)) || { g: 1 }).g },
       background: randomBackground(),
     }));
     return sendJpg(res, jpg);

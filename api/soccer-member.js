@@ -6,7 +6,8 @@
  * PATCH (or POST/PUT) { id, patch: { name?, number?, tier?, goals?, assists?, avatar?, club?, clubName?, clubLogo?, avatarShape?, character?, clubColor? } }
  *   -> 200 { member, version }
  *
- * POST { id, vote: { title, voter, on } } -> same reply: adds (on) or removes the voter's vote for a fun title of that member.
+ * POST { id, vote: { title, on } } -> same reply: adds (on) or removes the vote of the LOGGED-IN member (session cookie,
+ *   see _lib/auth.js) for a fun title of that member. 401 login_required without a session.
  *
  * Changing `tier` needs the admin PIN (X-Admin-Pin header).
  *
@@ -19,6 +20,8 @@ const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require
 const { hitLimit } = require('./_lib/rateLimit');
 const { requireAdmin } = require('./_lib/adminAuth');
 const { ValidationError, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { defaultKv } = require('./_lib/kv');
+const { currentMember } = require('./_lib/auth');
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
@@ -37,6 +40,7 @@ const MESSAGES = {
   wrong_pin: 'Wrong PIN.',
   pin_locked: 'Too many wrong PINs. Try again later.',
   storage_error: 'Could not reach the database. Please try again.',
+  login_required: 'Log in to vote.',
 };
 
 function sendError(res, status, code, extra = {}, headers) {
@@ -60,7 +64,14 @@ async function handler(req, res) {
     if (!existing) throw new RequestError(404, 'not_found');
     // A member's tier is their rating: only the admin PIN may change it
     if (!body.vote && 'tier' in body.patch && body.patch.tier !== existing.tier) await requireAdmin(req);
-    const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter: body.vote.voter, on: body.vote.on !== false }) : applyMemberPatch(existing, body.patch);
+    let voter = '';
+    if (body.vote) {
+      // one vote per logged-in member: the voter is whoever the session belongs to, never a value sent by the page
+      const me = await currentMember({ kv: defaultKv(), req, state: current });
+      if (!me) throw new RequestError(401, 'login_required');
+      voter = me.id;
+    }
+    const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter, on: body.vote.on !== false }) : applyMemberPatch(existing, body.patch);
     const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
     await saveState(next);
     return send(res, 200, { member, version: next.version });

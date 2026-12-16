@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { uploadAvatar } from '../api';
-import { CharacterLook, Member, SoccerState } from '../types';
+import { CharacterLook, Me, Member, SoccerState } from '../types';
 import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
@@ -9,7 +9,6 @@ import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, norm
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
-import { voterId } from '../api';
 
 interface Props {
   member: Member;
@@ -25,6 +24,14 @@ interface Props {
   onAddDeposit: (memberId: string, amount: number) => void;
   onRemove: (memberId: string) => void;
   onClose: () => void;
+  /** The logged-in member: votes are cast as them. */
+  me: Me | null;
+  /** Logging in is possible on this deployment. */
+  loginOn: boolean;
+  onLogin: () => void;
+  /** Admin (PIN): approve / remove this member's Zalo link, log them out everywhere. */
+  onZaloLink: (memberId: string, op: 'approve' | 'unlink') => void;
+  onLogoutMember: (memberId: string) => void;
 }
 
 /** Fun titles everyone can vote for, no typing needed. */
@@ -39,11 +46,10 @@ const PRESET_TITLES = [
 
 type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
 
-const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose }: Props) => {
+const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose, me, loginOn, onLogin, onZaloLink, onLogoutMember }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(member.name);
-  const [zaloName, setZaloName] = useState(member.zaloName || '');
   const [keeper, setKeeper] = useState(!!member.keeper);
   const [number, setNumber] = useState(member.number === null ? '' : String(member.number));
   const [numberError, setNumberError] = useState('');
@@ -87,7 +93,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
   const sameNumber = draftNumber !== null ? state.members.find((m) => m.id !== member.id && m.number === draftNumber) : undefined;
   const preview = { ...member, name: name.trim() || member.name, avatar, club, clubName, clubLogo, clubColor, avatarShape: shape };
   const lookChanged = JSON.stringify(look) !== JSON.stringify(lookOf(member));
-  const dirty = lookChanged || name.trim() !== member.name || zaloName.trim() !== (member.zaloName || '') || draftNumber !== member.number || tier !== member.tier || keeper !== !!member.keeper
+  const dirty = lookChanged || name.trim() !== member.name || draftNumber !== member.number || tier !== member.tier || keeper !== !!member.keeper
     || avatar !== member.avatar || shape !== (member.avatarShape || 'circle') || club !== (member.club || '')
     || (club === CUSTOM_CLUB && (clubName.trim() !== (member.clubName || '') || clubLogo !== (member.clubLogo || '') || clubColor !== (member.clubColor || '')));
 
@@ -184,7 +190,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
       if (url && url !== avatar) nextAvatar = url;
     }
     if (dirty || nextAvatar !== member.avatar) {
-      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, zaloName: zaloName.trim().slice(0, 60), number: draftNumber, tier, keeper, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
+      onChange({ ...member, character: lookChanged ? look : member.character, name: trimmed, number: draftNumber, tier, keeper, avatar: nextAvatar, club, clubName: club === CUSTOM_CLUB ? clubName.trim().slice(0, 40) : '', clubLogo: club === CUSTOM_CLUB ? nextLogo : '', clubColor: club === CUSTOM_CLUB ? clubColor : '', avatarShape: shape });
     }
     onClose();
   };
@@ -265,11 +271,25 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
                     onChange={(e) => { setNumber(e.target.value.replace(/[^0-9]/g, '')); setNumberError(""); }}
                     onKeyDown={(e) => e.key === "Enter" && save()} />
                 </label>
+                <div className="sc-field sc-field-tier">
+                  <span>Tier</span>
+                  {fundUnlocked ? (
+                    <div className="sc-segment compact" role="radiogroup" aria-label="Tier">
+                      {[5, 4, 3, 2, 1].map((t) => (
+                        <button key={t} type="button" role="radio" aria-checked={tier === t} title={TIERS[t].name}
+                          className={`t${t}${tier === t ? ' on' : ''}`} onClick={() => setTier(t)}><b>{TIERS[t].label}</b></button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="sc-tier-static" title="Cần mở khóa bằng PIN admin để đổi tier"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><i className="bx bx-lock-alt" aria-hidden="true"></i></div>
+                  )}
+                </div>
               </>
             ) : (
               <>
                 <h2 id="sc-detail-name">{member.name}</h2>
                 <span className="sc-shirt big">{member.number ?? "--"}</span>
+                <b className={`sc-tier big t${member.tier}`} title={TIERS[member.tier].name}>{TIERS[member.tier].label}</b>
               </>
             )}
           </div>
@@ -288,34 +308,36 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-dpane" hidden={tab !== 'card'}>
         <div className="sc-zalo-name">
-          {isAdmin ? (
-            <label className="sc-link-field"><span>Tên trên Zalo (bot dùng để tìm thành viên khi báo đóng quỹ, duyệt…)</span>
-              <input value={zaloName} maxLength={60} placeholder="Tên hiển thị trong nhóm Zalo, VD: Hoangphuong" onChange={(e) => setZaloName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></label>
-          ) : (
-            <><span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa đặt'}</span></>
-          )}
+          <span className="sc-label">Tên trên Zalo</span><span className="sc-muted">{member.zaloName || 'Chưa liên kết'}</span>
         </div>
+
+        {fundUnlocked && loginOn && (
+          <div className="sc-zalo-login">
+            <span className="sc-label">Đăng nhập web bằng Zalo</span>
+            {member.zaloId ? (
+              <>
+                <span className="sc-chip ok">
+                  <i className="bx bx-check-shield" aria-hidden="true"></i>{' '}
+                  Đã liên kết · Zalo “{member.zaloName || '?'}” · ID …{member.zaloId.slice(-4)}
+                </span>
+                <p className="sc-muted">{`${member.name} đăng nhập web được bằng mã gửi cho bot.`}</p>
+                <div className="sc-zalo-login-actions">
+                  <button type="button" className="sc-btn small ghost" onClick={() => onLogoutMember(member.id)}><i className="bx bx-log-out" aria-hidden="true"></i>Đăng xuất mọi máy</button>
+                  <button type="button" className="sc-btn small sc-danger ghost" onClick={() => window.confirm(`Gỡ liên kết Zalo của ${member.name}? ${member.name} sẽ bị đăng xuất và phải “lk zalo” lại.`) && onZaloLink(member.id, 'unlink')}>
+                    <i className="bx bx-unlink" aria-hidden="true"></i>Gỡ liên kết
+                  </button>
+                </div>
+              </>
+            ) : (
+              <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm là đăng nhập web được.</p>
+            )}
+          </div>
+        )}
 
         {isAdmin && (
           <label className="sc-check"><input type="checkbox" checked={keeper} onChange={(e) => setKeeper(e.target.checked)} /> Thích làm thủ môn (chia đội sẽ xếp mỗi đội một người)</label>
         )}
 
-        <div className="sc-tier-picker">
-          <span className="sc-label">Tier (năng lực)</span>
-          {isAdmin && fundUnlocked ? (
-            <div className="sc-segment" role="radiogroup" aria-label="Tier">
-              {[5, 4, 3, 2, 1].map((t) => (
-                <button key={t} type="button" role="radio" aria-checked={tier === t}
-                  className={`t${t}${tier === t ? ' on' : ''}`} onClick={() => setTier(t)}>
-                  <b>{TIERS[t].label}</b><small>{TIERS[t].name}</small>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="sc-tier-static"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><span>{TIERS[member.tier].name}</span>{isAdmin && <small className="sc-muted"> · Cần mở khóa bằng PIN admin để đổi tier</small>}</div>
-          )}
-        <p className="sc-muted sc-tier-note">Tier quyết định điểm nền (D 50, C 60, B 70, A 80, S 90). Cứ 2 bàn thắng cộng thêm 1 điểm, tối đa +9. Thẻ đổi ngay khi bạn sửa tên, số áo, tier, bàn thắng hay ảnh.</p>
-        </div>
 
         <div className="sc-club-picker">
           <span className="sc-label">Đội bóng yêu thích</span>
@@ -439,13 +461,19 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>
           <p className="sc-muted">Mọi người bầu danh hiệu vui cho {member.name}. Mỗi người một phiếu. Cần {TITLE_MIN_VOTES} người bầu cho {member.name} thì danh hiệu nhiều phiếu nhất mới thành danh hiệu của {member.name} (hiện có {votersOf(member)}/{TITLE_MIN_VOTES} người).</p>
+          {loginOn && !me && (
+            <p className="sc-login-hint">
+              <i className="bx bx-lock-alt" aria-hidden="true"></i> Đăng nhập để bầu, mỗi thành viên một phiếu.{' '}
+              <button type="button" className="sc-btn small" onClick={onLogin}><i className="bx bx-log-in" aria-hidden="true"></i>Đăng nhập</button>
+            </p>
+          )}
           <ul className="sc-titles">
                         {titleList.map((t, i) => {
-              const mine = t.votes.includes(voterId());
+              const mine = Boolean(me) && t.votes.includes(me!.id);
               return (
                 <li key={t.text} className={i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES ? 'top' : ''}>
                   <span>{i === 0 && t.votes.length > 0 && votersOf(member) >= TITLE_MIN_VOTES && <i className="bx bx-crown" aria-hidden="true"></i>} {titleCase(t.text)}</span>
-                  <button type="button" className={mine ? 'on' : ''} disabled={!isAdmin} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
+                  <button type="button" className={mine ? 'on' : ''} disabled={!loginOn} aria-pressed={mine} onClick={() => onVoteTitle(member.id, t.text, !mine)}>
                     <i className="bx bx-like" aria-hidden="true"></i> {t.votes.length}
                   </button>
                 </li>

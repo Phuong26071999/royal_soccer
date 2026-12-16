@@ -922,3 +922,78 @@ describe('Zalo: "nhắc Hùng đóng quỹ" teases one member with a GIF', () =>
     expect(dm.out.text).toContain('nhóm chính');
   });
 });
+
+describe('low-fund sticker after a fund question', () => {
+  const { lowFundSticker, pickSticker, STICKERS } = require('../../api/_lib/zaloData');
+  const state = {
+    members: [{ id: 'a', name: 'Nguyễn Hùng' }, { id: 'b', name: 'Trần Bình' }],
+    deposits: [{ id: 'd1', memberId: 'a', amount: 200000, month: '2026-11' }, { id: 'd2', memberId: 'b', amount: 40000, month: '2026-11' }],
+    matches: [],
+  };
+
+  it('picks one id of the set at random, none for an unknown key', () => {
+    const saved = STICKERS.lowFund;
+    STICKERS.lowFund = ['x1', 'x2', 'x3'];
+    try {
+      expect(pickSticker('lowFund', () => 0)).toBe('x1');
+      expect(pickSticker('lowFund', () => 0.5)).toBe('x2');
+      expect(pickSticker('lowFund', () => 0.99)).toBe('x3');
+    } finally { STICKERS.lowFund = saved; }
+    expect(pickSticker('nope')).toBe('');
+  });
+
+  it('sends the sticker when the member asked about is under 50k', () => {
+    expect(STICKERS.lowFund).toContain(lowFundSticker('Bình còn quỹ bao nhiêu', state));
+    expect(STICKERS.lowFund).toContain(lowFundSticker('Bình đóng quỹ chưa', state));
+    expect(STICKERS.lowFund).toContain(lowFundSticker('quỹ của tôi còn bao nhiêu', state, 'Trần Bình'));
+  });
+
+  it('the other sticker for 50k and up, none for questions that are not about the fund', () => {
+    expect(STICKERS.okFund).toContain(lowFundSticker('Hùng còn quỹ bao nhiêu', state));
+    expect(lowFundSticker('Bình ghi bao nhiêu bàn', state)).toBe('');
+  });
+});
+
+describe('insult sticker', () => {
+  const webhook = require('../../api/zalo-webhook');
+  const { STICKERS } = require('../../api/_lib/zaloData');
+  const env = process.env;
+  beforeEach(() => { process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; resetMemoryRateLimit(); });
+  afterEach(() => { process.env = env; });
+  const event = (text) => ({ event_name: 'message.text.received', message: { message_id: 'x' + Math.random(), from: { id: 'u1', display_name: 'An', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const deps = { loadState: async () => ({ members: [], matches: [], deposits: [] }), repeat: async () => ({ allowed: true }) };
+
+  it('"bot ngu" and cursing get the insult sticker after the answer', async () => {
+    for (const text of ['@Bot David Truong bot ngu quá', '@Bot David Truong dm']) {
+      const action = await webhook.handleEvent(event(text), deps);
+      expect(action.text).toBeTruthy();
+      expect(STICKERS.insult).toContain(action.sticker);
+    }
+  });
+
+  it('a normal question has no sticker', async () => {
+    const action = await webhook.handleEvent(event('@Bot David Truong website'), deps);
+    expect(action.sticker).toBeUndefined();
+  });
+});
+
+describe('everyday "cho" does not match member "A 7 Chọ"', () => {
+  const { dataReply, memberPhoto } = require('../../api/_lib/zaloData');
+  const state = {
+    members: [
+      { id: 'c7', name: 'A 7 Chọ', number: 7, goals: 5 },
+      { id: 'h1', name: 'Nguyễn Hùng', number: 10, goals: 8 },
+    ],
+    matches: [],
+    funds: [],
+  };
+
+  it('ignores "cho" in ordinary questions, while still matching full name "A 7 Chọ"', () => {
+    expect(dataReply('xếp hạng cho cả đội', state)).toBeNull();
+    expect(dataReply('thông tin cho mình biết', state)).toBeNull();
+    expect(dataReply('thông tin cho mình biết lịch đá', state)).not.toContain('A 7 Chọ');
+    expect(memberPhoto('thông tin cho mình biết', state)).toBe('');
+    expect(dataReply('A 7 Chọ ghi bao nhiêu bàn', state)).toContain('A 7 Chọ');
+    expect(memberPhoto('thông tin A 7 Chọ', state)).toBe('/api/member-card?m=c7');
+  });
+});

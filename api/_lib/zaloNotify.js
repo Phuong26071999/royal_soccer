@@ -164,6 +164,33 @@ async function sendPhoto(photoUrl, caption, fetchImpl, chatId) {
   }
 }
 
+/** Posts a Zalo sticker (its id) into the chat. Resolves to true when Zalo took it. */
+async function sendSticker(sticker, fetchImpl, chatId) {
+  const token = process.env.ZALO_BOT_TOKEN.trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetchImpl(`${API_BASE}/bot${token}/sendSticker`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId || (process.env.ZALO_GROUP_CHAT_ID || '').trim(), sticker }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      console.error(`[zalo] sendSticker rejected with HTTP ${res.status}`);
+      return false;
+    }
+    const out = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
+    if (out && out.ok === false) {
+      console.error(`[zalo] sendSticker refused: ${String(out.error_code || out.description || '').slice(0, 80)}`);
+      return false;
+    }
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** "YYYY-MM" of today in Vietnam time (UTC+7). */
 const vnMonth = (now = Date.now()) => new Date(now + 7 * 3600 * 1000).toISOString().slice(0, 7);
 
@@ -224,4 +251,4 @@ async function sendFundReminder(state, fetchImpl = globalThis.fetch) {
   }
 }
 
-module.exports = { sendPhoto, buildFundReminder, sendFundReminder, unpaidMembers, vnMonth, sendText, notifyMatchChanges, diffMatches, buildMessage, buildReminder, sendReminder, daysUntil };
+module.exports = { sendPhoto, sendSticker, buildFundReminder, sendFundReminder, unpaidMembers, vnMonth, sendText, notifyMatchChanges, diffMatches, buildMessage, buildReminder, sendReminder, daysUntil };

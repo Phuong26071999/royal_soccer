@@ -112,6 +112,14 @@ function matchStats(v, i, knownId) {
   return out;
 }
 
+/** The goal reports of one match, each with its time and who sent it; entries naming a removed member are dropped. */
+function matchGoalLog(v, ids) {
+  if (!Array.isArray(v)) return [];
+  return v.filter((e) => isObj(e) && ids.has(e.scorer) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)))
+    .slice(-200)
+    .map((e) => ({ at: e.at.slice(0, 30), scorer: e.scorer, ...(e.og === true ? { og: true } : {}), ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
+}
+
 function matchCosts(v, i) {
   if (!Array.isArray(v) || v.length > LIMITS.costs) fail(`matches[${i}].costs is invalid`);
   return v.map((c, k) => {
@@ -226,6 +234,8 @@ function parseMember(m, i) {
     zaloName: typeof m.zaloName === 'string' ? m.zaloName.trim().slice(0, 60) : '',
     keeper: m.keeper === true,   // likes to play in goal: team splits give each team one such player
     zaloId: typeof m.zaloId === 'string' ? m.zaloId.trim().slice(0, 100) : '',   // set by the bot's "lk zalo", not editable on the site
+    // the admin approved this Zalo link on the website: only then can the member log in to the site with the bot code
+    ...(m.zaloVerified === true && typeof m.zaloId === 'string' && m.zaloId.trim() ? { zaloVerified: true } : {}),
     number: shirtNumber(m.number, `members[${i}].number`),
     tier: int(m.tier, 1, 5, `members[${i}].tier`),
     goals: int(m.goals, 0, 9999, `members[${i}].goals`),
@@ -242,7 +252,8 @@ function parseMember(m, i) {
 }
 
 const MAX_TITLES = 12;
-const VOTER = /^[a-z0-9-]{8,40}$/;
+// a logged-in member's id (or, on older votes, a random id of the browser)
+const VOTER = /^[a-z0-9-]{1,40}$/;
 
 /** Renamed titles (lowercase old → new): votes on the old name move to the new one, nothing else changes. */
 const RENAMED_TITLES = { 'thú đẻo': 'đi bộ dưỡng sinh' };
@@ -289,8 +300,38 @@ function applyTitleVote(member, { title, voter, on }) {
   return parseMember({ ...member, titles: titles.filter((t) => t.votes.length) }, 0);
 }
 
+/** Takes back every title vote cast by this voter (emergency logout). Returns { state, removed }. */
+function removeVotesBy(state, voter) {
+  let removed = 0;
+  const members = (state.members || []).map((m) => {
+    if (!(m.titles || []).some((t) => t.votes.includes(voter))) return m;
+    const titles = m.titles.map((t) => {
+      if (t.votes.includes(voter)) removed += 1;
+      return { ...t, votes: t.votes.filter((v) => v !== voter) };
+    }).filter((t) => t.votes.length);
+    return { ...m, titles };
+  });
+  return { state: removed ? { ...state, members } : state, removed };
+}
+
+/**
+ * Fields only the server writes: the Zalo link (bot + admin approval) and the title votes (vote endpoint).
+ * A full-state save from the page keeps the saved values, so nobody can forge a link or a vote by editing the request.
+ */
+function keepServerFields(clean, current) {
+  const byId = new Map((current.members || []).map((m) => [m.id, m]));
+  return {
+    ...clean,
+    members: clean.members.map((m) => {
+      const { zaloId, zaloVerified, titles, ...rest } = m;
+      const was = byId.get(m.id);
+      return { ...rest, zaloId: (was && was.zaloId) || '', ...(was && was.zaloVerified ? { zaloVerified: true } : {}), titles: (was && was.titles) || [] };
+    }),
+  };
+}
+
 /** Fields the per-member update may change (never the id). */
-const MEMBER_FIELDS = ['name', 'zaloName', 'keeper', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
+const MEMBER_FIELDS = ['name', 'keeper', 'number', 'tier', 'goals', 'assists', 'avatar', 'club', 'clubName', 'clubLogo', 'avatarShape', 'character', 'clubColor'];
 
 /** Applies a partial change to one member and returns the validated member. Throws ValidationError for bad values. */
 function applyMemberPatch(existing, patch) {
@@ -355,6 +396,7 @@ function validateState(input) {
       ...(m.costs === undefined ? {} : { costs: matchCosts(m.costs, i) }),
       ...(m.stats === undefined ? {} : { stats: matchStats(m.stats, i, knownId) }),
       ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
+      ...(Array.isArray(m.goalLog) && m.goalLog.length ? { goalLog: matchGoalLog(m.goalLog, memberIds) } : {}),
     };
   });
 
@@ -579,7 +621,7 @@ async function saveState(state, env = process.env) {
 }
 
 module.exports = {
-  ValidationError, validateState, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend,
+  ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
   youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,
 };

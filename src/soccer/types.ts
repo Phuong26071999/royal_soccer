@@ -7,6 +7,8 @@ export interface Member {
   keeper?: boolean;
   /** Zalo user id, set when the member links themselves with the bot ("lk zalo" / "tôi là Kane"). */
   zaloId?: string;
+  /** The admin approved this Zalo link on the website: the member can log in with a code sent to the bot. */
+  zaloVerified?: boolean;
   /** Fun titles voted by the team; the one with most votes is the member's current title. */
   titles?: { text: string; votes: string[] }[];
   /** Shirt number 0-99, null when not set. */
@@ -30,6 +32,14 @@ export interface Member {
   avatarShape?: string;
   /** Look of the player figure on the "Nhân vật" card; absent = a stable automatic look. */
   character?: CharacterLook;
+}
+
+/** The logged-in member (from the session cookie). */
+export interface Me {
+  id: string;
+  name: string;
+  number: number | null;
+  avatar: string;
 }
 
 export interface CharacterLook {
@@ -123,6 +133,8 @@ export interface Match {
   attendees?: string[];
   /** Goals (g) and assists (a) per member id in this match; members not listed scored/assisted nothing. */
   stats?: Record<string, { g: number; a: number }>;
+  /** Goals reported through the Zalo bot: when, who scored/assisted, and who sent the report. */
+  goalLog?: { at: string; scorer: string; og?: boolean; assist?: string; by: string }[];
   /** Member id of the man of the match (MVP). */
   mvp?: string;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */

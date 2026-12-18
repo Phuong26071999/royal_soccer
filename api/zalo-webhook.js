@@ -298,12 +298,11 @@ async function addGoal(body, message, deps) {
       // a one-letter typo ("Duyn" for Duy) still finds the player when it picks exactly one of this match's players
       if (!all.length) {
         const typed = ref.name.split(' ').filter((w) => w.length >= 3);
-        const wordsOf = (x) => [normalize0(x.name).split(' ').pop(), ...normalize0(x.zaloName || '').split(' ').filter(Boolean).slice(-1)];
+        const wordsOf = (x) => [...normalize0(x.name).split(' '), ...normalize0(x.zaloName || '').split(' ')].filter((w) => w.length >= 3);
         const players = (state.members || []).filter((x) => pool.has(x.id));
-        // first a word that is exactly one of the player's own names (the last word of the site name or of the Zalo name), then a one-letter typo of it
+        // first a word that is exactly one of the player's own names (any word of the site name or of the Zalo name), then a one-letter typo of it
         all = players.filter((x) => typed.some((w) => wordsOf(x).includes(w)));
         if (!all.length) all = players.filter((x) => typed.some((w) => wordsOf(x).some((v) => oneOff(w, v))));
-        if (all.length > 1) all = [];
       }
     }
     const mine = all.filter((x) => pool.has(x.id));

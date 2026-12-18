@@ -437,6 +437,10 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     const duy = { ...live, members: live.members.map((m) => (m.id === 'h' ? { ...m, name: 'Nguyễn Duy' } : m)) };
     expect((await run('/g Duy', duy)).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
     expect((await run('/g Duyn', duy)).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
+    const khang = { ...live, members: live.members.map((m) => (m.id === 'h' ? { ...m, name: 'Khang Bắp', zaloName: 'Khang Bắp' } : m)) };
+    expect((await run('/g Khang', khang)).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
+    const two = { ...live, members: live.members.map((m) => (m.id === 'h' ? { ...m, name: 'Khang Bắp', zaloName: '' } : m.id === 'j' ? { ...m, name: 'Khang Minh', zaloName: '' } : m)) };
+    expect((await run('/g Khang', two)).out.text).toContain('nhiều người trùng');
     const zalo = { ...live, members: live.members.map((m) => (m.id === 'j' ? { ...m, name: 'shinichi kuthi', zaloName: 'Minh Thi' } : m)) };
     expect((await run('/g Thi', zalo)).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'j' });
     const mine = { ...live, matches: [{ ...live.matches[0], teams: [['a', 'b', 'c', 'h', 'l'], ['d', 'e', 'f', 'j']] }] };

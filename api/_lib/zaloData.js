@@ -198,7 +198,7 @@ function senderOf(state, senderName, senderId) {
 }
 
 function memberQuery(state, input, senderName, senderId) {
-  if (/\b(du doan|du toan|doan)\b/.test(input)) return null;
+  if (/\b(du doan|doan)\b/.test(input)) return null;
   const topics = topicsOf(input);
   if (!topics.length) return null;
   const found = findMembers(state, input);
@@ -583,7 +583,7 @@ const INTENTS = [
   },
   {
     id: 'memberStat',
-    test: (i, ctx) => !has(i, /\b(du doan|du toan|doan)\b/) && has(i, /\b(ban|ghi|so ao|ao so|dang cap|xep hang|hang|bao nhieu|di da|co di)\b/) && Boolean(findMember(ctx.state, i)),
+    test: (i, ctx) => !has(i, /\b(du doan|doan)\b/) && has(i, /\b(ban|ghi|so ao|ao so|dang cap|xep hang|hang|bao nhieu|di da|co di)\b/) && Boolean(findMember(ctx.state, i)),
     run: ({ state, input, now }) => {
       const mem = findMember(state, input);
       const played = state.matches.filter((m) => participants(m).includes(mem.id)).length;
@@ -623,7 +623,7 @@ const INTENTS = [
   },
   {
     id: 'lastResult',
-    test: (i) => !has(i, /\b(du doan|du toan|doan|tien tri|hom nay|toi nay|chieu nay|sang nay|ngay mai|tran toi|sap toi)\b/) && has(i, /\b(tran (vua|truoc|gan day|hom qua|vua roi|cuoi)|ket qua|ti so|ty so|ai thang|thang thua|vua da|da xong)\b/),
+    test: (i) => !has(i, /\b(du doan|doan|ngay mai|tran toi|sap toi)\b/) && has(i, /\b(tran (vua|truoc|gan day|hom qua|vua roi|cuoi)|ket qua|ti so|ty so|ai thang|thang thua|vua da|da xong)\b/),
     run: ({ state, now }) => {
       const m = first(split(state, now).past);
       if (!m) return 'Chưa có trận nào đã đá trên website nha 🙌';
@@ -646,7 +646,7 @@ const INTENTS = [
   },
   {
     id: 'nextMatch',
-    test: (i) => has(i, /\b(tran (toi|sap toi|ke tiep|tiep theo|gan nhat|sap da)|lich (toi|sap toi|da|tiep theo)|bao gio da|khi nao da|da luc may gio|may gio da|buoi toi|con bao lau|con may ngay|sap da|da o dau|da san nao|lich da)\b/),
+    test: (i) => !has(i, /\b(du doan|du toan|doan|tien tri)\b/) && has(i, /\b(tran (toi|sap toi|ke tiep|tiep theo|gan nhat|sap da)|lich (toi|sap toi|da|tiep theo)|bao gio da|khi nao da|da luc may gio|may gio da|buoi toi|con bao lau|con may ngay|sap da|da o dau|da san nao|lich da)\b/),
     run: ({ state, now }) => {
       const m = first(split(state, now).upcoming);
       if (!m) return 'Hiện chưa có trận nào sắp tới trên lịch 🙌 Bạn tạo lịch mới ở tab “Lịch đá” nha.';

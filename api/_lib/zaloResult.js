@@ -8,7 +8,7 @@ const { whenText } = require('./lineupImage');
 /** "show kết quả trận", "xem tỉ số trận", "kết quả trận vừa rồi"... */
 const resultIntent = (body) => {
   const t = norm(body);
-  return /\b(ket qua|ti so|ty so)\b/.test(t) && /\btran\b/.test(t);
+  return !/\b(du doan|du toan|doan|tien tri|tran toi|sap toi|ngay mai)\b/.test(t) && /\b(ket qua|ti so|ty so)\b/.test(t) && /\btran\b/.test(t);
 };
 
 const parseScore = (s) => { const m = /(\d+)\s*[-–:]\s*(\d+)/.exec(String(s || '')); return m ? [Number(m[1]), Number(m[2])] : null; };

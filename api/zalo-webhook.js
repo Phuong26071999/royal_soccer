@@ -22,7 +22,7 @@ const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
 const { sendText, sendPhoto, sendSticker } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
-const { loadState, saveState, getBackend, logScore } = require('./_lib/soccerStore');
+const { loadState, saveState, getBackend, logScore, logStats } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { upcomingMatch, nextLinedUp, playersOf, randomTeams, whenText, BG_KEYS } = require('./_lib/lineupImage');
 const { CREST_IDS } = require('./_lib/crests');
@@ -321,14 +321,14 @@ async function addGoal(body, message, deps) {
     const by = str(message.from && message.from.display_name, 60);
     const goalLog = [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].slice(-200);
     try {
-      await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+      await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, stats: logStats({ goalLog }), goalLog } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     } catch (err) {
       console.error('[zalo-webhook] could not save the assist');
       return { text: 'Mình chưa ghi được kiến tạo lúc này, bạn thử lại sau nha.' };
     }
     const when = new Date(now + 7 * 3600 * 1000).toISOString().slice(11, 16);
     const min = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
-    return { text: `🅰️ Kiến tạo! 🕒 ${when} (phút ${min}) · ${a.m.name} (số ${a.m.number})\n${a.m.name} đã có ${stats[a.m.id].a} kiến tạo trong trận ${whenText(match.date)}.${by && by !== a.m.name ? `\n📝 Báo bởi ${by}` : ''}` };
+    return { text: `🅰️ Kiến tạo! 🕒 ${when} (phút ${min}) · ${a.m.name} (số ${a.m.number})\n${a.m.name} đã có ${logStats({ goalLog })[a.m.id].a} kiến tạo trong trận ${whenText(match.date)}.${by && by !== a.m.name ? `\n📝 Báo bởi ${by}` : ''}` };
   }
   const scorer = find(parts.who);
   if (!scorer.m) {
@@ -354,7 +354,7 @@ async function addGoal(body, message, deps) {
   const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(parts.own ? { og: true } : {}), ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
   // the score is counted from the goal log (see logScore)
   const score = logScore({ ...match, goalLog }) || match.score || '';
-  const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog, ...(score ? { score } : {}) } : x));
+  const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats: logStats({ goalLog }), goalLog, ...(score ? { score } : {}) } : x));
   try {
     await save({ ...state, matches, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
   } catch (err) {
@@ -373,7 +373,7 @@ async function addGoal(body, message, deps) {
   }
   if (assister) q.set('a', assister.m.id);
   return {
-    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${stats[scorer.m.id].g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
+    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${(logStats({ goalLog })[scorer.m.id] || { g: 0 }).g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
     photo: `/api/result?${q}`,
   };
 }

@@ -453,7 +453,7 @@ async function loadState(env = process.env) {
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
   // the score always follows the goal log
-  state.matches = (state.matches || []).map((m) => { const sc = logScore(m); return sc ? { ...m, score: sc } : m; });
+  state.matches = (state.matches || []).map(withLogTotals);
   return state;
 }
 
@@ -638,8 +638,25 @@ function logScore(match) {
   return counted ? `${v[0]}-${v[1]}` : null;
 }
 
+/** Goals (g) and assists (a) per member counted from a goal log; own goals are nobody's goal. */
+function logStats(match) {
+  const out = {};
+  const add = (id, key) => { if (!id) return; out[id] = out[id] || { g: 0, a: 0 }; out[id][key] += 1; };
+  ((match && match.goalLog) || []).forEach((e) => { if (!e.og) add(e.scorer, 'g'); add(e.assist, 'a'); });
+  return out;
+}
+
+/** A match that has a goal log takes its score and its per-player stats from it (the log is the truth). */
+function withLogTotals(match) {
+  if (!match || !Array.isArray(match.goalLog) || !match.goalLog.length) return match;
+  const sc = logScore(match);
+  return { ...match, stats: logStats(match), ...(sc ? { score: sc } : {}) };
+}
+
 module.exports = {
   logScore,
+  logStats,
+  withLogTotals,
   ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
   youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,

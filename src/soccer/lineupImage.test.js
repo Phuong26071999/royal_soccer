@@ -360,7 +360,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
   afterEach(() => { process.env = env; });
   const evt = (text, name = 'Hoàng Phương', id = 'u1') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id, display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
-  const live = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h'], ['d', 'e', 'f', 'j']], stats: { h: { g: 1, a: 0 } } }] };
+  const live = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h'], ['d', 'e', 'f', 'j']], stats: { h: { g: 7, a: 7 } } }] };
   const during = '2999-12-09T19:00:00+07:00';
   const run = async (text, st = live, name, at = during) => {
     let saved = null;
@@ -388,8 +388,8 @@ describe('"/g 4>6" is the only way to report a goal', () => {
   it('"/g 10>8": a goal for 8, an assist for 10, the score, the log and the picture', async () => {
     const { out, saved } = await run('/g 10>8');
     expect(out.text).toContain('Bàn thắng');
-    expect(saved.matches[0].stats).toEqual({ h: { g: 2, a: 0 }, j: { g: 0, a: 1 } });
-    expect(out.text).toContain('đã ghi 2 bàn');
+    expect(saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } }); // counted from the log, not on top of old numbers
+    expect(out.text).toContain('đã ghi 1 bàn');
     expect(out.text).toContain('Tỉ số: Đội 1 1 - 0 Đội 2');
     expect(saved.matches[0].score).toBe('1-0');
     const q = new URLSearchParams(out.photo.split('?')[1]);
@@ -401,7 +401,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(webhook.goalIntent('/g >10')).toBe(true);
     const { out, saved } = await run('/g >10');
     expect(out.text).toContain('Kiến tạo');
-    expect(saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } });
+    expect(saved.matches[0].stats).toEqual({ j: { g: 0, a: 1 } });
     expect(saved.matches[0].score).toBeUndefined();
     expect(saved.matches[0].goalLog[0]).toEqual({ at: '2999-12-09T12:00:00.000Z', assist: 'j', by: 'Hoàng Phương' });
     expect((await run('/g >99')).saved).toBeNull();
@@ -411,7 +411,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect((await run('/g 8')).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
     const og = await run('/g 8 og');
     expect(og.out.text).toContain('Phản lưới nhà');
-    expect(og.saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 } });
+    expect(og.saved.matches[0].stats).toEqual({});
     expect(og.saved.matches[0].score).toBe('0-1');
     expect(og.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', og: true });
   });
@@ -510,13 +510,23 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
   });
 });
 
-describe('the score follows the goal log', () => {
-  const { logScore } = require('../../api/_lib/soccerStore');
+describe('the score and the stats follow the goal log', () => {
+  const { logScore, logStats, withLogTotals } = require('../../api/_lib/soccerStore');
   const m = { teams: [['a', 'b'], ['c', 'd']], goalLog: [{ at: 't1', scorer: 'a' }, { at: 't2', scorer: 'c' }, { at: 't3', scorer: 'b', og: true }, { at: 't4', assist: 'a' }] };
   it('counts a point for the scorer\'s team, an own goal for the other team, ignores assists', () => {
     expect(logScore(m)).toBe('1-2');
     expect(logScore({ ...m, goalLog: m.goalLog.filter((e) => e.at !== 't1') })).toBe('0-2');
     expect(logScore({ ...m, goalLog: m.goalLog.filter((e) => e.at !== 't3') })).toBe('1-1');
+  });
+  it('counts goals and assists per player; an own goal is nobody\'s goal', () => {
+    expect(logStats({ goalLog: [{ at: '1', scorer: 'a', assist: 'b' }, { at: '2', scorer: 'a' }, { at: '3', scorer: 'b', og: true }, { at: '4', assist: 'c' }] }))
+      .toEqual({ a: { g: 2, a: 0 }, b: { g: 0, a: 1 }, c: { g: 0, a: 1 } });
+  });
+  it('replaces a wrong score and wrong stats, but leaves a match without a log alone', () => {
+    const wrong = { score: '5-5', stats: { a: { g: 9, a: 9 } }, teams: [['a'], ['b']], goalLog: [{ at: '1', scorer: 'a' }, { at: '2', scorer: 'b', assist: 'a' }] };
+    expect(withLogTotals(wrong)).toMatchObject({ score: '1-1', stats: { a: { g: 1, a: 1 }, b: { g: 1, a: 0 } } });
+    const old = { score: '3-2', stats: { a: { g: 3, a: 0 } }, teams: [['a'], ['b']] };
+    expect(withLogTotals(old)).toBe(old);
   });
   it('is null when no logged goal can be placed in a team (the stored score stays)', () => {
     expect(logScore({ teams: [], goalLog: [{ at: 't1', scorer: 'a' }] })).toBeNull();

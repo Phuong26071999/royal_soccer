@@ -27,7 +27,7 @@
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
 const { requireAdmin, adminPin } = require('./_lib/adminAuth');
-const { ValidationError, logScore, validateState, keepServerFields, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
+const { ValidationError, logScore, withLogTotals, validateState, keepServerFields, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
 const { defaultKv } = require('./_lib/kv');
 const auth = require('./_lib/auth');
 
@@ -223,9 +223,9 @@ async function handler(req, res) {
     // the Zalo link belongs to the bot ("tôi là …"): a site save keeps what is stored, never what the client sent
     const linked = new Map(current.members.map((m) => [m.id, m]));
     clean.members = clean.members.map((m) => ({ ...m, zaloName: (linked.get(m.id) || {}).zaloName || '', zaloId: (linked.get(m.id) || {}).zaloId || '' }));
-    // the score is not editable from the site: it is counted from the goal log, else it keeps the stored value (a new match starts empty)
+    // the score is not editable from the site: it is counted from the goal log (so are the goals and assists of that match), else it keeps the stored value (a new match starts empty)
     const before = new Map(current.matches.map((m) => [m.id, m]));
-    clean.matches = clean.matches.map((m) => ({ ...m, score: logScore(m) || (before.has(m.id) ? before.get(m.id).score || '' : '') }));
+    clean.matches = clean.matches.map((m) => withLogTotals({ ...m, score: logScore(m) || (before.has(m.id) ? before.get(m.id).score || '' : '') }));
     const next = { version: current.version + 1, updatedAt: new Date().toISOString(), ...clean };
     await saveState(next);
     // Saved for real: announce created/deleted matches. Never throws, never blocks the save result.

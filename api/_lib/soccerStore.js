@@ -115,9 +115,9 @@ function matchStats(v, i, knownId) {
 /** The goal reports of one match, each with its time and who sent it; entries naming a removed member are dropped. */
 function matchGoalLog(v, ids) {
   if (!Array.isArray(v)) return [];
-  return v.filter((e) => isObj(e) && ids.has(e.scorer) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)))
+  return v.filter((e) => isObj(e) && (ids.has(e.scorer) || (!e.scorer && ids.has(e.assist))) && typeof e.at === 'string' && !Number.isNaN(Date.parse(e.at)))
     .slice(-200)
-    .map((e) => ({ at: e.at.slice(0, 30), scorer: e.scorer, ...(e.og === true ? { og: true } : {}), ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
+    .map((e) => ({ at: e.at.slice(0, 30), ...(e.scorer ? { scorer: e.scorer } : {}), ...(e.og === true ? { og: true } : {}), ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
 }
 
 function matchCosts(v, i) {

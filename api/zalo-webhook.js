@@ -248,7 +248,7 @@ function oneOff(a, b) {
 }
 
 /**
- * The only way to report a goal: "/g 4>6" (4 assisted 6, who scored), "/g 6" (6 scored), "/g 6 og" (own goal).
+ * The only way to report a goal: "/g 4>6" (4 assisted 6, who scored), "/g 6" (6 scored), "/g >6" (just an assist for 6), "/g 6 og" (own goal).
  * A reference is a shirt number, "toi" (the sender) or a name. Returns { who, assist, own? }, or null when it is not a valid command.
  */
 const GOALS_COMMAND = /^\s*\/g\b/i;
@@ -265,6 +265,8 @@ function goalParts(body) {
   const refs = sides.map(refOf);
   if (refs.some((x) => !x)) return null;
   if (own) return { who: refs[0], assist: null, own: true };
+  // "/g >6": only an assist for 6 (no goal, no score)
+  if (/^\s*>/.test(r) && refs.length === 1) return { who: null, assist: refs[0] };
   return refs.length === 2 ? { who: refs[1], assist: refs[0] } : { who: refs[0], assist: null };
 }
 const goalIntent = (body) => !!goalParts(body);
@@ -310,6 +312,25 @@ async function addGoal(body, message, deps) {
     return all.length ? { out: all[0] } : { none: true };
   };
   const label0 = (ref) => (ref.no !== undefined ? `số ${ref.no}` : ref.name || 'bạn');
+  if (!parts.who) {
+    // "/g >6": one assist, nothing else changes (the goal itself is reported by whoever has its number)
+    const a = find(parts.assist);
+    if (!a.m) return { text: a.none && parts.assist.self ? LINK_FIRST : a.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : a.out ? `${a.out.name} (số ${a.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
+    const stats = { ...(match.stats || {}) };
+    stats[a.m.id] = { g: 0, a: 0, ...stats[a.m.id] };
+    stats[a.m.id].a += 1;
+    const by = str(message.from && message.from.display_name, 60);
+    const goalLog = [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].slice(-200);
+    try {
+      await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    } catch (err) {
+      console.error('[zalo-webhook] could not save the assist');
+      return { text: 'Mình chưa ghi được kiến tạo lúc này, bạn thử lại sau nha.' };
+    }
+    const when = new Date(now + 7 * 3600 * 1000).toISOString().slice(11, 16);
+    const min = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
+    return { text: `🅰️ Kiến tạo! 🕒 ${when} (phút ${min}) · ${a.m.name} (số ${a.m.number})\n${a.m.name} đã có ${stats[a.m.id].a} kiến tạo trong trận ${whenText(match.date)}.${by && by !== a.m.name ? `\n📝 Báo bởi ${by}` : ''}` };
+  }
   const scorer = find(parts.who);
   if (!scorer.m) {
     // an unknown name is ordinary chatter ("Duy ghi bàn đẹp quá"), not a report: let the other replies answer

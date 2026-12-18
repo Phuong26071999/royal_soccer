@@ -397,6 +397,16 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T12:00:00.000Z', scorer: 'h', assist: 'j', by: 'Hoàng Phương' });
     expect(out.text).toContain('19:00 (phút 60)');
   });
+  it('"/g >10" is only an assist: no goal, no score', async () => {
+    expect(webhook.goalIntent('/g >10')).toBe(true);
+    const { out, saved } = await run('/g >10');
+    expect(out.text).toContain('Kiến tạo');
+    expect(saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } });
+    expect(saved.matches[0].score).toBeUndefined();
+    expect(saved.matches[0].goalLog[0]).toEqual({ at: '2999-12-09T12:00:00.000Z', assist: 'j', by: 'Hoàng Phương' });
+    expect((await run('/g >99')).saved).toBeNull();
+    expect((await run('/g >11')).out.text).toContain('không có trong danh sách');
+  });
   it('"/g 8" is a goal without an assist, "/g 8 og" an own goal for the other team', async () => {
     expect((await run('/g 8')).saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h' });
     const og = await run('/g 8 og');

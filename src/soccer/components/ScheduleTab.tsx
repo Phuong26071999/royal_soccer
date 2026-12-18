@@ -259,7 +259,7 @@ const StatsPanel = ({ match, state, onUpdate }: { match: Match; state: SoccerSta
 /** Goals reported through the Zalo bot, oldest first: clock time, match minute, who scored/assisted and who sent the report. */
 const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state: SoccerState; isAdmin: boolean; onUpdate: (m: Match) => void }) => {
   const all = match.goalLog || [];
-  const log = all.filter((e) => state.members.some((m) => m.id === e.scorer));
+  const log = all.filter((e) => state.members.some((m) => m.id === (e.scorer || e.assist)));
 
   /** Deleting a report also takes back what it added: the goal, the assist and one point of the scorer's team score. */
   const remove = (e: NonNullable<Match['goalLog']>[number]) => {
@@ -269,10 +269,10 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
       const next = { ...stats[id], [key]: Math.max(0, stats[id][key] - 1) };
       if (next.g || next.a) stats[id] = next; else delete stats[id];
     };
-    if (!e.og) take(e.scorer, 'g');
+    if (!e.og && e.scorer) take(e.scorer, 'g');
     take(e.assist, 'a');
     const goalLog = all.filter((x) => x !== e);
-    const team = match.teams.findIndex((ids) => ids.includes(e.scorer));
+    const team = e.scorer ? match.teams.findIndex((ids) => ids.includes(e.scorer as string)) : -1;
     const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
     let score = match.score;
     if (team >= 0 && was) { const v = [Number(was[1]), Number(was[2])]; const side = e.og ? 1 - team : team; v[side] = Math.max(0, v[side] - 1); score = `${v[0]}-${v[1]}`; }
@@ -290,12 +290,12 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
         <ol className="sc-goallog-list">
           {log.map((e, i) => {
             const minute = Math.max(0, Math.round((new Date(e.at).getTime() - kickoff) / 60000));
-            const scorer = byId.get(e.scorer);
+            const scorer = e.scorer ? byId.get(e.scorer) : undefined;
             const assist = e.assist ? byId.get(e.assist) : undefined;
             return (
               <li key={`${e.at}-${i}`}>
                 <time dateTime={e.at}>{clock(e.at)}<small>phút {minute}</small></time>
-                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name}</b>{e.og ? <small> · phản lưới nhà</small> : null}{assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
+                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{e.og ? <small> · phản lưới nhà</small> : null}{scorer && assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
                 <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
               </li>
             );

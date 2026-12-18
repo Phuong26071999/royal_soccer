@@ -22,7 +22,7 @@ const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
 const { sendText, sendPhoto, sendSticker } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
-const { loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { loadState, saveState, getBackend, logScore } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { upcomingMatch, nextLinedUp, playersOf, randomTeams, whenText, BG_KEYS } = require('./_lib/lineupImage');
 const { CREST_IDS } = require('./_lib/crests');
@@ -348,14 +348,12 @@ async function addGoal(body, message, deps) {
   const bump = (id, key) => { stats[id] = { g: 0, a: 0, ...stats[id] }; stats[id][key] += 1; };
   if (!parts.own) bump(scorer.m.id, 'g');
   if (assister) bump(assister.m.id, 'a');
-  // the score follows the goals when the scorer's team is known (an own goal counts for the other team)
-  const teamNo = (match.teams || []).findIndex((ids) => ids.includes(scorer.m.id));
-  const was = /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '');
-  const score = teamNo < 0 ? match.score : (() => { const v = was ? [Number(was[1]), Number(was[2])] : [0, 0]; v[parts.own ? 1 - teamNo : teamNo] += 1; return `${v[0]}-${v[1]}`; })();
   // every report is logged with its time and who sent it, so wrong ones can be tracked down later
   const at = new Date(now).toISOString();
   const by = str(message.from && message.from.display_name, 60);
   const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(parts.own ? { og: true } : {}), ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
+  // the score is counted from the goal log (see logScore)
+  const score = logScore({ ...match, goalLog }) || match.score || '';
   const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats, goalLog, ...(score ? { score } : {}) } : x));
   try {
     await save({ ...state, matches, version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });

@@ -452,6 +452,8 @@ async function loadState(env = process.env) {
   state.members = (state.members || []).map(({ role, ...m }) => ({ ...m, number: m.number ?? null, ...(Array.isArray(m.titles) ? { titles: renameTitles(m.titles) } : {}) }));
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
+  // the score always follows the goal log
+  state.matches = (state.matches || []).map((m) => { const sc = logScore(m); return sc ? { ...m, score: sc } : m; });
   return state;
 }
 
@@ -621,25 +623,23 @@ async function saveState(state, env = process.env) {
 }
 
 /**
- * The score of a match only changes through the bot's /g (and by undoing a logged goal on the site).
- * Returns the score to keep when a client saves `next` over the stored `old`: the stored one, minus the goals
- * whose log entries the client removed.
+ * The score of a match is counted from its goal log (the bot's /g reports): one point for the scorer's team, an own goal
+ * for the other team. Returns "A-B", or null when no logged goal can be placed in a team (then the stored score stays).
  */
-function scoreAfterUndo(old, next) {
-  const kept = (next && next.goalLog) || [];
-  const removed = ((old && old.goalLog) || []).filter((e) => !kept.some((n) => n.at === e.at && n.scorer === e.scorer && !n.og === !e.og));
-  const was = /(\d+)\s*[-–:]\s*(\d+)/.exec((old && old.score) || '');
-  if (!removed.length || !was) return (old && old.score) || '';
-  const v = [Number(was[1]), Number(was[2])];
-  removed.forEach((e) => {
-    const team = ((old && old.teams) || []).findIndex((ids) => ids.includes(e.scorer));
-    if (team >= 0) { const side = e.og ? 1 - team : team; v[side] = Math.max(0, v[side] - 1); }
+function logScore(match) {
+  const v = [0, 0];
+  let counted = 0;
+  ((match && match.goalLog) || []).forEach((e) => {
+    const team = e.scorer ? ((match.teams) || []).findIndex((ids) => ids.includes(e.scorer)) : -1;
+    if (team < 0) return;
+    v[e.og ? 1 - team : team] += 1;
+    counted += 1;
   });
-  return `${v[0]}-${v[1]}`;
+  return counted ? `${v[0]}-${v[1]}` : null;
 }
 
 module.exports = {
-  scoreAfterUndo,
+  logScore,
   ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
   youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,

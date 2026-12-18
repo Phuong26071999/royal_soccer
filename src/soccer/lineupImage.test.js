@@ -510,17 +510,17 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
   });
 });
 
-describe('the score is only changed by /g', () => {
-  const { scoreAfterUndo } = require('../../api/_lib/soccerStore');
-  const old = { score: '1-2', teams: [['a', 'b'], ['c', 'd']], goalLog: [{ at: 't1', scorer: 'a' }, { at: 't2', scorer: 'c' }, { at: 't3', scorer: 'b', og: true }] };
-  it('keeps the stored score whatever the site sends', () => {
-    expect(scoreAfterUndo(old, { ...old, score: '9-9' })).toBe('1-2');
-    expect(scoreAfterUndo({ score: '3-0', teams: [], goalLog: [] }, { score: '0-5' })).toBe('3-0');
-    expect(scoreAfterUndo({ score: '', teams: [] }, { score: '4-4' })).toBe('');
+describe('the score follows the goal log', () => {
+  const { logScore } = require('../../api/_lib/soccerStore');
+  const m = { teams: [['a', 'b'], ['c', 'd']], goalLog: [{ at: 't1', scorer: 'a' }, { at: 't2', scorer: 'c' }, { at: 't3', scorer: 'b', og: true }, { at: 't4', assist: 'a' }] };
+  it('counts a point for the scorer\'s team, an own goal for the other team, ignores assists', () => {
+    expect(logScore(m)).toBe('1-2');
+    expect(logScore({ ...m, goalLog: m.goalLog.filter((e) => e.at !== 't1') })).toBe('0-2');
+    expect(logScore({ ...m, goalLog: m.goalLog.filter((e) => e.at !== 't3') })).toBe('1-1');
   });
-  it('takes back a goal only when its log entry was deleted', () => {
-    expect(scoreAfterUndo(old, { goalLog: old.goalLog.filter((e) => e.at !== 't1') })).toBe('0-2');
-    expect(scoreAfterUndo(old, { goalLog: old.goalLog.filter((e) => e.at !== 't3') })).toBe('1-1'); // an own goal by team 1 was a point for team 2
-    expect(scoreAfterUndo(old, { goalLog: [] })).toBe('0-0');
+  it('is null when no logged goal can be placed in a team (the stored score stays)', () => {
+    expect(logScore({ teams: [], goalLog: [{ at: 't1', scorer: 'a' }] })).toBeNull();
+    expect(logScore({ teams: [['a'], ['b']], goalLog: [{ at: 't1', assist: 'a' }] })).toBeNull();
+    expect(logScore({ teams: [['a'], ['b']] })).toBeNull();
   });
 });

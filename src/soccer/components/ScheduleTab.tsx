@@ -346,7 +346,6 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
   const roadmapVenue = venue || allVenues(state).find((v) => v.name === match.location);
   const photos = (venue && venue.images) || [];
   const mapUrl = match.mapUrl || (venue && venue.mapUrl) || '';
-  const [score, setScore] = useState(match.score);
   const byId = new Map(state.members.map((m) => [m.id, m]));
   const mvp = match.mvp ? byId.get(match.mvp) : undefined;
   const remindNow = async () => {
@@ -378,11 +377,8 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
             </button>
           )}
         </div>
-        <div className="sc-score">
-          {isAdmin ? (
-            <input value={score} maxLength={20} placeholder="0 - 0" aria-label="Tỉ số"
-              onChange={(e) => setScore(e.target.value)} onBlur={() => score !== match.score && onUpdate({ ...match, score: score.trim() })} />
-          ) : match.score ? <b>{match.score}</b> : <span className="sc-muted">Chưa có tỉ số</span>}
+        <div className="sc-score" title="Tỉ số chỉ đổi qua lệnh /g trên Zalo">
+          {match.score ? <b>{match.score}</b> : <span className="sc-muted">Chưa có tỉ số</span>}
         </div>
       </div>
       <div className="sc-match-venue">

@@ -620,7 +620,26 @@ async function saveState(state, env = process.env) {
   }
 }
 
+/**
+ * The score of a match only changes through the bot's /g (and by undoing a logged goal on the site).
+ * Returns the score to keep when a client saves `next` over the stored `old`: the stored one, minus the goals
+ * whose log entries the client removed.
+ */
+function scoreAfterUndo(old, next) {
+  const kept = (next && next.goalLog) || [];
+  const removed = ((old && old.goalLog) || []).filter((e) => !kept.some((n) => n.at === e.at && n.scorer === e.scorer && !n.og === !e.og));
+  const was = /(\d+)\s*[-–:]\s*(\d+)/.exec((old && old.score) || '');
+  if (!removed.length || !was) return (old && old.score) || '';
+  const v = [Number(was[1]), Number(was[2])];
+  removed.forEach((e) => {
+    const team = ((old && old.teams) || []).findIndex((ids) => ids.includes(e.scorer));
+    if (team >= 0) { const side = e.og ? 1 - team : team; v[side] = Math.max(0, v[side] - 1); }
+  });
+  return `${v[0]}-${v[1]}`;
+}
+
 module.exports = {
+  scoreAfterUndo,
   ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
   youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,

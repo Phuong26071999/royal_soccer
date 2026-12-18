@@ -248,44 +248,28 @@ function oneOff(a, b) {
 }
 
 /**
- * "Số 8 ghi bàn do số 10 kiến tạo", "tôi đã ghi bàn", "Duy vừa ghi bàn": { who, assist } where each is { self } | { no } | { name }; null when it is not a goal report.
- * Anything after "ghi bàn" other than an assist ("do số 10 kiến tạo") makes it chatter, not a report.
+ * The only way to report a goal: "/g 4>6" (4 assisted 6, who scored), "/g 6" (6 scored), "/g 6 og" (own goal).
+ * A reference is a shirt number, "toi" (the sender) or a name. Returns { who, assist, own? }, or null when it is not a valid command.
  */
+const GOALS_COMMAND = /^\s*\/g\b/i;
 function goalParts(body) {
-  const t = normalize0(body).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (/\b(ai|chua|may|bao nhieu|khong)\b/.test(t) || /\?/.test(String(body))) return null;
-  // "anh Châu", "em Thi": a leading form of address is not part of the name
-  const refOf = (r0) => { const r = r0.replace(/^(?:(?:anh|chi|em|ban|bac|chu|co|ong|thay) )+(?=\S)/, ''); const n = /^so (\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
-  // "tôi kiến tạo và ghi bàn": one goal cannot be both, so it is answered as a lie by addGoal (same person on both sides)
-  const both = /^(.+?)(?: (?:da|vua|moi))* (?:kien tao va ghi ban|ghi ban va kien tao)(?: roi| nhe| nha)?$/.exec(t);
-  if (both) { const who = refOf(both[1].trim()); return who ? { who, assist: who } : null; }
-  // "Toàn phản lưới nhà": an own goal, which counts for the other team and gives nobody a goal
-  const og = /^(.+?)\s*\b(?:(?:da|vua|moi) )*(?:ghi ban )?(?:phan luoi(?: nha)?|vao luoi (?:doi )?nha(?: minh)?)$/.exec(t);
-  if (og) { const who = refOf(og[1].trim()); return who ? { who, assist: null, own: true } : null; }
-  // "tôi kiến tạo cho Duy ghi bàn": the assister first
-  const rev = /^(.+?)(?: (?:da|vua|moi))* (?:kien tao|assist) cho (.+?)(?: (?:(?:da|vua|moi) )*ghi ban)?$/.exec(t);
-  if (rev) { const who = refOf(rev[2].trim()); const assist = refOf(rev[1].trim()); return who && assist ? { who, assist } : null; }
-  const m = /^(.*?)\s*\b(?:(?:da|vua|moi) )*ghi ban\b ?(.*)$/.exec(t);
-  if (!m) return null;
-  const [, subject, tail] = m;
-  // "tôi ghi bàn rồi", "... nhé": filler words around the report do not matter
-  const filler = new Set(['roi', 'nhe', 'nha', 'nhi', 'nhen', 'day', 'luon']);
-  const words = tail.split(' ').filter(Boolean);
-  while (words.length && filler.has(words[0])) words.shift();
-  while (words.length && filler.has(words[words.length - 1])) words.pop();
-  const rest = words.join(' ');
-  const who = refOf(subject.trim());
-  if (!who) return null;
-  let assist = null;
-  if (rest) {
-    const a = /^(?:roi )?(?:(?:do|boi|nho) )?(.*?)(?: kien tao| assist)?$/.exec(rest);
-    if (!a || !(/^(?:roi )?(?:do|boi|nho) /.test(rest) || /(kien tao|assist)$/.test(rest))) return null;
-    assist = refOf(a[1].trim());
-    if (!assist) return null;
-  }
-  return { who, assist };
+  if (!GOALS_COMMAND.test(String(body))) return null;
+  const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const refOf = (r) => { const n = /^(?:so )?(\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
+  let r = String(body).replace(GOALS_COMMAND, '').replace(/&gt;/gi, '>').replace(/[＞→»]/g, '>');
+  const OG = /(?:^|[\s>])(?:og|pl)(?=$|[\s>])/gi;
+  const own = OG.test(r);
+  r = r.replace(OG, ' ');
+  const sides = r.split('>').map(clean).filter((x) => x !== '');
+  if (!sides.length || sides.length > 2 || (own && sides.length > 1)) return null;
+  const refs = sides.map(refOf);
+  if (refs.some((x) => !x)) return null;
+  if (own) return { who: refs[0], assist: null, own: true };
+  return refs.length === 2 ? { who: refs[1], assist: refs[0] } : { who: refs[0], assist: null };
 }
 const goalIntent = (body) => !!goalParts(body);
+
+const LINK_FIRST = 'Mình chưa biết bạn là ai nên chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏';
 
 async function addGoal(body, message, deps) {
   const chatId = str(message.chat && message.chat.id, 100);
@@ -330,13 +314,14 @@ async function addGoal(body, message, deps) {
   if (!scorer.m) {
     // an unknown name is ordinary chatter ("Duy ghi bàn đẹp quá"), not a report: let the other replies answer
     if (scorer.none && parts.who.name) return null;
-    if (scorer.none && parts.who.self) return { text: 'Mình chưa biết bạn là ai nên chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏' };
+    if (scorer.none && parts.who.self) return { text: LINK_FIRST };
     return { text: scorer.clash ? `${label0(parts.who)} có nhiều người trùng, bạn nói rõ hơn (tên đầy đủ hoặc số áo) giúp mình nha.` : scorer.out ? `${scorer.out.name} (số ${scorer.out.number}) không có trong danh sách tham gia trận này nên mình không ghi bàn nha.` : `Mình không thấy ai mặc áo ${label0(parts.who)} 🤔` };
   }
   let assister = null;
   if (parts.assist) {
     assister = find(parts.assist);
     if (assister.m && assister.m.id === scorer.m.id) return { text: `🚫 Nói dối nha! Một bàn không thể vừa do ${scorer.m.name} ghi vừa do ${scorer.m.name} kiến tạo. Mình không ghi bàn này.` };
+    if (assister.none && parts.assist.self) return { text: LINK_FIRST };
     if (!assister.m) return { text: assister.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assister.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
   }
   const stats = { ...(match.stats || {}) };
@@ -392,7 +377,8 @@ async function handleEvent(event, deps = {}) {
   if (from.is_bot === true || (botId && str(from.id) === botId)) return null;
 
   // Not addressed to the bot: stay silent without touching the dedupe store or the data.
-  if (!isBotMentioned(message)) return null;
+  // "/g 4>6" is a command: it works with or without the @mention
+  if (!GOALS_COMMAND.test(text) && !isBotMentioned(message)) return null;
 
   // Burn the dedupe slot before doing any work, so repeated deliveries cost nothing.
   const first = await dedupe(messageId);
@@ -422,6 +408,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
+  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà' };
   if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence

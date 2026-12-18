@@ -137,6 +137,8 @@ export interface Match {
   goalLog?: { at: string; scorer?: string; og?: boolean; assist?: string; by: string }[];
   /** Member id of the man of the match (MVP). */
   mvp?: string;
+  /** Votes cast through the bot's /mvp: voter member id -> voted member id. */
+  mvpVotes?: Record<string, string>;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */
   costs?: MatchCost[];
 }

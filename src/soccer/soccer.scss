@@ -1976,3 +1976,14 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-mini-score { margin-left: auto; margin-right: 1rem; font-family: $display; font-weight: 800; font-size: 2.2rem; line-height: 1; color: $accent; font-variant-numeric: tabular-nums; }
 .sc-mini-team .sc-mstats-list { margin-top: .6rem; }
 .sc-mini-team .sc-mini-head { min-height: 3.6rem; }
+
+/* goal log: one colour per team (same colours as the team columns) */
+.sc-goallog-list li { border-left: .4rem solid transparent; }
+.sc-goallog-list li.t0 { border-left-color: $accent; background: linear-gradient(90deg, rgba(var(--sc-accent-rgb), .12), transparent 55%), $surface-2; .sc-goallog-what i, time { color: $accent; } }
+.sc-goallog-list li.t1 { border-left-color: $bib; background: linear-gradient(90deg, rgba($bib, .26), transparent 60%), $surface-2; .sc-goallog-what i, time { color: $bib; } }
+
+/* MVP vote tally */
+.sc-mvp-votes { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; justify-content: flex-end; small { padding: .2rem .9rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .55); color: $soft; font-size: 1.2rem; font-weight: 600; b { color: $accent; margin-left: .3rem; } &.top { color: #f5c542; box-shadow: inset 0 0 0 1px rgba(245, 197, 66, .5); } } }
+
+/* shirt number before the name in the per-player stats */
+.sc-mstats-no { display: inline-block; font-style: normal; margin-right: .8rem; vertical-align: middle; min-width: 3rem; padding: .1rem .6rem; border-radius: .6rem; text-align: center; font-family: $display; font-weight: 800; font-size: 1.3rem; color: $accent; background: rgba(var(--sc-accent-rgb), .14); font-variant-numeric: tabular-nums; }

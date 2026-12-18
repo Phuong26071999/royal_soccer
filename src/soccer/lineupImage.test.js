@@ -397,6 +397,32 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T12:00:00.000Z', scorer: 'h', assist: 'j', by: 'Hoàng Phương' });
     expect(out.text).toContain('19:00 (phút 60)');
   });
+  it('"--past" lets the admin report on a match that is already over, at a given minute', async () => {
+    const later = '2999-12-20T10:00:00+07:00'; // two days after the match
+    expect((await run('/g 10>8', live, 'Hoàng Phương', later)).out.text).toContain('Chưa có trận nào đang đá');
+    const r = await run('/g 10>8 --past 24', live, 'Hoàng Phương', later);
+    expect(r.out.text).toContain('Bàn thắng');
+    expect(r.out.text).toContain('phút 24');
+    expect(r.saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T11:24:00.000Z', scorer: 'h', assist: 'j' });
+    expect(r.saved.matches[0].stats.h).toEqual({ g: 1, a: 0 });
+    const a2 = await run('/g >10 --past 30', live, 'Hoàng Phương', later);
+    expect(a2.saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T11:30:00.000Z', assist: 'j' });
+    expect(webhook.goalIntent('/g 6 --past')).toBe(true);
+    // no minute: one minute after the last logged goal, and the log stays in time order
+    const withLog = { ...live, matches: [{ ...live.matches[0], goalLog: [{ at: '2999-12-09T11:40:00.000Z', scorer: 'a', by: 'x' }] }] };
+    const noMin = await run('/g 10>8 --m 9/12', withLog, 'Hoàng Phương', later);
+    expect(noMin.saved.matches[0].goalLog.map((e) => e.at)).toEqual(['2999-12-09T11:40:00.000Z', '2999-12-09T11:41:00.000Z']);
+    const early = await run('/g 8 --m 9/12 10', withLog, 'Hoàng Phương', later);
+    expect(early.saved.matches[0].goalLog.map((e) => e.at)).toEqual(['2999-12-09T11:10:00.000Z', '2999-12-09T11:40:00.000Z']);
+    // "--m 18/12": the match of that day, optionally at a minute
+    const byDay = await run('/g 10>8 --m 9/12 24', live, 'Hoàng Phương', later);
+    expect(byDay.saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T11:24:00.000Z', scorer: 'h', assist: 'j' });
+    expect((await run('/g 8 --m 1/1 5', live, 'Hoàng Phương', later)).out.text).toContain('ngày 1/1');
+    expect(webhook.goalIntent('/g 6 --m 9/12')).toBe(true);
+    // only the admin
+    const other = await webhook.handleEvent(evt('@Bot David Truong /g 10>8 --past 24', 'Người Lạ', 'u1'), { loadState: async () => live, saveState: async () => { throw new Error('no'); }, now: later });
+    expect(other.text).toContain('Chỉ admin');
+  });
   it('"/g >10" is only an assist: no goal, no score', async () => {
     expect(webhook.goalIntent('/g >10')).toBe(true);
     const { out, saved } = await run('/g >10');
@@ -509,6 +535,59 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
     expect(none.saved).toBeNull();
     expect(none.out.photo).toBeUndefined();
     expect(none.out.text).toContain('chưa chia đội');
+  });
+});
+
+describe('"/mvp" votes for the man of the match', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const evt = (text, name = 'Ai Đó', id = 'u1') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id, display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
+  const base = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h', 'l'], ['d', 'e', 'f', 'j']] }] };
+  const after = '2999-12-09T21:00:00+07:00';
+  const vote = async (text, st = base, name, id) => {
+    let saved = null;
+    const out = await webhook.handleEvent(evt(text, name, id), { loadState: async () => st, saveState: async (s) => { saved = s; }, now: after });
+    return { out, saved };
+  };
+  it('records one vote per member, works without @mention, and sets the MVP', async () => {
+    const r = await vote('/mvp 8'); // sender id u1 is member l
+    expect(r.out.text).toContain('bình chọn MVP');
+    expect(r.saved.matches[0].mvpVotes).toEqual({ l: 'h' });
+    expect(r.saved.matches[0].mvp).toBeUndefined();
+    // changing the vote replaces it
+    const again = await vote('/mvp 1', { ...base, matches: [{ ...base.matches[0], ...r.saved.matches[0] }] });
+    expect(again.saved.matches[0].mvpVotes).toEqual({ l: 'a' });
+  });
+  it('votes only show who leads; they never set the MVP', async () => {
+    const r = await vote('/mvp 8', { ...base, matches: [{ ...base.matches[0], mvpVotes: { b: 'a', c: 'h' } }] });
+    expect(r.saved.matches[0].mvpVotes).toEqual({ b: 'a', c: 'h', l: 'h' });
+    expect(r.saved.matches[0].mvp).toBeUndefined();
+    expect(r.out.text).toContain('Đang dẫn: ');
+    expect(r.out.text).toContain('(2 phiếu)');
+  });
+  it('is closed once the latest match has an MVP', async () => {
+    const r = await vote('/mvp 8', { ...base, matches: [{ ...base.matches[0], mvp: 'a' }] });
+    expect(r.saved).toBeNull();
+    expect(r.out.text).toContain('đã chốt MVP');
+  });
+  it('rejects self-votes, strangers, non-players, unknown numbers and a match not started', async () => {
+    expect((await vote('/mvp 12')).out.text).toContain('Không tự bình chọn'); // 12 = member l, the sender
+    expect((await vote('/mvp 8', base, 'Kẻ Lạ', 'zz')).out.text).toContain('liên kết');
+    expect((await vote('/mvp 99')).saved).toBeNull();
+    // a linked member who did not play this match cannot vote
+    const bench = { ...base, members: base.members.map((m) => (m.id === 'k' ? { ...m, zaloId: 'u9' } : m)) };
+    const out9 = await vote('/mvp 8', bench, 'Ngoài Cuộc', 'u9');
+    expect(out9.saved).toBeNull();
+    expect(out9.out.text).toContain('Chỉ người đã đá trận này');
+    expect((await vote('/mvp 11')).out.text).toContain('không có trong danh sách');
+    const early = await webhook.handleEvent(evt('/mvp 8'), { loadState: async () => base, saveState: async () => { throw new Error('no'); }, now: '2999-12-09T10:00:00+07:00' });
+    expect(early.text).toContain('Chưa có trận');
+  });
+  it('"/mvp" alone shows the standings', async () => {
+    const r = await vote('/mvp', { ...base, matches: [{ ...base.matches[0], mvpVotes: { b: 'a', c: 'a', d: 'h' } }] });
+    expect(r.saved).toBeNull();
+    expect(r.out.text).toContain('2 phiếu');
   });
 });
 

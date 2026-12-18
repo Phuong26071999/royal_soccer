@@ -120,6 +120,12 @@ function matchGoalLog(v, ids) {
     .map((e) => ({ at: e.at.slice(0, 30), ...(e.scorer ? { scorer: e.scorer } : {}), ...(e.og === true ? { og: true } : {}), ...(ids.has(e.assist) ? { assist: e.assist } : {}), by: typeof e.by === 'string' ? e.by.slice(0, 60) : '' }));
 }
 
+/** Votes for the man of the match: { voterMemberId: votedMemberId } (the bot's /mvp); unknown members are dropped. */
+function mvpVotesOf(v, ids) {
+  const votes = Object.fromEntries(Object.entries(v).filter(([a, b]) => ids.has(a) && ids.has(b) && a !== b));
+  return Object.keys(votes).length ? { mvpVotes: votes } : {};
+}
+
 function matchCosts(v, i) {
   if (!Array.isArray(v) || v.length > LIMITS.costs) fail(`matches[${i}].costs is invalid`);
   return v.map((c, k) => {
@@ -396,6 +402,7 @@ function validateState(input) {
       ...(m.costs === undefined ? {} : { costs: matchCosts(m.costs, i) }),
       ...(m.stats === undefined ? {} : { stats: matchStats(m.stats, i, knownId) }),
       ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
+      ...(isObj(m.mvpVotes) ? mvpVotesOf(m.mvpVotes, memberIds) : {}),
       ...(Array.isArray(m.goalLog) && m.goalLog.length ? { goalLog: matchGoalLog(m.goalLog, memberIds) } : {}),
     };
   });

@@ -14,6 +14,8 @@ import { sendReminder } from '../api';
 interface Props {
   state: SoccerState;
   isAdmin: boolean;
+  /** Logged in with the admin PIN: needed for what the site refuses to anyone else (MVP pick, goal log). */
+  loggedIn: boolean;
   onAdd: (match: Match) => void;
   onUpdate: (match: Match) => void;
   onRemove: (id: string) => void;
@@ -226,7 +228,7 @@ const StatsList = ({ match, state, ids, editable, onUpdate }: {
         return (
           <li key={id}>
             <Avatar member={m} size={30} />
-            <span className="sc-mstats-name">{m.name}</span>
+            <span className="sc-mstats-name">{m.number != null && <i className="sc-mstats-no" title="Số áo">{m.number}</i>}{m.name}</span>
             {([['g', 'Bàn thắng', 'bx-football'], ['a', 'Kiến tạo', 'bx-send']] as const).map(([key, label, icon]) => (
               <span key={key} className="sc-mstats-cell" title={label}>
                 <i className={`bx ${icon}`} aria-hidden="true"></i>
@@ -292,9 +294,12 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
             const minute = Math.max(0, Math.round((new Date(e.at).getTime() - kickoff) / 60000));
             const scorer = e.scorer ? byId.get(e.scorer) : undefined;
             const assist = e.assist ? byId.get(e.assist) : undefined;
+            // the colour is the team the goal counts for (an own goal counts for the other team); an assist alone follows the assister
+            const own = match.teams.findIndex((ids) => ids.includes((e.scorer || e.assist) as string));
+            const side = own < 0 ? -1 : e.og ? 1 - own : own;
             return (
-              <li key={`${e.at}-${i}`}>
-                <time dateTime={e.at}>{clock(e.at)}<small>phút {minute}</small></time>
+              <li key={`${e.at}-${i}`} className={side >= 0 ? `t${side}` : undefined} title={side >= 0 ? TEAM_NAMES[side] : undefined}>
+                <time dateTime={e.at}>{minute}'<small>{clock(e.at)}</small></time>
                 <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{e.og ? <small> · phản lưới nhà</small> : null}{scorer && assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
                 <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
               </li>
@@ -330,8 +335,8 @@ const StatsDialog = ({ match, state, onUpdate, onClose }: { match: Match; state:
   );
 };
 
-const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onOpenVideos, onOpenSplit, featured }: {
-  match: Match; state: SoccerState; isAdmin: boolean; featured?: boolean;
+const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPickVenue, onOpenVideos, onOpenSplit, featured }: {
+  match: Match; state: SoccerState; isAdmin: boolean; loggedIn: boolean; featured?: boolean;
   onUpdate: (m: Match) => void; onRemove: (id: string) => void; onPickVenue: (match: Match) => void; onOpenVideos?: () => void; onOpenSplit?: (matchId: string) => void;
 }) => {
   const matchVideos = videosOfMatch(state.videos, match);
@@ -348,6 +353,14 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
   const mapUrl = match.mapUrl || (venue && venue.mapUrl) || '';
   const byId = new Map(state.members.map((m) => [m.id, m]));
   const mvp = match.mvp ? byId.get(match.mvp) : undefined;
+  // votes cast through the bot's /mvp, most votes first
+  const votes = (() => {
+    const n = new Map<string, number>();
+    Object.values(match.mvpVotes || {}).forEach((id) => n.set(id, (n.get(id) || 0) + 1));
+    return Array.from(n.entries()).map(([id, c]) => ({ id, name: byId.get(id)?.name || '', n: c })).filter((x) => x.name).sort((x, y) => y.n - x.n);
+  })();
+  // only one is shown: the top vote (a tie goes to whoever was voted for first)
+  const topVotes = votes.slice(0, 1);
   const hasStats = Object.keys(match.stats || {}).some((id) => byId.has(id));
   const remindNow = async () => {
     setRemind({ status: 'sending' });
@@ -401,7 +414,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
         </div>
         {isAdmin && <button type="button" className="sc-btn ghost small" onClick={() => onPickVenue(match)}><i className="bx bx-transfer-alt" aria-hidden="true"></i>Đổi sân</button>}
       </div>
-      {(mvp || isAdmin) && (
+      {(
         <div className={`sc-match-mvp${mvp ? ' has' : ''}`}>
           <i className="bx bxs-crown" aria-hidden="true"></i>
           {mvp ? (
@@ -409,8 +422,13 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
               <Avatar member={mvp} size={34} />
               <span className="sc-mvp-text"><small>MVP của trận</small><b>{mvp.name}</b></span>
             </>
-          ) : <span className="sc-muted">Chưa chọn MVP</span>}
-          {isAdmin && (
+          ) : <span className="sc-muted">{votes.length ? 'Đang bình chọn MVP · dẫn đầu' : 'Chưa có MVP · bình chọn bằng /mvp trên Zalo'}</span>}
+          {topVotes.length > 0 && (
+            <span className="sc-mvp-votes" aria-label="Người dẫn đầu bình chọn MVP">
+              {topVotes.map((v) => <small key={v.id} className={mvp?.id === v.id ? 'top' : ''}>{v.name} <b>{v.n}</b></small>)}
+            </span>
+          )}
+          {loggedIn && (
             <button type="button" className="sc-btn ghost small" onClick={() => setMvpOpen(true)}>
               <i className="bx bx-star" aria-hidden="true"></i>{mvp ? 'Đổi MVP' : 'Chọn MVP'}
             </button>
@@ -450,7 +468,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
         </div>
       )}
       {!(hasStats && match.teams.some((t) => t.length)) && <StatsPanel match={match} state={state} onUpdate={onUpdate} />}
-      <GoalLogPanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
+      <GoalLogPanel match={match} state={state} isAdmin={loggedIn} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (
         <div className="sc-match-actions">
@@ -490,7 +508,7 @@ const withVenue = (match: Match, v: Venue): Match => {
   return { ...rest, location: v.name, ...(v.address ? { address: v.address } : {}), ...(v.mapUrl ? { mapUrl: v.mapUrl } : {}), venueId: v.id };
 };
 
-const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos, onOpenSplit }: Props) => {
+const ScheduleTab = ({ state, isAdmin, loggedIn, onAdd, onUpdate, onRemove, onAddVenue, onUpdateVenue, onRemoveVenue, onOpenVideos, onOpenSplit }: Props) => {
   const [form, setForm] = useState({ date: '', venue: '', note: '' });
   const [view, setView] = useState<'upcoming' | 'past'>('upcoming');
   const [chooserFor, setChooserFor] = useState('');
@@ -529,7 +547,7 @@ const ScheduleTab = ({ state, isAdmin, onAdd, onUpdate, onRemove, onAddVenue, on
     setVenueDialog(null);
   };
 
-  const cardProps = { state, isAdmin, onUpdate, onRemove, onOpenVideos, onOpenSplit, onPickVenue: (m: Match) => setChooserFor(m.id) };
+  const cardProps = { state, isAdmin, loggedIn, onUpdate, onRemove, onOpenVideos, onOpenSplit, onPickVenue: (m: Match) => setChooserFor(m.id) };
   const showMatch = (id: string) => {
     const el = document.getElementById(`match-${id}`);
     if (!el) return;

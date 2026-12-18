@@ -234,6 +234,30 @@ function verifiedMember(state, from) {
   return (state.members || []).find((m) => (id && m.zaloId === id) || (name && m.zaloName && flat(m.zaloName) === name));
 }
 
+  // a shirt number or a name (or "tôi") -> the member among this match's players: { m } | { clash } | { out } | { none }
+function findPlayer(state, pool, message, ref) {
+  let all;
+  // "tôi": the linked member, else the one whose name matches the Zalo display name (like the other "tôi …" commands)
+  if (ref.self) all = [verifiedMember(state, message.from) || senderOf(state, str(message.from && message.from.display_name, 80), str(message.from && message.from.id, 100))].filter(Boolean);
+  else if (ref.no !== undefined) all = (state.members || []).filter((x) => x.number === ref.no);
+  else {
+    all = findMembers(state, ref.name);
+    // a one-letter typo ("Duyn" for Duy) still finds the player when it picks exactly one of this match's players
+    if (!all.length) {
+      const typed = ref.name.split(' ').filter((w) => w.length >= 3);
+      const wordsOf = (x) => [...normalize0(x.name).split(' '), ...normalize0(x.zaloName || '').split(' ')].filter((w) => w.length >= 3);
+      const players = (state.members || []).filter((x) => pool.has(x.id));
+      // first a word that is exactly one of the player's own names (any word of the site name or of the Zalo name), then a one-letter typo of it
+      all = players.filter((x) => typed.some((w) => wordsOf(x).includes(w)));
+      if (!all.length) all = players.filter((x) => typed.some((w) => wordsOf(x).some((v) => oneOff(w, v))));
+    }
+  }
+  const mine = all.filter((x) => pool.has(x.id));
+  if (mine.length === 1) return { m: mine[0] };
+  if (mine.length) return { clash: true };
+  return all.length ? { out: all[0] } : { none: true };
+}
+
 /** "Số 8 ghi bàn do số 10 kiến tạo": one goal (and its assist) for the match being played now (admin, group chat). */
 /** Goals are accepted only once a match has started. Set to true to let the bot take goals before kick-off (for testing). */
 const GOALS_BEFORE_KICKOFF = false;
@@ -252,7 +276,23 @@ function oneOff(a, b) {
  * A reference is a shirt number, "toi" (the sender) or a name. Returns { who, assist, own? }, or null when it is not a valid command.
  */
 const GOALS_COMMAND = /^\s*\/g\b/i;
+/**
+ * Flags for a match that is already over (admin only): "--past" = the latest match that has started, "--m 18/12" = the
+ * match of that day (its "code"); a minute after either puts the report at that minute of the match ("--past 24", "--m 18/12 24").
+ */
+const PAST_FLAG = /\s--past(?:\s+(\d{1,3}))?(?=\s|$)/i;
+const MATCH_FLAG = /\s--m\s+(\d{1,2})[/-](\d{1,2})(?:\s+(\d{1,3}))?(?=\s|$)/i;
 function goalParts(body) {
+  let text = ` ${String(body)}`;
+  let past = null;
+  const day = MATCH_FLAG.exec(text);
+  if (day) { past = { minute: day[3] === undefined ? null : Number(day[3]), day: Number(day[1]), month: Number(day[2]) }; text = text.replace(MATCH_FLAG, ' '); }
+  const flag = PAST_FLAG.exec(text);
+  if (flag) { past = { ...(past || { day: 0, month: 0 }), minute: flag[1] === undefined ? (past ? past.minute : null) : Number(flag[1]) }; text = text.replace(PAST_FLAG, ' '); }
+  const parts = goalParts0(past ? text.trim() : body);
+  return parts && past ? { ...parts, past } : parts;
+}
+function goalParts0(body) {
   if (!GOALS_COMMAND.test(String(body))) return null;
   const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const refOf = (r) => { const n = /^(?:so )?(\d{1,3})$/.exec(r); return r === 'toi' ? { self: true } : n ? { no: Number(n[1]) } : r && r.split(' ').length <= 4 ? { name: r } : null; };
@@ -280,38 +320,27 @@ async function addGoal(body, message, deps) {
   const save = deps.saveState || (getBackend() ? saveState : null);
   if (!save) return { text: 'Trang web chưa bật lưu dữ liệu nên mình chưa ghi bàn được.' };
   const parts = goalParts(body);
-  const now = deps.now ? new Date(deps.now).getTime() : Date.now();
+  let now = deps.now ? new Date(deps.now).getTime() : Date.now();
   const state = await (deps.loadState || loadState)();
   // only a member linked to this Zalo account ("tôi là …") or the admin may write the goal log
   if (!isAdminSender(message.from) && !verifiedMember(state, message.from)) return { text: 'Bạn chưa liên kết Zalo nên mình chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết trước nha 🙏' };
-  const match = upcomingMatch(state, now);
+  const kickOf = (m) => new Date(`${m.date}+07:00`).getTime();
+  let match;
+  if (parts.past) {
+    // "--past": only the admin, on the latest match that has started; "--past 24" puts it at minute 24 of that match
+    if (!isAdminSender(message.from)) return { text: 'Chỉ admin mới ghi bàn cho trận đã qua (--past) được nha 🙏' };
+    const dayOf = (m) => ({ d: Number(m.date.slice(8, 10)), m: Number(m.date.slice(5, 7)) });
+    match = (state.matches || []).filter((m) => kickOf(m) <= now && (!parts.past.day || (dayOf(m).d === parts.past.day && dayOf(m).m === parts.past.month))).sort((a, b) => kickOf(b) - kickOf(a))[0];
+    if (!match) return { text: parts.past.day ? `Mình không thấy trận nào ngày ${parts.past.day}/${parts.past.month} đã đá để ghi bàn nha.` : 'Chưa có trận nào đã đá để ghi bàn nha.' };
+    // no minute given: right after the last logged goal of that match (or at kick-off), so the log stays in order
+    const last = (match.goalLog || []).map((e) => new Date(e.at).getTime()).filter((t) => !Number.isNaN(t)).sort((x, y) => y - x)[0];
+    now = parts.past.minute !== null ? kickOf(match) + parts.past.minute * 60000 : last ? last + 60000 : kickOf(match);
+  } else match = upcomingMatch(state, now);
   if (!match || (!GOALS_BEFORE_KICKOFF && new Date(`${match.date}+07:00`).getTime() > now)) return { text: 'Chưa có trận nào đang đá nên mình chưa ghi bàn được ⚽' };
   // only people playing this match can score or assist
   const pool = new Set(playersOf(state, match));
   if (!pool.size) return { text: 'Trận này chưa có danh sách tham gia nên mình chưa ghi bàn được. Điểm danh người đá trên website nha ✅' };
-  // a shirt number or a name (or "tôi") -> the member among this match's players: { m } | { clash } | { out } | { none }
-  const find = (ref) => {
-    let all;
-    // "tôi": the linked member, else the one whose name matches the Zalo display name (like the other "tôi …" commands)
-    if (ref.self) all = [verifiedMember(state, message.from) || senderOf(state, str(message.from && message.from.display_name, 80), str(message.from && message.from.id, 100))].filter(Boolean);
-    else if (ref.no !== undefined) all = (state.members || []).filter((x) => x.number === ref.no);
-    else {
-      all = findMembers(state, ref.name);
-      // a one-letter typo ("Duyn" for Duy) still finds the player when it picks exactly one of this match's players
-      if (!all.length) {
-        const typed = ref.name.split(' ').filter((w) => w.length >= 3);
-        const wordsOf = (x) => [...normalize0(x.name).split(' '), ...normalize0(x.zaloName || '').split(' ')].filter((w) => w.length >= 3);
-        const players = (state.members || []).filter((x) => pool.has(x.id));
-        // first a word that is exactly one of the player's own names (any word of the site name or of the Zalo name), then a one-letter typo of it
-        all = players.filter((x) => typed.some((w) => wordsOf(x).includes(w)));
-        if (!all.length) all = players.filter((x) => typed.some((w) => wordsOf(x).some((v) => oneOff(w, v))));
-      }
-    }
-    const mine = all.filter((x) => pool.has(x.id));
-    if (mine.length === 1) return { m: mine[0] };
-    if (mine.length) return { clash: true };
-    return all.length ? { out: all[0] } : { none: true };
-  };
+  const find = (ref) => findPlayer(state, pool, message, ref);
   const label0 = (ref) => (ref.no !== undefined ? `số ${ref.no}` : ref.name || 'bạn');
   if (!parts.who) {
     // "/g >6": one assist, nothing else changes (the goal itself is reported by whoever has its number)
@@ -321,7 +350,7 @@ async function addGoal(body, message, deps) {
     stats[a.m.id] = { g: 0, a: 0, ...stats[a.m.id] };
     stats[a.m.id].a += 1;
     const by = str(message.from && message.from.display_name, 60);
-    const goalLog = [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].slice(-200);
+    const goalLog = [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-200);
     try {
       await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, stats: logStats({ goalLog }), goalLog } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     } catch (err) {
@@ -353,7 +382,7 @@ async function addGoal(body, message, deps) {
   // every report is logged with its time and who sent it, so wrong ones can be tracked down later
   const at = new Date(now).toISOString();
   const by = str(message.from && message.from.display_name, 60);
-  const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(parts.own ? { og: true } : {}), ...(assister ? { assist: assister.m.id } : {}), by }].slice(-200);
+  const goalLog = [...(match.goalLog || []), { at, scorer: scorer.m.id, ...(parts.own ? { og: true } : {}), ...(assister ? { assist: assister.m.id } : {}), by }].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-200);
   // the score is counted from the goal log (see logScore)
   const score = logScore({ ...match, goalLog }) || match.score || '';
   const matches = state.matches.map((x) => (x.id === match.id ? { ...x, stats: logStats({ goalLog }), goalLog, ...(score ? { score } : {}) } : x));
@@ -380,6 +409,67 @@ async function addGoal(body, message, deps) {
   };
 }
 
+const MVP_COMMAND = /^\s*\/mvp\b/i;
+
+/**
+ * "/mvp 6" or "/mvp Duy": a member of the match votes for its man of the match (one vote each, changeable, never for
+ * yourself). Votes go to the latest match that has started and only while it has no MVP: the admin closes the voting by
+ * choosing the MVP on the site (the votes only show who leads).
+ */
+async function voteMvp(body, message, deps) {
+  const chatId = str(message.chat && message.chat.id, 100);
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  if (!group || chatId !== group) return { text: 'Mình chỉ nhận bình chọn MVP trong nhóm chính thôi nha.' };
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return { text: 'Trang web chưa bật lưu dữ liệu nên mình chưa nhận bình chọn được.' };
+  const now = deps.now ? new Date(deps.now).getTime() : Date.now();
+  const state = await (deps.loadState || loadState)();
+  const kick = (m) => new Date(`${m.date}+07:00`).getTime();
+  // the latest match that has started (voting stays open after the final whistle)
+  const match = (state.matches || []).filter((m) => kick(m) <= now).sort((a, b) => kick(b) - kick(a))[0];
+  if (!match) return { text: 'Chưa có trận nào để bình chọn MVP nha.' };
+  const mvpOf = (id) => { const m = state.members.find((x) => x.id === id); return m ? `${m.name}${m.number != null ? ` (số ${m.number})` : ''}` : id; };
+  if (match.mvp) return { text: `Trận gần nhất đã chốt MVP rồi: ${mvpOf(match.mvp)} 🏆` };
+  const pool = new Set(playersOf(state, match));
+  // the voter must be linked to their Zalo ("tôi là …"): a look-alike display name is not enough for a vote
+  const voter = verifiedMember(state, message.from);
+  if (!voter) return { text: 'Mình chưa biết bạn là ai nên chưa nhận phiếu được. Nhắn "tôi là <tên bạn trên web>" để liên kết Zalo trước nha 🙏' };
+  const standing = (votes) => {
+    const count = new Map();
+    Object.values(votes).forEach((id) => count.set(id, (count.get(id) || 0) + 1));
+    return [...count.entries()].sort((x, y) => y[1] - x[1]);
+  };
+  const nameOf = (id) => { const m = state.members.find((x) => x.id === id); return m ? `${m.name}${m.number != null ? ` (số ${m.number})` : ''}` : id; };
+  const text = String(body).replace(MVP_COMMAND, '').trim();
+  const votes = { ...(match.mvpVotes || {}) };
+  if (!text) {
+    const all = standing(votes);
+    const top = all.slice(0, 1); // one leader; a tie goes to whoever was voted for first
+    return { text: top.length ? `🏆 MVP đang dẫn: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}\nBình chọn: /mvp <số áo hoặc tên>` : 'Chưa ai bình chọn MVP. Gõ /mvp <số áo hoặc tên> để bình chọn nha 🏆' };
+  }
+  if (!pool.has(voter.id)) return { text: 'Chỉ người đã đá trận này mới bình chọn MVP được nha.' };
+  const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const t = clean(text);
+  const ref = /^(?:so )?(\d{1,3})$/.test(t) ? { no: Number(/(\d{1,3})$/.exec(t)[1]) } : t && t.split(' ').length <= 4 ? { name: t } : null;
+  if (!ref) return { text: 'Cú pháp: /mvp 6 (số áo) hoặc /mvp Duy (tên) 🏆' };
+  const pick = findPlayer(state, pool, message, ref);
+  const label = ref.no !== undefined ? `số ${ref.no}` : text;
+  if (!pick.m) return { text: pick.clash ? `${label} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : pick.out ? `${pick.out.name} không có trong danh sách tham gia trận này nên không bình chọn được nha.` : `Mình không thấy ai là ${label} 🤔` };
+  if (pick.m.id === voter.id) return { text: 'Không tự bình chọn cho mình được nha 😄' };
+  delete votes[voter.id];
+  votes[voter.id] = pick.m.id; // re-inserted last: for a tie the earlier votes win
+  const ranked = standing(votes);
+  const best = ranked[0][1];
+  const lead = nameOf(ranked[0][0]);
+  try {
+    await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, mvpVotes: votes } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[zalo-webhook] could not save the MVP vote');
+    return { text: 'Mình chưa lưu được phiếu bầu lúc này, bạn thử lại sau nha.' };
+  }
+  return { text: `🏆 ${voter.name} bình chọn MVP: ${nameOf(pick.m.id)}\nĐang dẫn: ${lead} (${best} phiếu)` };
+}
+
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
 async function handleEvent(event, deps = {}) {
   const dedupe = deps.dedupe || ((id) => hitLimit('zalo-event', id, DEDUPE));
@@ -398,7 +488,7 @@ async function handleEvent(event, deps = {}) {
 
   // Not addressed to the bot: stay silent without touching the dedupe store or the data.
   // "/g 4>6" is a command: it works with or without the @mention
-  if (!GOALS_COMMAND.test(text) && !isBotMentioned(message)) return null;
+  if (!GOALS_COMMAND.test(text) && !MVP_COMMAND.test(text) && !isBotMentioned(message)) return null;
 
   // Burn the dedupe slot before doing any work, so repeated deliveries cost nothing.
   const first = await dedupe(messageId);
@@ -428,7 +518,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
-  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà' };
+  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà\nAdmin ghi cho trận đã qua: /g 4>6 --m 18/12 24 (trận ngày 18/12, phút 24), hoặc --past (trận gần nhất)' };
+  if (MVP_COMMAND.test(body)) return { chatId, ...(await voteMvp(body, message, deps)) };
   if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence

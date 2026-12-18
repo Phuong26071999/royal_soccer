@@ -542,6 +542,7 @@ const SoccerPage = () => {
             onOpenVideos={() => setTab("videos")}
             onOpenSplit={(id) => { setSplitFocus(id); setTab("split"); }}
             isAdmin={canEdit}
+            loggedIn={fundUnlocked}
             onAdd={(m) => {
               update((s) => ({ ...s, matches: [...s.matches, m] }));
               notify("Đã tạo trận.");

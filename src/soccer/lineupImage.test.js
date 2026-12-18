@@ -397,7 +397,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T12:00:00.000Z', scorer: 'h', assist: 'j', by: 'Hoàng Phương' });
     expect(out.text).toContain('19:00 (phút 60)');
   });
-  it('"--past" lets the admin report on a match that is already over, at a given minute', async () => {
+  it('"--past" lets a linked member report on a match that is already over, at a given minute', async () => {
     const later = '2999-12-20T10:00:00+07:00'; // two days after the match
     expect((await run('/g 10>8', live, 'Hoàng Phương', later)).out.text).toContain('Chưa có trận nào đang đá');
     const r = await run('/g 10>8 --past 24', live, 'Hoàng Phương', later);
@@ -419,9 +419,11 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(byDay.saved.matches[0].goalLog[0]).toMatchObject({ at: '2999-12-09T11:24:00.000Z', scorer: 'h', assist: 'j' });
     expect((await run('/g 8 --m 1/1 5', live, 'Hoàng Phương', later)).out.text).toContain('ngày 1/1');
     expect(webhook.goalIntent('/g 6 --m 9/12')).toBe(true);
-    // only the admin
-    const other = await webhook.handleEvent(evt('@Bot David Truong /g 10>8 --past 24', 'Người Lạ', 'u1'), { loadState: async () => live, saveState: async () => { throw new Error('no'); }, now: later });
-    expect(other.text).toContain('Chỉ admin');
+    // any linked member may; a stranger may not
+    const member = await run('/g 10>8 --past 24', live, 'Người Lạ', later); // Zalo id u1 is linked to member l
+    expect(member.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', by: 'Người Lạ' });
+    const stranger = await webhook.handleEvent(evt('@Bot David Truong /g 10>8 --past 24', 'Kẻ Lạ', 'zz'), { loadState: async () => live, saveState: async () => { throw new Error('no'); }, now: later });
+    expect(stranger.text).toContain('liên kết');
   });
   it('"/g >10" is only an assist: no goal, no score', async () => {
     expect(webhook.goalIntent('/g >10')).toBe(true);

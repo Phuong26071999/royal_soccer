@@ -277,7 +277,7 @@ function oneOff(a, b) {
  */
 const GOALS_COMMAND = /^\s*\/g\b/i;
 /**
- * Flags for a match that is already over (admin only): "--past" = the latest match that has started, "--m 18/12" = the
+ * Flags for a match that is already over: "--past" = the latest match that has started, "--m 18/12" = the
  * match of that day (its "code"); a minute after either puts the report at that minute of the match ("--past 24", "--m 18/12 24").
  */
 const PAST_FLAG = /\s--past(?:\s+(\d{1,3}))?(?=\s|$)/i;
@@ -327,8 +327,7 @@ async function addGoal(body, message, deps) {
   const kickOf = (m) => new Date(`${m.date}+07:00`).getTime();
   let match;
   if (parts.past) {
-    // "--past": only the admin, on the latest match that has started; "--past 24" puts it at minute 24 of that match
-    if (!isAdminSender(message.from)) return { text: 'Chỉ admin mới ghi bàn cho trận đã qua (--past) được nha 🙏' };
+    // "--past" / "--m": on a match that already started (any linked member, like a normal report), the latest one that has started; "--past 24" puts it at minute 24 of that match
     const dayOf = (m) => ({ d: Number(m.date.slice(8, 10)), m: Number(m.date.slice(5, 7)) });
     match = (state.matches || []).filter((m) => kickOf(m) <= now && (!parts.past.day || (dayOf(m).d === parts.past.day && dayOf(m).m === parts.past.month))).sort((a, b) => kickOf(b) - kickOf(a))[0];
     if (!match) return { text: parts.past.day ? `Mình không thấy trận nào ngày ${parts.past.day}/${parts.past.month} đã đá để ghi bàn nha.` : 'Chưa có trận nào đã đá để ghi bàn nha.' };
@@ -518,7 +517,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
-  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà\nAdmin ghi cho trận đã qua: /g 4>6 --m 18/12 24 (trận ngày 18/12, phút 24), hoặc --past (trận gần nhất)' };
+  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà\nGhi cho trận đã qua: /g 4>6 --m 18/12 24 (trận ngày 18/12, phút 24), hoặc --past (trận gần nhất)' };
   if (MVP_COMMAND.test(body)) return { chatId, ...(await voteMvp(body, message, deps)) };
   if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };

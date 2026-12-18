@@ -1971,3 +1971,8 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-zalo-login { display: flex; flex-direction: column; align-items: flex-start; gap: .8rem; margin-bottom: 1.6rem;
     p { font-size: 1.35rem; } }
 .sc-zalo-login-actions { display: flex; flex-wrap: wrap; gap: .8rem; }
+
+/* teams with their goals/assists listed per player */
+.sc-mini-score { margin-left: auto; margin-right: 1rem; font-family: $display; font-weight: 800; font-size: 2.2rem; line-height: 1; color: $accent; font-variant-numeric: tabular-nums; }
+.sc-mini-team .sc-mstats-list { margin-top: .6rem; }
+.sc-mini-team .sc-mini-head { min-height: 3.6rem; }

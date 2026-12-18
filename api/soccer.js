@@ -81,6 +81,11 @@ function fundKey(s) {
   return JSON.stringify([s.fundFee, pick(s.deposits, money), pick(s.pending, money), pick(s.expenses, ['id', 'date', 'note', 'amount', 'matchId'])]);
 }
 
+/** The goal log and the per-player stats of every match: changing them from the site needs the admin login. */
+function logKey(s) {
+  return JSON.stringify([...(s.matches || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((m) => [m.id, m.goalLog || [], m.stats || {}]));
+}
+
 const memberIdOf = (body) => {
   const id = typeof body.memberId === 'string' ? body.memberId : '';
   if (!/^[a-z0-9-]{1,40}$/.test(id)) throw new RequestError(400, 'invalid_request');
@@ -214,7 +219,7 @@ async function handler(req, res) {
     if (body.version !== current.version) {
       return sendError(res, 409, 'conflict', { state: current });
     }
-    if (fundKey(clean) !== fundKey(current)) {
+    if (fundKey(clean) !== fundKey(current) || logKey(clean) !== logKey(current)) {
       await requireAdmin(req);
     } else {
       const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);

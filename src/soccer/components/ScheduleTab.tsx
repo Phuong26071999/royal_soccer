@@ -348,6 +348,7 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
   const mapUrl = match.mapUrl || (venue && venue.mapUrl) || '';
   const byId = new Map(state.members.map((m) => [m.id, m]));
   const mvp = match.mvp ? byId.get(match.mvp) : undefined;
+  const hasStats = Object.keys(match.stats || {}).some((id) => byId.has(id));
   const remindNow = async () => {
     setRemind({ status: 'sending' });
     try {
@@ -418,26 +419,37 @@ const MatchCard = ({ match, state, isAdmin, onUpdate, onRemove, onPickVenue, onO
       )}
       {match.teams.length > 0 && (
         <div className={`sc-match-teams n${match.teams.length}`}>
-          {match.teams.map((team, i) => (
+          {match.teams.map((team, i) => {
+            const side = match.teams.length === 2 ? /(\d+)\s*[-–:]\s*(\d+)/.exec(match.score || '') : null;
+            const ids = team.filter((id) => byId.has(id));
+            const played = (id: string) => { const st = matchStatOf(match, id); return st.g + st.a; };
+            // with goals entered, a team lists its players with their goals/assists (scorers first) instead of just faces
+            const withStats = hasStats && ids.length > 0;
+            const sorted = withStats ? [...ids].sort((x, y) => played(y) - played(x)) : ids;
+            return (
             <div key={i} className={`sc-mini-team c${i}`}>
               <div className="sc-mini-head">
                 <b>{TEAM_NAMES[i]}</b>
+                {side && <span className="sc-mini-score">{side[i + 1]}</span>}
                 {i === match.teams.length - 1 && match.teams.length === 2 && match.teams.some((t) => t.length) && (
                   <button type="button" className="sc-btn ghost small sc-lineup-btn" onClick={() => setLineupOpen(true)}>
                     <i className="bx bx-image" aria-hidden="true"></i>Xem đội hình
                   </button>
                 )}
               </div>
-              <div className="sc-avatars">
-                {team.map((id) => byId.get(id)).filter(Boolean).map((m) => (
-                  <span key={m!.id} title={m!.name}><Avatar member={m!} size={28} /></span>
-                ))}
-              </div>
+              {withStats ? <StatsList match={match} state={state} ids={sorted} editable={false} onUpdate={onUpdate} /> : (
+                <div className="sc-avatars">
+                  {team.map((id) => byId.get(id)).filter(Boolean).map((m) => (
+                    <span key={m!.id} title={m!.name}><Avatar member={m!} size={28} /></span>
+                  ))}
+                </div>
+              )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
-      <StatsPanel match={match} state={state} onUpdate={onUpdate} />
+      {!(hasStats && match.teams.some((t) => t.length)) && <StatsPanel match={match} state={state} onUpdate={onUpdate} />}
       <GoalLogPanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       <AttendancePanel match={match} state={state} isAdmin={isAdmin} onUpdate={onUpdate} />
       {isAdmin && (

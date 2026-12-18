@@ -415,10 +415,12 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(og.saved.matches[0].score).toBe('0-1');
     expect(og.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', og: true });
   });
-  it('anyone in the group may report, and the log says who', async () => {
-    const stranger = await run('/g 8', live, 'Người Lạ');
-    expect(stranger.out.text).toContain('Báo bởi Người Lạ');
-    expect(stranger.saved.matches[0].goalLog[0].by).toBe('Người Lạ');
+  it('a member linked to their Zalo may report (the log says who); a stranger is told to link first', async () => {
+    const linked = await run('/g 8', live, 'Người Lạ'); // Zalo id u1 is linked to member l
+    expect(linked.out.text).toContain('Báo bởi Người Lạ');
+    expect(linked.saved.matches[0].goalLog[0].by).toBe('Người Lạ');
+    const out = await webhook.handleEvent(evt('@Bot David Truong /g 8', 'Kẻ Xa Xôi', 'zz'), { loadState: async () => live, saveState: async () => { throw new Error('must not save'); }, now: during });
+    expect(out.text).toContain('liên kết');
   });
   it('rejects the same player, unknown shirt, non-players, no live match and bad syntax', async () => {
     const same = await run('/g 8>8');

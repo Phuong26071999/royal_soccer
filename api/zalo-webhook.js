@@ -282,6 +282,8 @@ async function addGoal(body, message, deps) {
   const parts = goalParts(body);
   const now = deps.now ? new Date(deps.now).getTime() : Date.now();
   const state = await (deps.loadState || loadState)();
+  // only a member linked to this Zalo account ("tôi là …") or the admin may write the goal log
+  if (!isAdminSender(message.from) && !verifiedMember(state, message.from)) return { text: 'Bạn chưa liên kết Zalo nên mình chưa ghi bàn được. Nhắn "tôi là <tên bạn trên web>" để liên kết trước nha 🙏' };
   const match = upcomingMatch(state, now);
   if (!match || (!GOALS_BEFORE_KICKOFF && new Date(`${match.date}+07:00`).getTime() > now)) return { text: 'Chưa có trận nào đang đá nên mình chưa ghi bàn được ⚽' };
   // only people playing this match can score or assist

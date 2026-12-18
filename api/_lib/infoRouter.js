@@ -16,7 +16,8 @@ const { vnNow } = require('./infoCore');
 const lunar = require('./infoLunar');
 const holidays = require('./infoHoliday');
 const calendar = require('./infoCalendar');
-const { weatherAnswer, airAnswer } = require('./infoWeather');
+const { weatherAnswer, matchWeatherAnswer, airAnswer } = require('./infoWeather');
+const { split } = require('./zaloData');
 const { currencyAnswer, currencyCode, ALIASES } = require('./infoCurrency');
 const { newsAnswer, categoryOf } = require('./infoRss');
 const { historyAnswer } = require('./infoHistory');
@@ -38,6 +39,8 @@ const DAY_WORDS = /\b(hom nay|ngay mai|ngay kia|ngay mot|mai|tuan nay|tuan toi|t
 
 const WEATHER = /^tt\b|\b(thoi tiet|du bao|nhiet do|nang nong|dang mua)\b|\btroi\b.{0,25}\b(mua|nang|nong|lanh|ret|oi|mat|bao|am|dep)\b|\b(co )?mua (khong|ko|k|chua)\b|\b(hom nay|ngay mai|mai|toi nay|ngay kia|cuoi tuan)\b.{0,30}\b(nang|nong|lanh|ret|oi) (khong|ko|k|chua)\b|\bco (nang|mua)\b/;
 const RAIN_Q = /\b(mua (khong|ko|k|chua|to|nhieu)|co mua|troi (co )?mua|dang mua)\b/;
+const MATCH_WEATHER_REF = /\b(tran (toi|sap toi|tiep theo|ke tiep|dau|nay|da|bong)|lich da|tai san|o san|san bong|san da|luc da|gio da)\b/;
+const MATCH_TEMP_Q = /\b(nang|nong|lanh|ret|oi|mat|bao) (khong|ko|k|chua)\b/;
 const AIR = /\b(chat luong khong khi|khong khi|aqi|bui min|pm ?2[. ]?5|pm ?10|o nhiem|do bui)\b/;
 
 const PLACE_STOP = new Set(('tt thoi tiet du bao nhiet do troi co mua khong ko k chua hom nay ngay mai kia mot tuan toi cuoi chieu sang trua dem the nao ra sao nhu la bao nhieu may o tai ben trong hien gio bay luc dang se va khi chat luong aqi bui min pm nhiem cho xem coi cua minh ban oi nhe vay thu sau nua hay chinh xac cu duoc')
@@ -218,6 +221,10 @@ function classify(input, now = Date.now()) {
   const news = newsIntent(text);
   if (news) return news;
 
+  if (MATCH_WEATHER_REF.test(text) && (WEATHER.test(text) || MATCH_TEMP_Q.test(text)) && !/\b(ty so|bong da|ket qua|doi hinh|ai thang|keo)\b/.test(text)) {
+    return { intent: 'match-weather', rainQuestion: RAIN_Q.test(text) };
+  }
+
   if (WEATHER.test(text) && !/\b(ty so|bong da|tran dau)\b|\bnhiet do (co the|than|sot|cpu|may|nuoc|lo|phong)\b/.test(text)) {
     return { intent: 'weather', place: placeOf(text), when: whenOf(text, now), rainQuestion: RAIN_Q.test(text) };
   }
@@ -231,10 +238,17 @@ function classify(input, now = Date.now()) {
 
 /** Runs the intent and returns the answer text. Never throws. */
 async function answerFor(i, deps) {
-  const now = deps.now || Date.now();
-  const d = { fetchImpl: deps.fetchImpl, env: deps.env || process.env, now, store: deps.store };
+  const rawNow = deps.now;
+  const now = typeof rawNow === 'number' ? rawNow : rawNow ? new Date(rawNow).getTime() : Date.now();
+  const d = { fetchImpl: deps.fetchImpl, env: deps.env || process.env, now, store: deps.store, question: deps.question };
   switch (i.intent) {
     case 'weather': return weatherAnswer({ place: i.place, when: i.when, rainQuestion: i.rainQuestion }, d);
+    case 'match-weather': {
+      if (typeof deps.loadState !== 'function') return 'Mình chưa đọc được lịch trận lúc này, bạn thử lại sau nha 🙏';
+      const state = await deps.loadState();
+      const match = (split(state, now).upcoming || [])[0] || null;
+      return matchWeatherAnswer(match, { rainQuestion: i.rainQuestion }, d);
+    }
     case 'air': return airAnswer({ place: i.place }, d);
     case 'currency': return currencyAnswer({ amount: i.amount, from: i.from, to: i.to }, d);
     case 'news': return newsAnswer({ category: i.category }, d);
@@ -260,7 +274,7 @@ async function routeInfo(text, deps = {}) {
   let timer;
   const slow = new Promise((resolve) => { timer = setTimeout(() => resolve('Dịch vụ tra cứu đang phản hồi chậm, bạn thử lại sau ít phút nha 🙏'), deps.timeoutMs || ROUTE_TIMEOUT_MS); });
   try {
-    return await Promise.race([answerFor(intent, deps).catch(() => 'Mình tra cứu chưa được lúc này, bạn thử lại sau nha 🙏'), slow]);
+    return await Promise.race([answerFor(intent, { ...deps, question: text }).catch(() => 'Mình tra cứu chưa được lúc này, bạn thử lại sau nha 🙏'), slow]);
   } finally {
     clearTimeout(timer);
   }

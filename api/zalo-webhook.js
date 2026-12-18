@@ -532,7 +532,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (!repeat.allowed) return { chatId, text: REPEAT_REPLY, photo: REPEAT_PHOTO };
 
   // everyday questions with a free, exact source (weather, air, lunar calendar, holidays, news, currency, history): no Gemini
-  const info = await routeInfo(body, { fetchImpl: deps.fetchImpl, now: deps.now, env: deps.infoEnv });
+  const info = await routeInfo(body, { fetchImpl: deps.fetchImpl, now: deps.now, env: deps.infoEnv, loadState: deps.loadState || loadState });
   if (info) return { chatId, text: info };
 
   const reply = await replyForMessage(message, { loadState: deps.loadState || loadState, now: deps.now });

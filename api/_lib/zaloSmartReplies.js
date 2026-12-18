@@ -48,7 +48,7 @@ function helpText(options = {}) {
     '• website — địa chỉ website',
     '• lienhe — thông tin liên hệ',
     '• id — mình trả lại Zalo ID của bạn',
-    '• thời tiết: “hôm nay trời có mưa không?”, “thời tiết Đà Lạt ngày mai”, “không khí Sài Gòn hôm nay”',
+    '• thời tiết: “hôm nay trời có mưa không?”, “thời tiết Đà Lạt ngày mai”, “thời tiết trận tới”, “trận tới có mưa không?”, “không khí Sài Gòn hôm nay”',
     '• lịch âm & ngày lễ: “hôm nay có phải ngày rằm không?”, “còn bao nhiêu ngày nữa tới Tết?”, “sắp tới có lễ gì”',
     '• tin tức & lịch sử: “tin tức công nghệ hôm nay”, “hôm nay trong lịch sử có gì”, “hôm nay có sự kiện gì?”',
     '• đổi tiền: “100 USD bằng bao nhiêu tiền Việt?”, “5 triệu sang usd”, “tỷ giá euro”',
@@ -795,7 +795,19 @@ const FALLBACKS = [
  * Rules whose patterns are broad ("X là gì", a football star's name, a greeting inside a long sentence).
  * They still answer, but a smarter engine (the AI fallback) may take over: result.weak === true.
  */
-const WEAK_RULES = new Set(['knowledge', 'star']);
+const WEAK_RULES = new Set([
+  'knowledge', 'star',
+  // Group-data fallbacks: when AI is enabled, let Gemini answer directly from real website data
+  // instead of sending a canned "{website}" link; if AI is off/unavailable, the canned reply is used.
+  'schedule', 'appointment', 'teams', 'fund', 'attendance', 'venue', 'score',
+  // Conversational, entertainment & general advice: let AI answer naturally when configured,
+  // keeping the canned reply as fallback when AI is off or unavailable.
+  'morning', 'afternoon', 'evening', 'birthday', 'goodluck', 'bet',
+  'bring', 'late', 'absent', 'warmup', 'injury', 'afterparty', 'referee', 'keeper',
+  'tactics', 'penalty', 'lose', 'win', 'greatmatch',
+  'joke', 'quote', 'encourage', 'eat', 'sleep', 'whoami', 'identity',
+  'creator', 'best', 'worst', 'loveyou', 'gossip', 'sensitive', 'weather',
+]);
 
 function matchBotReply(text, options = {}) {
   const input = normalize(text);
@@ -827,7 +839,7 @@ function matchBotReply(text, options = {}) {
   const ordered = [...rules].sort((a, b) => rank(a.id) - rank(b.id));
   for (const rule of ordered) {
     if (!rule.patterns.some((pattern) => pattern.test(input))) continue;
-    const weak = WEAK_RULES.has(rule.id) || (rule.id === 'hello' && input.split(' ').length > 4);
+    const weak = WEAK_RULES.has(rule.id) || ((rule.id === 'hello' || rule.id === 'tomorrow' || rule.id === 'yesterday') && input.split(' ').length > 4);
     if (rule.dynamic) return { matched: true, weak, kind: rule.id, reply: rule.dynamic(ctx) };
     const pick = Math.floor(Math.max(0, Math.min(0.999999, rand())) * rule.replies.length);
     return { matched: true, weak, kind: rule.id, reply: rule.replies[Math.min(rule.replies.length - 1, pick)].replaceAll('{website}', website) };

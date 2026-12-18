@@ -128,6 +128,11 @@ describe('intent classification (accents, no accents, short forms)', () => {
     expect(router.classify('Đà Nẵng ngày kia có mưa không', NOW)).toMatchObject({ place: 'da nang', when: 2, rainQuestion: true });
     expect(router.classify('thời tiết Nha Trang', NOW).place).toBe('nha trang');
     expect(router.classify('hôm nay Hà Nội nắng không', NOW)).toMatchObject({ intent: 'weather', place: 'ha noi' });
+    expect(router.classify('thời tiết trận tới', NOW)).toMatchObject({ intent: 'match-weather', rainQuestion: false });
+    expect(router.classify('trận tới có mưa không?', NOW)).toMatchObject({ intent: 'match-weather', rainQuestion: true });
+    expect(router.classify('thời tiết trận đấu sắp tới', NOW)).toMatchObject({ intent: 'match-weather' });
+    expect(router.classify('đá trận tới nóng không', NOW)).toMatchObject({ intent: 'match-weather', rainQuestion: false });
+    expect(router.classify('thời tiết tại sân', NOW)).toMatchObject({ intent: 'match-weather' });
     expect(router.classify('5 triệu sang usd', NOW)).toMatchObject({ intent: 'currency', amount: 5000000, from: 'VND', to: 'USD' });
     expect(router.classify('100k vnd bằng bao nhiêu usd', NOW)).toMatchObject({ amount: 100000, from: 'VND', to: 'USD' });
     expect(router.classify('1.500.000 đồng đổi ra đô', NOW)).toMatchObject({ amount: 1500000, from: 'VND', to: 'USD' });
@@ -150,7 +155,7 @@ describe('intent classification (accents, no accents, short forms)', () => {
   it('what is not an info question is left alone (data answers, fund, AI)', () => {
     [
       'Hùng đóng quỹ chưa', 'hôm nay mấy giờ đá', 'lịch sử đối đầu của 2 đội', 'ram laptop bao nhiêu', 'nhiệt độ cơ thể bình thường',
-      'Drama gần nhất của Đàm Vĩnh Hưng?', 'tin tức Đàm Vĩnh Hưng', 'giá vàng hôm nay', 'bạn nóng không', 'tôi đã đóng quỹ', 'lịch đá tuần này',
+      'Drama gần nhất của Đàm Vĩnh Hưng?', 'tin tức Đàm Vĩnh Hưng', 'giá vàng hôm nay', 'bạn nóng không', 'tôi đã đóng quỹ', 'lịch đá tuần này', 'dự báo tỷ số trận tới',
     ].forEach((q) => expect(router.classify(q, NOW)).toBeNull());
   });
 
@@ -187,6 +192,74 @@ describe('services: validated data, honest failures, cache and retry', () => {
     expect(tomorrow).toContain('Ngày mai');
     expect(tomorrow).toContain('Mưa vừa');
     expect(tomorrow).toContain('90%');
+  });
+
+  it('match weather: uses stadium coordinates from mapUrl and shows kick-off hour forecast', async () => {
+    const fetchImpl = fakeFetch({ 'api.open-meteo.com': forecast });
+    const loadState = async () => ({
+      version: 1, members: [], funds: [], videos: [], venues: [],
+      matches: [{
+        id: 'm1',
+        date: '2026-12-10T18:00',
+        location: 'D7 Sports Park',
+        address: '7b Tân Phú, Phú Mỹ Hưng, Hồ Chí Minh',
+        mapUrl: 'https://www.google.com/maps/place/D7+Sports+Park/@10.7317864,106.7267681,277m',
+      }],
+    });
+    const out = await router.routeInfo('trận tới có mưa không?', { fetchImpl, now: NOW, env: ENV, loadState });
+    expect(fetchImpl.mock.calls[0][0]).toContain('latitude=10.73&longitude=106.73');
+    expect(out).toContain('Thời tiết trận tới · D7 Sports Park');
+    expect(out).toContain('Lúc đá (18:00): 30°C · ☔ khả năng mưa 80%');
+    expect(out).toContain('Khả năng mưa cao');
+    expect(out).toContain('Nguồn: Open-Meteo');
+  });
+
+  it('match weather: handles no upcoming match, >7 days ahead, and address without map coords', async () => {
+    const fetchImpl = fakeFetch({ 'api.open-meteo.com': forecast });
+    const emptyState = async () => ({ version: 1, members: [], funds: [], videos: [], venues: [], matches: [] });
+    expect(await router.routeInfo('thời tiết trận tới', { fetchImpl, now: NOW, env: ENV, loadState: emptyState })).toContain('chưa có lịch trận sắp tới');
+
+    const farState = async () => ({
+      version: 1, members: [], funds: [], videos: [], venues: [],
+      matches: [{ id: 'm2', date: '2026-12-25T19:00', location: 'Sân Bóng Hoàng Kim' }],
+    });
+    expect(await router.routeInfo('thời tiết trận tới', { fetchImpl, now: NOW, env: ENV, loadState: farState })).toContain('chỉ dự báo tối đa 7 ngày');
+
+    const noCoordState = async () => ({
+      version: 1, members: [], funds: [], videos: [], venues: [],
+      matches: [{
+        id: 'm3',
+        date: '2026-12-10T18:00',
+        location: 'Sân Bóng Hoàng Kim',
+        address: '615 Huỳnh Tấn Phát, Tân Thuận, Hồ Chí Minh',
+        mapUrl: 'https://www.google.com/maps/place/san/data=!4m2!3m1!1s0x317525861819c111:0xee9f7d374586e2cf',
+      }],
+    });
+    const out = await router.routeInfo('thời tiết trận tới', { fetchImpl, now: NOW, env: ENV, loadState: noCoordState });
+    expect(out).toContain('Thời tiết trận tới · Sân Bóng Hoàng Kim');
+  });
+
+  it('weather: phrases naturally with Gemini when GEMINI_API_KEY is set, and falls back to template if Gemini fails', async () => {
+    const fetchImpl = fakeFetch({
+      'api.open-meteo.com': forecast,
+      'generativelanguage.googleapis.com': { candidates: [{ content: { parts: [{ text: 'Tối nay đá ở D7 Sports Park tầm 30°C, khả năng mưa cao (80%) nên anh em nhớ mang áo mưa nha! (Nguồn: Open-Meteo)' }] } }] },
+    });
+    const loadState = async () => ({
+      version: 1, members: [], funds: [], videos: [], venues: [],
+      matches: [{
+        id: 'm1', date: '2026-12-10T18:00', location: 'D7 Sports Park',
+        mapUrl: 'https://www.google.com/maps/place/D7+Sports+Park/@10.7317864,106.7267681,277m',
+      }],
+    });
+    const aiEnv = { ...ENV, GEMINI_API_KEY: 'test-key' };
+    const natural = await router.routeInfo('trận tới có mưa không?', { fetchImpl, now: NOW, env: aiEnv, loadState });
+    expect(natural).toContain('Tối nay đá ở D7 Sports Park');
+    expect(natural).toContain('80%');
+
+    const failAiFetch = fakeFetch({ 'api.open-meteo.com': forecast });
+    const fallback = await router.routeInfo('trận tới có mưa không?', { fetchImpl: failAiFetch, now: NOW, env: aiEnv, loadState });
+    expect(fallback).toContain('Thời tiết trận tới · D7 Sports Park');
+    expect(fallback).toContain('Nguồn: Open-Meteo');
   });
 
   it('weather in another city goes through the geocoder; an unknown place is said so', async () => {
@@ -313,5 +386,31 @@ describe('webhook: info questions are answered before Gemini', () => {
     const loadState = async () => ({ version: 1, members: [], funds: [], videos: [], venues: [], matches: [] });
     await webhook.handleEvent(evt('@Bot David Truong hôm nay mấy giờ đá'), deps({ fetchImpl, loadState }));
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('answers a match weather question from the upcoming match venue and Open-Meteo', async () => {
+    process.env.ZALO_BOT_NAME = 'Bot David Truong';
+    const hours = Array.from({ length: 24 }, (_, h) => `2026-12-10T${String(h).padStart(2, '0')}:00`);
+    const fetchImpl = fakeFetch({
+      'api.open-meteo.com': {
+        current: { time: '2026-12-10T15:15', temperature_2m: 33.2, relative_humidity_2m: 55, apparent_temperature: 37, precipitation: 0, weather_code: 3, wind_speed_10m: 8 },
+        hourly: { time: hours, precipitation_probability: hours.map(() => 10), temperature_2m: hours.map(() => 29) },
+        daily: {
+          time: ['2026-12-10', '2026-12-11', '2026-12-12'], weather_code: [1, 1, 1], temperature_2m_max: [33, 33, 33], temperature_2m_min: [26, 26, 26],
+          precipitation_probability_max: [10, 10, 10], precipitation_sum: [0, 0, 0], sunrise: ['2026-12-10T06:00'], sunset: ['2026-12-10T17:31'],
+        },
+      },
+    });
+    const loadState = async () => ({
+      version: 1, members: [], funds: [], videos: [], venues: [],
+      matches: [{
+        id: 'm1', date: '2026-12-10T19:00', location: 'D7 Sports Park',
+        mapUrl: 'https://www.google.com/maps/place/D7+Sports+Park/@10.7317864,106.7267681,277m',
+      }],
+    });
+    const out = await webhook.handleEvent(evt('@Bot David Truong trận tới có mưa không?'), deps({ fetchImpl, loadState }));
+    expect(out.text).toContain('Thời tiết trận tới · D7 Sports Park');
+    expect(out.text).toContain('Gần như không mưa');
+    expect(out.text).toContain('Lúc đá (19:00): 29°C · ☔ khả năng mưa 10%');
   });
 });

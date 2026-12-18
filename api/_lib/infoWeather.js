@@ -7,6 +7,7 @@
  */
 
 const { fetchData, cached, vnNow, isNum, cleanText, ProviderError } = require('./infoCore');
+const { askGemini, WEATHER_PROMPT } = require('./zaloAi');
 
 const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -151,7 +152,115 @@ async function weatherAnswer({ place = '', when = 0, rainQuestion = false } = {}
     if (peaks) lines.push(`⏰ ${peaks}`);
   }
   lines.push(`🌅 Mặt trời mọc ${hhmm(d.sunrise && d.sunrise[i])} · 🌇 lặn ${hhmm(d.sunset && d.sunset[i])}`);
-  return [`${icon} ${dayLabel} · ${title}`, ...lines, stamp].join('\n');
+  return humanizeWeather([`${icon} ${dayLabel} · ${title}`, ...lines, stamp].join('\n'), deps);
+}
+
+/** Extract { latitude, longitude } from a Google Maps URL (@lat,lon or !3dlat!4dlon). */
+function coordsFromUrl(mapUrl) {
+  const s = String(mapUrl || '');
+  const m = /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/.exec(s) || /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/.exec(s);
+  if (!m) return null;
+  const latitude = Number(m[1]);
+  const longitude = Number(m[2]);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  return { latitude, longitude };
+}
+
+/** Resolve { name, latitude, longitude, timezone } for a match venue. */
+async function placeForMatch(match, deps = {}) {
+  const label = cleanText(match.location || match.address || '', 80) || HCM.name;
+  const coords = coordsFromUrl(match.mapUrl);
+  if (coords) return { name: label, ...coords, timezone: TZ };
+
+  // Try address segments from broadest (city/province) to narrower, skipping street numbers
+  const parts = String(match.address || '').split(',').map((p) => p.trim()).filter(Boolean);
+  for (let idx = parts.length - 1; idx >= 0; idx -= 1) {
+    if (/^\d/.test(parts[idx])) continue;
+    try {
+      const found = await findPlace(parts[idx], deps);
+      if (found) return { ...found, name: label };
+    } catch (err) { /* try next part or default */ }
+  }
+  return { ...HCM, name: label };
+}
+
+/** Weather forecast at the upcoming match's venue and kick-off time. */
+async function matchWeatherAnswer(match, { rainQuestion = false } = {}, deps = {}) {
+  if (!match || !match.date) {
+    return 'Hiện chưa có lịch trận sắp tới nào trên web để xem thời tiết nha.';
+  }
+  const now = deps.now || Date.now();
+  const todayIso = vnNow(now).iso;
+  const dateStr = String(match.date);
+  const matchDate = dateStr.slice(0, 10);
+  const dmMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(matchDate);
+  if (!dmMatch) return 'Lịch trận sắp tới chưa có ngày hợp lệ để xem thời tiết nha.';
+
+  const offset = Math.round((Date.parse(`${matchDate}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86400000);
+  const venueLabel = cleanText(match.location || '', 60);
+  if (offset > 6) {
+    return `📅 Trận tới (${dmMatch[3]}/${dmMatch[2]}/${dmMatch[1]}${venueLabel ? ` · ${venueLabel}` : ''}) còn ${offset} ngày nữa, Open-Meteo chỉ dự báo tối đa 7 ngày tới nên chưa có dữ liệu nha.`;
+  }
+
+  const where = await placeForMatch(match, deps);
+  let f;
+  try {
+    f = await loadForecast(where, deps);
+  } catch (err) {
+    return 'Mình chưa lấy được dữ liệu thời tiết lúc này (dịch vụ Open-Meteo đang bận), bạn thử lại sau ít phút nha 🙏';
+  }
+
+  const { daily: d, hourly: h } = f;
+  const i = Math.max(0, Math.min(d.time.length - 1, d.time.indexOf(matchDate) !== -1 ? d.time.indexOf(matchDate) : offset));
+  const [text, icon] = describe(d.weather_code && d.weather_code[i]);
+  const pMax = d.precipitation_probability_max && d.precipitation_probability_max[i];
+
+  const timeMatch = /T(\d{2}):(\d{2})/.exec(dateStr);
+  const matchHour = timeMatch ? Number(timeMatch[1]) : null;
+  const kickTime = timeMatch ? `${timeMatch[1]}:${timeMatch[2]}` : '';
+
+  let kickProb = null;
+  let kickTemp = null;
+  if (matchHour !== null && h && Array.isArray(h.time)) {
+    const slot = `${matchDate}T${String(matchHour).padStart(2, '0')}:00`;
+    const hi = h.time.indexOf(slot);
+    if (hi !== -1) {
+      if (h.precipitation_probability && isNum(h.precipitation_probability[hi])) kickProb = h.precipitation_probability[hi];
+      if (h.temperature_2m && isNum(h.temperature_2m[hi])) kickTemp = h.temperature_2m[hi];
+    }
+  }
+
+  const lines = [];
+  if (rainQuestion) {
+    lines.push(rainVerdict(kickProb !== null ? kickProb : pMax));
+  }
+  lines.push(`📅 ${weekdayShort(matchDate)} ${dmMatch[3]}/${dmMatch[2]}/${dmMatch[1]}${kickTime ? ` lúc ${kickTime}` : ''}${match.address ? ` · 📍 ${cleanText(match.address, 80)}` : ''}`);
+  if (matchHour !== null && (kickTemp !== null || kickProb !== null)) {
+    const parts = [];
+    if (kickTemp !== null) parts.push(`${num(kickTemp, 1)}°C`);
+    if (kickProb !== null) parts.push(`☔ khả năng mưa ${kickProb}%`);
+    lines.push(`🕘 Lúc đá (${kickTime}): ${parts.join(' · ')}`);
+  }
+  lines.push(`${icon} Cả ngày: ${text}, ${num(d.temperature_2m_min[i])}–${num(d.temperature_2m_max[i])}°C · ☔ Mưa tối đa ${isNum(pMax) ? `${pMax}%` : '–'}${isNum(d.precipitation_sum && d.precipitation_sum[i]) ? ` (~${num(d.precipitation_sum[i], 1)} mm)` : ''}`);
+  const peaks = rainHours(h, d.time[i]);
+  if (peaks) lines.push(`⏰ ${peaks}`);
+  lines.push(`🌅 Mặt trời mọc ${hhmm(d.sunrise && d.sunrise[i])} · 🌇 lặn ${hhmm(d.sunset && d.sunset[i])}`);
+
+  const stamp = `🕒 Cập nhật ${vnNow(f.fetchedAt).label} (giờ VN) · Nguồn: Open-Meteo`;
+  return humanizeWeather([`${icon} Thời tiết trận tới · ${where.name}`, ...lines, stamp].join('\n'), deps);
+}
+
+/** Rewrite verified Open-Meteo facts naturally with Gemini when configured; falls back to `factText`. */
+async function humanizeWeather(factText, deps = {}) {
+  const question = cleanText(deps.question || '', 300);
+  const env = deps.env || process.env;
+  if (!question || !String(env.GEMINI_API_KEY || '').trim() || !factText.includes('Nguồn: Open-Meteo')) {
+    return factText;
+  }
+  const prompt = `Câu hỏi của người dùng: ${question}\n\nDữ liệu thời tiết thật:\n${factText}`;
+  const res = await askGemini({ text: prompt, history: [], grounded: false, system: WEATHER_PROMPT, fetchImpl: deps.fetchImpl, env, now: deps.now });
+  return res.ok && res.text ? res.text : factText;
 }
 
 const AQI_LEVELS = [
@@ -190,4 +299,4 @@ async function airAnswer({ place = '' } = {}, deps = {}) {
   ].join('\n');
 }
 
-module.exports = { weatherAnswer, airAnswer, findPlace, describe, rainVerdict, plainOf };
+module.exports = { weatherAnswer, matchWeatherAnswer, airAnswer, findPlace, placeForMatch, coordsFromUrl, describe, rainVerdict, plainOf };

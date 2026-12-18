@@ -46,6 +46,41 @@ describe('routing: KEYWORD -> AI_ONLY -> AI_WITH_SEARCH', () => {
     expect(JSON.stringify([body, opts])).not.toContain('Secret'); // the sender name is not passed along
     await replyForMessage(msg('@Bot David Truong ReactJS là gì?'), { ai: fake });
     expect(fake.aiReply).toHaveBeenCalledTimes(2);
+    await replyForMessage(msg('@Bot David Truong khởi động sao cho đỡ chấn thương?'), { ai: fake });
+    expect(fake.aiReply).toHaveBeenCalledTimes(3);
+  });
+
+  it('passes real website context to AI when a group-data question misses regex rules instead of throwing a website link', async () => {
+    const fake = { aiReply: jest.fn().mockResolvedValue('Trận tới đá ở D7 Sports Park lúc 18:00 ngày 12/12 nhé.') };
+    const loadState = async () => ({
+      version: 1,
+      members: [{ id: 'u1', name: 'Hùng', number: 7 }],
+      funds: [],
+      videos: [],
+      venues: [],
+      matches: [{ id: 'm1', date: '2026-12-12T18:00', location: 'D7 Sports Park', attendees: ['u1'] }],
+    });
+    const out = await replyForMessage(msg('@Bot David Truong đội hình chia sao rồi'), { ai: fake, loadState });
+    expect(out).toBe('Trận tới đá ở D7 Sports Park lúc 18:00 ngày 12/12 nhé.');
+    expect(fake.aiReply).toHaveBeenCalledTimes(1);
+    expect(fake.aiReply.mock.calls[0][1].siteContext).toContain('D7 Sports Park');
+  });
+
+  it('aiReply with siteContext never uses Google Search even if the wording matches live topics', async () => {
+    const fetchMock = ok('Trận gần nhất đội mình đá ở Hoàng Kim, tỉ số 5-4 nha.');
+    const env = { GEMINI_API_KEY: 'SECRET-KEY', GEMINI_SEARCH_ENABLED: 'true', GEMINI_SEARCH_MODEL: 'gemini-2.5-flash-lite' };
+    const out = await aiReply('kết quả trận gần nhất trên web sao rồi?', {
+      env,
+      chatId: 'g1',
+      userId: 'u1',
+      siteContext: 'TRẬN GẦN NHẤT ĐÃ ĐÁ: Sân: Hoàng Kim | Tỉ số: 5-4',
+      fetchImpl: fetchMock,
+      limit: allow,
+    });
+    expect(out).toContain('5-4');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.tools).toBeUndefined();
+    expect(body.system_instruction.parts[0].text).toContain('DỮ LIỆU THẬT hiện có trên website');
   });
 
   it('without GEMINI_API_KEY the old fallback reply is kept', async () => {

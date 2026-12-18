@@ -121,10 +121,12 @@ function answer(rawText) {
 async function replyForMessage(message, deps = {}) {
   if (!message || !isBotMentioned(message)) return null;
   const { command, hit, body } = parse(message.text);
+  let loadedState = null;
   if (command && !hit && typeof deps.loadState === 'function') {
     try {
       const { dataReply } = require('./zaloData');
-      const found = dataReply(body, await deps.loadState(), {
+      loadedState = await deps.loadState();
+      const found = dataReply(body, loadedState, {
         senderName: message.from && message.from.display_name,
         senderId: message.from && message.from.id != null ? String(message.from.id).slice(0, 100) : '',
         websiteUrl: siteUrl(),
@@ -145,10 +147,16 @@ async function replyForMessage(message, deps = {}) {
   // reply (or the generic fallback line) as the safety net when the AI cannot.
   try {
     const ai = deps.ai || require('./zaloAi');
+    let siteContext = '';
+    if (loadedState && (GROUP_AI_RULES.has(matched.kind) || GROUP_DATA_HINT.test(normalize(body)))) {
+      const { buildSiteContext } = require('./zaloData');
+      siteContext = buildSiteContext(loadedState, deps.now);
+    }
     const out = await ai.aiReply(body, {
       chatId: message.chat && message.chat.id,
       userId: message.from && message.from.id,
       canned: matched.reply,
+      ...(siteContext ? { siteContext } : {}),
       fetchImpl: deps.fetchImpl,
     });
     if (out) return out;
@@ -157,6 +165,9 @@ async function replyForMessage(message, deps = {}) {
   }
   return matched.reply;
 }
+
+const GROUP_AI_RULES = new Set(['schedule', 'appointment', 'teams', 'fund', 'attendance', 'venue', 'score', 'bring', 'late', 'absent']);
+const GROUP_DATA_HINT = /(tran|lich|san|quy|doi|da|bong|thanhvien|ghiban|kientao|tiso|tyso|mvp|video|diemdanh|tien|sodu|web|giai)/;
 
 /** Result of the friendly keyword rules: { matched, weak, reply }. */
 function matchedRule(body) {

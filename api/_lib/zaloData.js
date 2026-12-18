@@ -198,6 +198,7 @@ function senderOf(state, senderName, senderId) {
 }
 
 function memberQuery(state, input, senderName, senderId) {
+  if (/\b(du doan|doan)\b/.test(input)) return null;
   const topics = topicsOf(input);
   if (!topics.length) return null;
   const found = findMembers(state, input);
@@ -582,7 +583,7 @@ const INTENTS = [
   },
   {
     id: 'memberStat',
-    test: (i, ctx) => has(i, /\b(ban|ghi|so ao|ao so|dang cap|xep hang|hang|bao nhieu|di da|co di)\b/) && Boolean(findMember(ctx.state, i)),
+    test: (i, ctx) => !has(i, /\b(du doan|doan)\b/) && has(i, /\b(ban|ghi|so ao|ao so|dang cap|xep hang|hang|bao nhieu|di da|co di)\b/) && Boolean(findMember(ctx.state, i)),
     run: ({ state, input, now }) => {
       const mem = findMember(state, input);
       const played = state.matches.filter((m) => participants(m).includes(mem.id)).length;
@@ -622,7 +623,7 @@ const INTENTS = [
   },
   {
     id: 'lastResult',
-    test: (i) => has(i, /\b(tran (vua|truoc|gan day|hom qua|vua roi|cuoi)|ket qua|ti so|ty so|ai thang|thang thua|vua da|da xong)\b/),
+    test: (i) => !has(i, /\b(du doan|doan|ngay mai|tran toi|sap toi)\b/) && has(i, /\b(tran (vua|truoc|gan day|hom qua|vua roi|cuoi)|ket qua|ti so|ty so|ai thang|thang thua|vua da|da xong)\b/),
     run: ({ state, now }) => {
       const m = first(split(state, now).past);
       if (!m) return 'Chưa có trận nào đã đá trên website nha 🙌';
@@ -659,7 +660,7 @@ const INTENTS = [
       const known = knownVenues(state);
       const hit = findVenue(state, input);
       if (hit) return [`🏟️ ${hit.name}`, hit.address ? `📍 ${hit.address}` : null, hit.mapUrl ? `🗺️ ${hit.mapUrl}` : null].filter(Boolean).join('\n');
-      if (has(input, /\b(danh sach san|cac san|san quen|co nhung san|san nao)\b/) && !has(input, /\b(da san nao|san nao da)\b/)) {
+      if (has(input, /\b(danh sach san|cac san|san quen|co nhung san|san nao)\b/) && !has(input, /\b(tran|da san nao|san nao da)\b/)) {
         const names = [...new Set(known.map((v) => v.name))].slice(0, 8);
         return `🏟️ CÁC SÂN NHÓM HAY ĐÁ\n${names.map((n) => `• ${n}`).join('\n')}\nHỏi “Hoàng Kim ở đâu” để mình gửi địa chỉ và bản đồ nha.`;
       }
@@ -782,4 +783,59 @@ function shirtPhoto(raw, state) {
   return hit && hit.owners.length === 1 ? `/api/member-card?m=${encodeURIComponent(hit.owners[0].id)}` : '';
 }
 
-module.exports = { LOW_BALANCE, STICKERS, pickSticker, lowFundSticker, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, senderOf, PRESET_VENUES };
+/** Compact, factual snapshot of the website state so Gemini can answer any group-data question directly. */
+function buildSiteContext(rawState, now = Date.now()) {
+  if (!rawState || typeof rawState !== 'object') return '';
+  const state = migrate(rawState);
+  const { upcoming, past } = split(state, now);
+  const lines = [];
+
+  if (upcoming.length) {
+    lines.push('LỊCH ĐÁ SẮP TỚI:');
+    upcoming.slice(0, 3).forEach((m, idx) => {
+      const ids = participants(m);
+      const names = ids.map((id) => nameOf(state, id)).filter(Boolean);
+      const teams = (m.teams || []).map((t, ti) => `Đội ${ti + 1}: ${t.map((id) => nameOf(state, id)).filter(Boolean).join(', ')}`).filter((s) => !s.endsWith(': '));
+      lines.push(`${idx + 1}. ${whenText(m.date)} (${countdown(m.date, now)}) | Sân: ${m.location || 'chưa rõ'}${m.address ? ` (${m.address})` : ''}${m.note ? ` | Ghi chú: ${m.note}` : ''}`);
+      lines.push(`   Điểm danh (${names.length}): ${names.length ? names.join(', ') : 'chưa có ai'}`);
+      if (teams.length) lines.push(`   Chia đội: ${teams.join(' ; ')}`);
+      if (costTotal(m) > 0) lines.push(`   Chi phí: ${money(costTotal(m))}${ids.length ? ` (~${money(share(m))}/người)` : ''}`);
+    });
+  } else {
+    lines.push('LỊCH ĐÁ SẮP TỚI: Chưa có trận nào.');
+  }
+
+  if (past.length) {
+    const last = past[0];
+    lines.push(`TRẬN GẦN NHẤT ĐÃ ĐÁ: ${whenText(last.date)} | Sân: ${last.location || 'chưa rõ'} | Tỉ số: ${last.score || 'chưa nhập'} | ${participants(last).length} người tham gia`);
+  }
+
+  const fund = fundView(state);
+  const ft = fundTotals(fund);
+  const curMonth = monthOf(now);
+  const paidIds = new Set((fund.payments || {})[curMonth] || []);
+  const unpaid = state.members.filter((m) => !paidIds.has(m.id)).map((m) => m.name);
+  const low = lowBalanceMembers(state).slice(0, 10).map((r) => `${r.member.name} (${signed(r.balance)})`);
+  lines.push(`QUỸ NHÓM: Mức đóng ${money(fund.fee)}/tháng | Tổng thu ${money(ft.totalIn)} | Tổng chi ${money(ft.totalOut)} | Số dư quỹ nhóm: ${money(ft.balance)}`);
+  lines.push(`ĐÓNG QUỸ ${monthLabel(curMonth).toUpperCase()}: ${paidIds.size}/${state.members.length} đã đóng${unpaid.length ? ` | Chưa đóng: ${unpaid.slice(0, 15).join(', ')}${unpaid.length > 15 ? '…' : ''}` : ''}`);
+  if (low.length) lines.push(`SỐ DƯ CÁ NHÂN THẤP (<${money(LOW_BALANCE)}): ${low.join(', ')}`);
+
+  const topScorers = [...state.members]
+    .map((m) => ({ name: m.name, ...careerOf(state, m) }))
+    .filter((x) => x.goals > 0 || x.assists > 0)
+    .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
+    .slice(0, 5)
+    .map((x) => `${x.name} (${x.goals} bàn, ${x.assists} kiến tạo)`);
+  if (topScorers.length) lines.push(`TOP GHI BÀN: ${topScorers.join(', ')}`);
+
+  const venues = (state.venues && state.venues.length ? state.venues : PRESET_VENUES).map((v) => `${v.name}${v.address ? ` (${v.address})` : ''}`);
+  if (venues.length) lines.push(`SÂN BÓNG: ${venues.join(' ; ')}`);
+
+  const videos = [...(state.videos || [])].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3);
+  if (videos.length) lines.push(`VIDEO MỚI NHẤT: ${videos.map((v) => `${v.title} (${v.date || ''})`).join(' ; ')}`);
+
+  lines.push(`THÀNH VIÊN (${state.members.length} người): ${state.members.map((m) => `${m.name}${m.number != null ? ` #${m.number}` : ''} (${signed(ledgerOf(state, m.id).balance)})`).slice(0, 35).join(', ')}`);
+  return lines.join('\n');
+}
+
+module.exports = { LOW_BALANCE, STICKERS, pickSticker, lowFundSticker, lowBalanceMembers, shirtPhoto, titlesView, titlesTarget, titlesPhoto, lastMatchPhoto, isWhoAmI, rankingPhoto, careerOf, ledgerOf, memberPhoto, dataReply, countdown, share, fundTotals, norm, findMembers, senderOf, PRESET_VENUES, split, buildSiteContext };

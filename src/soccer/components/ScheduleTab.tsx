@@ -291,6 +291,14 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
       <div className="sc-attend-body">
         <ol className="sc-goallog-list">
           {log.map((e, i) => {
+            // the score right after this report: one point per goal, to the scorer's team (an own goal to the other team)
+            const running = [0, 0];
+            let up = -1; // which side just went up
+            log.slice(0, i + 1).forEach((x) => {
+              const t = x.scorer ? match.teams.findIndex((ids) => ids.includes(x.scorer as string)) : -1;
+              if (t >= 0) { running[x.og ? 1 - t : t] += 1; up = x.og ? 1 - t : t; }
+            });
+            const scored = Boolean(e.scorer) && match.teams.some((ids) => ids.includes(e.scorer as string));
             const minute = Math.max(0, Math.round((new Date(e.at).getTime() - kickoff) / 60000));
             const scorer = e.scorer ? byId.get(e.scorer) : undefined;
             const assist = e.assist ? byId.get(e.assist) : undefined;
@@ -300,7 +308,8 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
             return (
               <li key={`${e.at}-${i}`} className={side >= 0 ? `t${side}` : undefined} title={side >= 0 ? TEAM_NAMES[side] : undefined}>
                 <time dateTime={e.at}>{minute}'<small>{clock(e.at)}</small></time>
-                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{e.og ? <small> · phản lưới nhà</small> : null}{scorer && assist ? <small> · kiến tạo {assist.name}</small> : null}</span>
+                {scored ? <span className="sc-goallog-score" title="Tỉ số sau bàn này"><i className={up === 0 ? 'up' : undefined}>{running[0]}</i>–<i className={up === 1 ? 'up' : undefined}>{running[1]}</i></span> : <span></span>}
+                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{e.og ? <small> · phản lưới nhà</small> : null}{scorer && assist ? <small> · kiến tạo {assist.name}</small> : null}{e.note ? <em className="sc-goallog-note">{e.note}</em> : null}</span>
                 <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
               </li>
             );
@@ -359,8 +368,8 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
     Object.values(match.mvpVotes || {}).forEach((id) => n.set(id, (n.get(id) || 0) + 1));
     return Array.from(n.entries()).map(([id, c]) => ({ id, name: byId.get(id)?.name || '', n: c })).filter((x) => x.name).sort((x, y) => y.n - x.n);
   })();
-  // only one is shown: the top vote (a tie goes to whoever was voted for first)
-  const topVotes = votes.slice(0, 1);
+  // the top 3 are shown (a tie goes to whoever was voted for first)
+  const topVotes = votes.slice(0, 3);
   const hasStats = Object.keys(match.stats || {}).some((id) => byId.has(id));
   const remindNow = async () => {
     setRemind({ status: 'sending' });
@@ -392,7 +401,7 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
           )}
         </div>
         <div className="sc-score" title="Tỉ số chỉ đổi qua lệnh /g trên Zalo">
-          {match.score ? <b>{match.score}</b> : <span className="sc-muted">Chưa có tỉ số</span>}
+          {match.score ? <b>{match.score}</b> : <span className="sc-muted">{match.goalLog && match.goalLog.length ? 'Chia đội để có tỉ số' : 'Chưa có tỉ số'}</span>}
         </div>
       </div>
       <div className="sc-match-venue">
@@ -422,9 +431,9 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
               <Avatar member={mvp} size={34} />
               <span className="sc-mvp-text"><small>MVP của trận</small><b>{mvp.name}</b></span>
             </>
-          ) : <span className="sc-muted">{votes.length ? 'Đang bình chọn MVP · dẫn đầu' : 'Chưa có MVP · bình chọn bằng /mvp trên Zalo'}</span>}
+          ) : <span className="sc-muted">{votes.length ? 'Đang bình chọn MVP · top 3' : 'Chưa có MVP · bình chọn bằng /mvp trên Zalo'}</span>}
           {topVotes.length > 0 && (
-            <span className="sc-mvp-votes" aria-label="Người dẫn đầu bình chọn MVP">
+            <span className="sc-mvp-votes" aria-label="Top 3 bình chọn MVP">
               {topVotes.map((v) => <small key={v.id} className={mvp?.id === v.id ? 'top' : ''}>{v.name} <b>{v.n}</b></small>)}
             </span>
           )}
@@ -483,7 +492,8 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
               <i className="bx bx-shuffle" aria-hidden="true"></i>{match.teams.length ? 'Chia lại đội' : 'Chia đội'}
             </button>
           )}
-          <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>
+          {/* hand-entered stats need the admin login, and a match with a goal log takes its numbers from the log (/g) */}
+          {loggedIn && !(match.goalLog && match.goalLog.length) && <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>}
           <button type="button" className="sc-btn ghost small" onClick={() => setEditing(true)}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa trận</button>
           {match.teams.length > 0 && <button type="button" className="sc-btn ghost small" onClick={() => onUpdate({ ...match, teams: [] })}>Xóa đội hình</button>}
           <button type="button" className="sc-link-danger" onClick={() => window.confirm('Xóa trận này?') && onRemove(match.id)}>

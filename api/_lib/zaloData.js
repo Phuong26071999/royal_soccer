@@ -630,7 +630,7 @@ const INTENTS = [
       return [
         `⚽ TRẬN GẦN NHẤT: ${whenText(m.date)}`,
         m.location ? `🏟️ ${m.location}` : null,
-        m.score ? `🔢 Tỉ số: ${m.score}` : '🔢 Chưa nhập tỉ số (admin cập nhật trong trận nha)',
+        m.score ? `🔢 Tỉ số: ${m.score}` : (m.goalLog && m.goalLog.length ? '🔢 Chưa có tỉ số (chia đội để tính từ các bàn đã ghi nha)' : '🔢 Chưa có tỉ số (ghi bàn bằng /g 4>6 trong lúc đá nha)'),
         `👥 ${participants(m).length} người tham gia`,
       ].filter(Boolean).join('\n');
     },

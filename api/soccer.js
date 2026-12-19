@@ -81,9 +81,9 @@ function fundKey(s) {
   return JSON.stringify([s.fundFee, pick(s.deposits, money), pick(s.pending, money), pick(s.expenses, ['id', 'date', 'note', 'amount', 'matchId'])]);
 }
 
-/** The goal log, the per-player stats and the MVP of every match: changing them from the site needs the admin login. */
+/** The goal log (without its derived commentary), the per-player stats and the MVP of every match: changing them from the site needs the admin login. */
 function logKey(s) {
-  return JSON.stringify([...(s.matches || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((m) => [m.id, m.goalLog || [], m.stats || {}, m.mvp || '']));
+  return JSON.stringify([...(s.matches || [])].sort((x, y) => String(x.id).localeCompare(String(y.id))).map((m) => [m.id, (m.goalLog || []).map(({ note, ...e }) => e), m.stats || {}, m.mvp || '']));
 }
 
 const memberIdOf = (body) => {
@@ -230,7 +230,7 @@ async function handler(req, res) {
     clean.members = clean.members.map((m) => ({ ...m, zaloName: (linked.get(m.id) || {}).zaloName || '', zaloId: (linked.get(m.id) || {}).zaloId || '' }));
     // the score is not editable from the site: it is counted from the goal log (so are the goals and assists of that match), else it keeps the stored value (a new match starts empty)
     const before = new Map(current.matches.map((m) => [m.id, m]));
-    clean.matches = clean.matches.map((m) => { const { mvpVotes, ...rest } = m; const was = before.get(m.id); return was && was.mvpVotes ? { ...rest, mvpVotes: was.mvpVotes } : rest; }).map((m) => withLogTotals({ ...m, score: logScore(m) || (before.has(m.id) ? before.get(m.id).score || '' : '') }));
+    clean.matches = clean.matches.map((m) => { const { mvpVotes, ...rest } = m; const was = before.get(m.id); return was && was.mvpVotes ? { ...rest, mvpVotes: was.mvpVotes } : rest; }).map((m) => withLogTotals({ ...m, score: logScore(m) || (before.has(m.id) ? before.get(m.id).score || '' : '') }, clean.members));
     const next = { version: current.version + 1, updatedAt: new Date().toISOString(), ...clean };
     await saveState(next);
     // Saved for real: announce created/deleted matches. Never throws, never blocks the save result.

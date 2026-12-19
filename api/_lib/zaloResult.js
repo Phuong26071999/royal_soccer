@@ -37,6 +37,15 @@ function resultData(state, matchId) {
   return { match, score: parseScore(match.score), teams, scorers, mvp };
 }
 
+/** No MVP chosen yet but votes were cast through /mvp: who leads. */
+function leaderLine(state, match) {
+  const count = new Map();
+  Object.values(match.mvpVotes || {}).forEach((id) => count.set(id, (count.get(id) || 0) + 1));
+  const top = [...count.entries()].sort((x, y) => y[1] - x[1])[0];
+  const m = top && (state.members || []).find((x) => x.id === top[0]);
+  return m ? `🏆 MVP đang dẫn: ${m.name} (${top[1]} phiếu)` : null;
+}
+
 function resultText(state) {
   const d = resultData(state);
   if (!d) return 'Chưa có trận nào được nhập tỉ số hay thành tích trên website nha 🙌';
@@ -44,8 +53,8 @@ function resultText(state) {
   const verdict = !score ? '' : score[0] === score[1] ? ' (hòa)' : ` (Đội ${score[0] > score[1] ? 1 : 2} thắng)`;
   return [
     `🏁 KẾT QUẢ ${[whenText(match.date), match.location].filter(Boolean).join(' · ')}`,
-    score ? `🔢 Đội 1 ${score[0]} - ${score[1]} Đội 2${verdict}` : '🔢 Chưa nhập tỉ số',
-    d.mvp ? `👑 MVP: ${d.mvp.name}` : null,
+    score ? `🔢 Đội 1 ${score[0]} - ${score[1]} Đội 2${verdict}` : (match.goalLog && match.goalLog.length ? '🔢 Chưa có tỉ số (chia đội để tính từ các bàn đã ghi)' : '🔢 Chưa có tỉ số'),
+    d.mvp ? `👑 MVP: ${d.mvp.name}` : leaderLine(state, match),
     d.scorers.length ? `⚽ ${d.scorers.map((r) => `${r.name} ${r.g}b${r.a ? `+${r.a}kt` : ''}`).join(', ')}` : null,
   ].filter(Boolean).join('\n');
 }

@@ -460,7 +460,7 @@ async function loadState(env = process.env) {
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
   // the score always follows the goal log
-  state.matches = (state.matches || []).map(withLogTotals);
+  state.matches = (state.matches || []).map((m) => withLogTotals(m, state.members));
   return state;
 }
 
@@ -653,15 +653,57 @@ function logStats(match) {
   return out;
 }
 
+/**
+ * A short commentary for each logged goal (aligned with the log): who opened the score, a brace / hat-trick, an equaliser,
+ * the lead going up or being cut. "" when the goal's team is not known (no teams, or an assist-only report).
+ */
+function goalComments(match, members = []) {
+  const nameOf = (id) => { const m = members.find((x) => x.id === id); return m ? m.name : ''; };
+  const log = (match && match.goalLog) || [];
+  const teams = (match && match.teams) || [];
+  const side = (id) => teams.findIndex((ids) => ids.includes(id));
+  const v = [0, 0];
+  const own = {};
+  const NAMES = ['Đội 1', 'Đội 2'];
+  return log.map((e) => {
+    const t = e.scorer ? side(e.scorer) : -1;
+    if (t < 0) return '';
+    const s = e.og ? 1 - t : t; // the side that gets the point
+    const us0 = v[s];
+    const them = v[1 - s];
+    v[s] += 1;
+    const us = us0 + 1;
+    const out = [];
+    if (!e.og) {
+      own[e.scorer] = (own[e.scorer] || 0) + 1;
+      const n = own[e.scorer];
+      const who = nameOf(e.scorer) ? ` của ${nameOf(e.scorer)}` : '';
+      if (n === 2) out.push(`Cú đúp${who}!`);
+      else if (n === 3) out.push(`Hat-trick${who}!`);
+      else if (n === 4) out.push(`Poker${who}!`);
+      else if (n >= 5) out.push(`${nameOf(e.scorer) || 'Anh ấy'} ${n} bàn rồi, quá đỉnh!`);
+    }
+    const name = NAMES[s];
+    if (us0 + them === 0) out.push(`${name} mở tỉ số`);
+    else if (us0 < them && us === them) out.push(`${name} gỡ hòa ${us}-${them}`);
+    else if (us0 === them) out.push(`${name} vươn lên dẫn ${us}-${them}`);
+    else if (us0 > them) out.push(`${name} nới rộng cách biệt lên ${us - them} bàn`);
+    else out.push(`${name} rút ngắn còn ${them - us} bàn`);
+    return out.join(' · ');
+  });
+}
+
 /** A match that has a goal log takes its score and its per-player stats from it (the log is the truth). */
-function withLogTotals(match) {
+function withLogTotals(match, members = []) {
   if (!match || !Array.isArray(match.goalLog) || !match.goalLog.length) return match;
   const sc = logScore(match);
-  return { ...match, stats: logStats(match), ...(sc ? { score: sc } : {}) };
+  const notes = goalComments(match, members);
+  return { ...match, stats: logStats(match), ...(sc ? { score: sc } : {}), goalLog: match.goalLog.map((e, i) => (notes[i] ? { ...e, note: notes[i] } : e)) };
 }
 
 module.exports = {
   logScore,
+  goalComments,
   logStats,
   withLogTotals,
   ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,

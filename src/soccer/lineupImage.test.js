@@ -590,6 +590,32 @@ describe('"/mvp" votes for the man of the match', () => {
     const r = await vote('/mvp', { ...base, matches: [{ ...base.matches[0], mvpVotes: { b: 'a', c: 'a', d: 'h' } }] });
     expect(r.saved).toBeNull();
     expect(r.out.text).toContain('2 phiếu');
+    expect(r.out.text).toContain('Top bình chọn MVP');
+    const four = await vote('/mvp', { ...base, matches: [{ ...base.matches[0], mvpVotes: { b: 'a', c: 'a', d: 'h', e: 'j', f: 'b' } }] });
+    expect(four.out.text.split(' · ').length).toBe(3); // only the top 3
+  });
+});
+
+describe('goal commentary', () => {
+  const { goalComments } = require('../../api/_lib/soccerStore');
+  const m = (log) => ({ teams: [['a', 'b'], ['c', 'd']], goalLog: log.map((x, i) => ({ at: `t${String(i).padStart(2, '0')}`, ...x })) });
+  it('opens the score, equalises, leads, widens, shortens', () => {
+    const r = goalComments(m([{ scorer: 'a' }, { scorer: 'c' }, { scorer: 'b' }, { scorer: 'a' }, { scorer: 'd' }]));
+    expect(r[0]).toBe('Đội 1 mở tỉ số');
+    expect(r[1]).toBe('Đội 2 gỡ hòa 1-1');
+    expect(r[2]).toBe('Đội 1 vươn lên dẫn 2-1');
+    expect(r[3]).toContain('Cú đúp!'); // no member list: no name
+    expect(goalComments(m([{ scorer: 'a' }, { scorer: 'a' }]), [{ id: 'a', name: 'Kane' }])[1]).toContain('Cú đúp của Kane!');
+    expect(r[3]).toContain('nới rộng cách biệt lên 2 bàn');
+    expect(r[4]).toBe('Đội 2 rút ngắn còn 1 bàn');
+  });
+  it('brace, hat-trick, poker; an own goal counts for the other side; unknown team is blank', () => {
+    const r = goalComments(m([{ scorer: 'a' }, { scorer: 'a' }, { scorer: 'a' }, { scorer: 'a' }, { scorer: 'c', og: true }, { assist: 'a' }]));
+    expect(r.slice(0, 4).map((x) => x.split(' · ')[0])).toEqual(['Đội 1 mở tỉ số'.split(' · ')[0] === 'x' ? '' : 'Đội 1 mở tỉ số', 'Cú đúp!', 'Hat-trick!', 'Poker!']);
+    expect(r[4]).toContain('Đội 1 nới rộng');
+    expect(r[4]).not.toContain('đúp');
+    expect(r[5]).toBe('');
+    expect(goalComments({ teams: [], goalLog: [{ at: 't', scorer: 'a' }] })).toEqual(['']);
   });
 });
 
@@ -615,5 +641,17 @@ describe('the score and the stats follow the goal log', () => {
     expect(logScore({ teams: [], goalLog: [{ at: 't1', scorer: 'a' }] })).toBeNull();
     expect(logScore({ teams: [['a'], ['b']], goalLog: [{ at: 't1', assist: 'a' }] })).toBeNull();
     expect(logScore({ teams: [['a'], ['b']] })).toBeNull();
+  });
+});
+
+describe('result text mentions the MVP vote and a missing score', () => {
+  const { resultText } = require('../../api/_lib/zaloResult');
+  const st = (extra) => ({ members: [{ id: 'a', name: 'Kane', number: 1 }, { id: 'b', name: 'Huy', number: 2 }], matches: [{ id: 'm', date: '2020-01-01T18:00', location: 'S', teams: [], stats: { a: { g: 1, a: 0 } }, ...extra }] });
+  it('shows who leads the MVP vote while no MVP is chosen', () => {
+    expect(resultText(st({ mvpVotes: { b: 'a' } }))).toContain('MVP đang dẫn: Kane (1 phiếu)');
+    expect(resultText(st({ mvp: 'b', mvpVotes: { b: 'a' } }))).toContain('MVP: Huy');
+  });
+  it('says teams are needed when goals are logged but no score can be counted', () => {
+    expect(resultText(st({ goalLog: [{ at: '2020-01-01T11:00:00Z', scorer: 'a', by: 'x' }] }))).toContain('chia đội');
   });
 });

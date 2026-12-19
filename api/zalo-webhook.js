@@ -22,7 +22,7 @@ const { RequestError, send, readBody } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
 const { sendText, sendPhoto, sendSticker } = require('./_lib/zaloNotify');
 const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('./_lib/zaloBot');
-const { loadState, saveState, getBackend, logScore, logStats } = require('./_lib/soccerStore');
+const { loadState, saveState, getBackend, logScore, logStats, goalComments } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { upcomingMatch, nextLinedUp, playersOf, randomTeams, whenText, BG_KEYS } = require('./_lib/lineupImage');
 const { CREST_IDS } = require('./_lib/crests');
@@ -394,16 +394,17 @@ async function addGoal(body, message, deps) {
   const clock = new Date(now + 7 * 3600 * 1000).toISOString().slice(11, 16);
   const minute = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
   const label = (m) => `${m.name} (số ${m.number})`;
+  const note = goalComments({ ...match, goalLog }, state.members).slice(goalLog.findIndex((e) => e.at === at && e.scorer === scorer.m.id))[0] || '';
   const q = new URLSearchParams({ m: match.id, g: scorer.m.id, n: String(Date.now()) });
   if (parts.own) {
     return {
-      text: `🤦 Phản lưới nhà! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : 'Bàn này không tính cho ai vì chưa chia đội.\n'}${by && by !== scorer.m.name ? `📝 Báo bởi ${by}` : ''}`.trim(),
+      text: `🤦 Phản lưới nhà! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : 'Bàn này không tính cho ai vì chưa chia đội.\n'}${note ? `🔥 ${note}\n` : ''}${by && by !== scorer.m.name ? `📝 Báo bởi ${by}` : ''}`.trim(),
       ...(score ? { photo: `/api/result?m=${encodeURIComponent(match.id)}&n=${Date.now()}` } : {}),
     };
   }
   if (assister) q.set('a', assister.m.id);
   return {
-    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${scorer.m.name} đã ghi ${(logStats({ goalLog })[scorer.m.id] || { g: 0 }).g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
+    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${note ? `🔥 ${note}\n` : ''}${scorer.m.name} đã ghi ${(logStats({ goalLog })[scorer.m.id] || { g: 0 }).g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
     photo: `/api/result?${q}`,
   };
 }
@@ -443,8 +444,8 @@ async function voteMvp(body, message, deps) {
   const votes = { ...(match.mvpVotes || {}) };
   if (!text) {
     const all = standing(votes);
-    const top = all.slice(0, 1); // one leader; a tie goes to whoever was voted for first
-    return { text: top.length ? `🏆 MVP đang dẫn: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}\nBình chọn: /mvp <số áo hoặc tên>` : 'Chưa ai bình chọn MVP. Gõ /mvp <số áo hoặc tên> để bình chọn nha 🏆' };
+    const top = all.slice(0, 3); // the top 3; a tie goes to whoever was voted for first
+    return { text: top.length ? `🏆 Top bình chọn MVP: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}\nBình chọn: /mvp <số áo hoặc tên>` : 'Chưa ai bình chọn MVP. Gõ /mvp <số áo hoặc tên> để bình chọn nha 🏆' };
   }
   if (!pool.has(voter.id)) return { text: 'Chỉ người đã đá trận này mới bình chọn MVP được nha.' };
   const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();

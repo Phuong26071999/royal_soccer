@@ -390,7 +390,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
     expect(out.text).toContain('Bàn thắng');
     expect(saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } }); // counted from the log, not on top of old numbers
     expect(out.text).toContain('đã ghi 1 bàn');
-    expect(out.text).toContain('Tỉ số: Đội 1 1 - 0 Đội 2');
+    expect(out.text).toContain('🔢 Đội 1 1 - 0 Đội 2');
     expect(saved.matches[0].score).toBe('1-0');
     const q = new URLSearchParams(out.photo.split('?')[1]);
     expect([q.get('m'), q.get('g'), q.get('a')]).toEqual(['now', 'h', 'j']);

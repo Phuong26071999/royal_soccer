@@ -398,13 +398,13 @@ async function addGoal(body, message, deps) {
   const q = new URLSearchParams({ m: match.id, g: scorer.m.id, n: String(Date.now()) });
   if (parts.own) {
     return {
-      text: `🤦 Phản lưới nhà! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : 'Bàn này không tính cho ai vì chưa chia đội.\n'}${note ? `🔥 ${note}\n` : ''}${by && by !== scorer.m.name ? `📝 Báo bởi ${by}` : ''}`.trim(),
+      text: `${score ? `🔢 Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}🤦 Phản lưới nhà! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}\n${score ? '' : 'Bàn này không tính cho ai vì chưa chia đội.\n'}${note ? `🔥 ${note}\n` : ''}${by && by !== scorer.m.name ? `📝 Báo bởi ${by}` : ''}`.trim(),
       ...(score ? { photo: `/api/result?m=${encodeURIComponent(match.id)}&n=${Date.now()}` } : {}),
     };
   }
   if (assister) q.set('a', assister.m.id);
   return {
-    text: `⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${score ? `Tỉ số: Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}${note ? `🔥 ${note}\n` : ''}${scorer.m.name} đã ghi ${(logStats({ goalLog })[scorer.m.id] || { g: 0 }).g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
+    text: `${score ? `🔢 Đội 1 ${score.split('-')[0]} - ${score.split('-')[1]} Đội 2\n` : ''}⚽ Bàn thắng! 🕒 ${clock} (phút ${minute}) · ${label(scorer.m)}${assister ? `, kiến tạo ${label(assister.m)}` : ''}\n${note ? `🔥 ${note}\n` : ''}${scorer.m.name} đã ghi ${(logStats({ goalLog })[scorer.m.id] || { g: 0 }).g} bàn trong trận ${whenText(match.date)}.${by && by !== scorer.m.name ? `\n📝 Báo bởi ${by}` : ''}`,
     photo: `/api/result?${q}`,
   };
 }

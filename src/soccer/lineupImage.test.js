@@ -77,10 +77,10 @@ describe('"show đội hình" on the bot', () => {
   });
 
   it('random lineup: reshuffles the upcoming match, keeps everyone, saves nothing', async () => {
-    expect(webhook.randomLineupIntent('random đội hình')).toBe(true);
+    expect(webhook.randomLineupIntent('/rollteam')).toBe(true);
     expect(webhook.randomLineupIntent('show đội hình đi')).toBe(false);
     const before = JSON.stringify(state);
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
     expect(out.photo).toMatch(/^\/api\/lineup\?m=next&x=/);
     const [t1, t2] = new URLSearchParams(out.photo.split('?')[1]).get('x').split('|').map((t) => t.split(','));
     expect([...t1, ...t2].sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l']);
@@ -89,10 +89,10 @@ describe('"show đội hình" on the bot', () => {
   });
 
   it('random lineup: says so when there is no upcoming match, or nobody in it', async () => {
-    const none = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => ({ members, matches: [state.matches[0]] }) });
+    const none = await webhook.handleEvent(evt('@Bot David Truong /rollteam'), { loadState: async () => ({ members, matches: [state.matches[0]] }) });
     expect(none.photo).toBeUndefined();
     expect(none.text).toContain('chưa có trận sắp tới');
-    const empty = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => ({ members, matches: [state.matches[2]] }), now: '2999-01-01T00:00:00Z' });
+    const empty = await webhook.handleEvent(evt('@Bot David Truong /rollteam'), { loadState: async () => ({ members, matches: [state.matches[2]] }), now: '2999-01-01T00:00:00Z' });
     expect(empty.photo).toBeUndefined();
     expect(empty.text).toContain('chưa có ai');
   });
@@ -276,7 +276,7 @@ describe('random lineup uses the attendance list', () => {
     const env = process.env;
     const att = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     const st = withKeepers({ members, matches: [{ id: 'att', date: '2999-12-18T18:00', location: 'Sports Club', teams: [], attendees: att }] });
-    const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong random thử đội hình' } };
+    const evt = { event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong /rollteam thử' } };
     const out = await webhook.handleEvent(evt, { loadState: async () => st, now: '2999-12-01T00:00:00Z' });
     process.env = env;
     expect(out.photo).toMatch(/^\/api\/lineup\?m=att&x=/);
@@ -292,7 +292,7 @@ describe('random lineup picture + keeper command', () => {
   const evt = (text, name = 'Chu Tich') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
 
   it('every random draws two crests and a background', async () => {
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam'), { loadState: async () => withKeepers(state), now: '2999-12-01T00:00:00Z' });
     const q = new URLSearchParams(out.photo.split('?')[1]);
     expect(q.get('l1')).toBeTruthy();
     expect(q.get('l2')).toBeTruthy();
@@ -324,7 +324,7 @@ describe('random lineup needs the goalkeepers first', () => {
   const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
   it('refuses until two keepers are among the players, and says how to set them', async () => {
     const one = { ...state, members: state.members.map((m) => ({ ...m, keeper: m.id === 'a' })) };
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình'), { loadState: async () => one, now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam'), { loadState: async () => one, now: '2999-12-01T00:00:00Z' });
     expect(out.photo).toBeUndefined();
     expect(out.text).toContain('Chưa đủ thủ môn');
     expect(out.text).toContain('đang có 1');
@@ -336,9 +336,9 @@ describe('random lineup with the goalkeepers in the same message', () => {
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong' }; });
   afterEach(() => { process.env = env; });
   const evt = (text) => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Hoàng Phương', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
-  it('"random đội hình, số 3 và số 5 sẽ là GK": random with those two in goal, nothing saved', async () => {
+  it('"/rollteam, số 3 và số 5 sẽ là GK": random with those two in goal, nothing saved', async () => {
     let saved = false;
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình, số 3 và số 5 sẽ là GK'), { loadState: async () => state, saveState: async () => { saved = true; }, now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam, số 3 và số 5 sẽ là GK'), { loadState: async () => state, saveState: async () => { saved = true; }, now: '2999-12-01T00:00:00Z' });
     expect(saved).toBe(false);
     expect(out.photo).toMatch(/^\/api\/lineup\?m=next&x=/);
     expect(out.text).toContain('Thủ môn: Người c (số 3), Người e (số 5)');
@@ -347,7 +347,7 @@ describe('random lineup with the goalkeepers in the same message', () => {
     teams.forEach((t) => { if (t.includes('c')) expect(t[4]).toBe('c'); if (t.includes('e')) expect(t[4]).toBe('e'); });
   });
   it('says which named number nobody wears', async () => {
-    const out = await webhook.handleEvent(evt('@Bot David Truong random đội hình, thủ môn là số 5 và số 99'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
+    const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam, thủ môn là số 5 và số 99'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
     expect(out.photo).toBeUndefined();
     expect(out.text).toContain('đang có 1');
     expect(out.text).toContain('Không có ai mặc số 99');
@@ -501,7 +501,7 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
   const env = process.env;
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
   afterEach(() => { process.env = env; });
-  const evt = (from, text = 'random đội hình') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { is_bot: false, ...from }, chat: { id: 'g1', chat_type: 'GROUP' }, text: `@Bot David Truong ${text}` } });
+  const evt = (from, text = '/rollteam') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { is_bot: false, ...from }, chat: { id: 'g1', chat_type: 'GROUP' }, text: `@Bot David Truong ${text}` } });
   const admin = { id: 'zz', display_name: 'Hoàng Phương' };
   const run = async (from, st = withKeepers(state), text) => {
     let saved = null;
@@ -509,27 +509,28 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
     return { out, saved };
   };
   it('the admin\'s random is saved into the match', async () => {
-    const { out, saved } = await run(admin);
+    const { out, saved } = await run(admin, undefined, '/rollteam --save');
     expect(out.photo).toBeTruthy();
     expect(out.text).toContain('đã lưu vào trận');
     const next = saved.matches.find((m) => m.id === 'next');
     expect(next.teams.flat().sort()).toEqual(state.matches[1].teams.flat().sort());
   });
   it('naming the goalkeepers ("thủ môn") in the message still saves', async () => {
-    const { out, saved } = await run(admin, state, 'random đội hình số 3 và số 5 là thủ môn');
+    const { out, saved } = await run(admin, state, '/rollteam --save số 3 và số 5 là thủ môn');
     expect(out.text).toContain('đã lưu vào trận');
     expect(saved).not.toBeNull();
   });
-  it('"random thử" by the admin saves nothing', async () => {
-    const { out, saved } = await run(admin, withKeepers(state), 'random thử đội hình');
+  it('"/rollteam" without --save is only a demo and saves nothing', async () => {
+    const { out, saved } = await run(admin, withKeepers(state), '/rollteam');
     expect(out.photo).toBeTruthy();
     expect(saved).toBeNull();
-    expect(out.text).toContain('xem thử');
+    expect(out.text).toContain('chỉ demo');
+    expect(out.text).toContain('--save');
   });
   it('a member named in ZALO_LINEUP_MEMBERS (default song-toan) runs it too', async () => {
     const st = withKeepers({ ...state, members: state.members.map((m) => (m.id === 'k' ? { ...m, zaloName: 'Song Toàn' } : m)).map((m) => (m.id === 'k' ? { ...m, id: 'k' } : m)) });
     process.env.ZALO_LINEUP_MEMBERS = 'k';
-    const { out, saved } = await run({ id: 'u7', display_name: 'Song Toàn' }, st);
+    const { out, saved } = await run({ id: 'u7', display_name: 'Song Toàn' }, st, '/rollteam --save');
     expect(out.text).toContain('đã lưu vào trận');
     expect(saved).not.toBeNull();
     const other = await run({ id: 'u9', display_name: 'Người Lạ' }, st);
@@ -695,5 +696,43 @@ describe('MVP is handed out early once nobody can catch the leader', () => {
     expect(out.text).toContain('Chốt MVP sớm');
     expect(saved.matches[0].mvp).toBe('e');
     expect(out.photo).toContain('/api/result?mvp=m');
+  });
+});
+
+describe('MVP vote target', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const mem = [{ id: 'a', name: 'Kane', number: 1, zaloId: 'u1' }, { id: 'b', name: 'Huy', number: 2, zaloId: 'u2' }];
+  const mk = (matches) => ({ members: mem, matches });
+  const vote = async (st, now) => { let saved = null; await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Kane', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '/mvp 2' } }, { loadState: async () => st, saveState: async (s) => { saved = s; }, now }); return saved; };
+  const old = { id: 'old', date: '2020-01-01T17:00', teams: [['a', 'b'], []] };
+  const next = { id: 'next', date: '2020-01-04T17:00', teams: [['a', 'b'], []] };
+  it('an upcoming match is never the target', async () => {
+    const saved = await vote(mk([old, next]), '2020-01-02T00:00:00Z');
+    expect(saved.matches.find((m) => m.id === 'old').mvpVotes).toEqual({ a: 'b' });
+    expect(saved.matches.find((m) => m.id === 'next').mvpVotes).toBeUndefined();
+  });
+  it('the previous match stays open for 3 days after the next one kicks off', async () => {
+    const saved = await vote(mk([old, next]), '2020-01-04T12:00:00Z'); // next started, old is 3 days + 5h away: closed -> next
+    expect(saved.matches.find((m) => m.id === 'next').mvpVotes).toEqual({ a: 'b' });
+    const open = await vote(mk([{ ...old, date: '2020-01-02T17:00' }, { ...next, date: '2020-01-03T17:00' }]), '2020-01-03T12:00:00Z'); // 3 Jan 19:00 local: both started
+    expect(open.matches.find((m) => m.id === 'old').mvpVotes).toEqual({ a: 'b' });
+  });
+});
+
+describe('/rollteam and /rollpit', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const send = (text) => webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Ai Đó', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } }, { loadState: async () => ({ members: [], matches: [] }) });
+  it('/rollpit tosses the coin without an @mention; the old sentence no longer does', async () => {
+    const out = await send('/rollpit');
+    expect(out.photo).toContain('/api/pitch?f=');
+    for (const old of ['đội nào mặc áo pitch', 'random đội hình', 'xáo trộn đội hình', 'random thử đội hình, số 3 và số 5 là thủ môn']) expect(await send(`@Bot David Truong ${old}`)).toBeNull();
+  });
+  it('/rollteam works without an @mention; "random đội hình" no longer does', async () => {
+    expect((await send('/rollteam')).text).toContain('chưa /rollteam được');
+    expect(webhook.randomLineupIntent('random đội hình')).toBe(false);
   });
 });

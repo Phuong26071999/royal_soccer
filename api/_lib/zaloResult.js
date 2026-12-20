@@ -81,9 +81,10 @@ function mvpView(state, matchId) {
   }).filter(Boolean);
   if (!rows.length) return null;
   const pool = new Set((match.attendees && match.attendees.length ? match.attendees : (match.teams || []).flat()));
-  const left = [...pool].filter((id) => { const m = (state.members || []).find((x) => x.id === id); return m && (m.zaloId || m.zaloName) && !(match.mvpVotes || {})[id]; }).length;
+  const waiting = [...pool].map((id) => (state.members || []).find((x) => x.id === id)).filter((m) => m && (m.zaloId || m.zaloName) && !(match.mvpVotes || {})[m.id]).map((m) => m.name);
+  const left = waiting.length;
   const sub = match.mvp ? 'Đã chốt MVP' : left ? `Còn ${left} người chưa vote` : 'Mọi người đã vote';
-  return { kicker: match.mvp ? 'NGƯỜI HÙNG TRẬN ĐẤU' : 'BÌNH CHỌN', heading: 'MVP', sub: `${whenText(match.date)} · ${sub}`, rows };
+  return { kicker: match.mvp ? 'NGƯỜI HÙNG TRẬN ĐẤU' : 'BÌNH CHỌN', extra: !match.mvp && left ? { title: `Chưa vote (${left})`, names: waiting } : null, heading: 'MVP', sub: `${whenText(match.date)} · ${sub}`, rows };
 }
 
 module.exports = { mvpView, resultIntent, resultData, resultText, resultPhoto, namesMember };

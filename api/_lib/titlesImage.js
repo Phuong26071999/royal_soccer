@@ -12,14 +12,20 @@ const crown = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" 
     <polygon points="0,70 8,10 36,40 60,0 84,40 112,10 120,70"/><rect x="0" y="76" width="120" height="14" rx="5"/></g>`;
 
 /** rows: [{ label, note, n }] sorted by votes, n = votes. */
-function buildTitlesSvg({ kicker = 'DANH HIỆU', heading = '', sub = '', rows = [], flat = false, background = null }) {
+function buildTitlesSvg({ kicker = 'DANH HIỆU', heading = '', sub = '', rows = [], flat = false, background = null, extra = null }) {
   const shown = rows.slice(0, flat ? 25 : 9);
   const [first, ...rest] = flat ? [undefined, ...shown] : shown;
   const max = Math.max(1, ...shown.map((r) => r.n));
   const champY = 340;
   const listY = flat ? champY : champY + 250;
   const step = flat ? 92 : 98;
-  const H = Math.max(900, listY + rest.length * step + 150);
+  // optional panel under the rows: a title and names wrapped into lines
+  const words = extra ? extra.names.map((n) => clip(n, 18)) : [];
+  const xlines = [];
+  words.forEach((w) => { const last = xlines[xlines.length - 1]; if (last && (last + ', ' + w).length <= 40) xlines[xlines.length - 1] = `${last}, ${w}`; else xlines.push(w); });
+  const extraY = listY + rest.length * step + 10;
+  const extraH = extra ? 96 + xlines.length * 48 : 0;
+  const H = Math.max(900, extraY + extraH + 150);
   const champ = first ? `<g transform="translate(50 ${champY})">
     <rect width="980" height="214" rx="36" fill="url(#gold)"/>
     <rect x="8" y="8" width="964" height="198" rx="30" fill="url(#face)"/>
@@ -57,6 +63,9 @@ function buildTitlesSvg({ kicker = 'DANH HIỆU', heading = '', sub = '', rows =
   <text x="${W / 2}" y="308" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.75)" letter-spacing="6">${esc(sub.toUpperCase())}</text>
   ${champ}
   ${rest.map(row).join('\n  ')}
+  ${extra ? `<g transform="translate(50 ${extraY})"><rect width="980" height="${extraH - 20}" rx="24" fill="rgba(6,18,12,.72)" stroke="rgba(255,255,255,.14)" stroke-width="2"/>
+    <text x="36" y="58" font-size="36" fill="${GOLD}" letter-spacing="4">${esc(extra.title.toUpperCase())}</text>
+    ${xlines.map((l, i) => `<text x="36" y="${104 + i * 48}" font-size="34" fill="rgba(255,255,255,.85)" letter-spacing="1">${esc(l)}</text>`).join('')}</g>` : ''}
   <text x="${W / 2}" y="${H - 56}" text-anchor="middle" font-size="40" fill="#c6f432" letter-spacing="6">GIẤC MƠ SÂN CỎ</text>
 </svg>`;
 }

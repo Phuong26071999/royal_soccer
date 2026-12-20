@@ -425,7 +425,8 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
         </div>
         {isAdmin && <button type="button" className="sc-btn ghost small" onClick={() => onPickVenue(match)}><i className="bx bx-transfer-alt" aria-hidden="true"></i>Đổi sân</button>}
       </div>
-      {(
+      {/* nothing to vote on before kickoff */}
+      {(mvp || new Date(match.date).getTime() <= Date.now()) && (
         <div className={`sc-match-mvp${mvp ? ' has' : ''}`}>
           <i className="bx bxs-crown" aria-hidden="true"></i>
           {mvp ? (
@@ -495,8 +496,8 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
               <i className="bx bx-shuffle" aria-hidden="true"></i>{match.teams.length ? 'Chia lại đội' : 'Chia đội'}
             </button>
           )}
-          {/* hand-entered stats need the admin login, and a match with a goal log takes its numbers from the log (/g) */}
-          {loggedIn && !(match.goalLog && match.goalLog.length) && <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>}
+          {/* hand-entered stats need the admin login, a match that has not kicked off has none to enter, and a match with a goal log takes its numbers from the log (/g) */}
+          {loggedIn && new Date(match.date).getTime() <= Date.now() && !(match.goalLog && match.goalLog.length) && <button type="button" className="sc-btn small" onClick={() => setStatsOpen(true)}><i className="bx bx-football" aria-hidden="true"></i>Ghi thành tích</button>}
           <button type="button" className="sc-btn ghost small" onClick={() => setEditing(true)}><i className="bx bx-edit-alt" aria-hidden="true"></i>Sửa trận</button>
           {match.teams.length > 0 && <button type="button" className="sc-btn ghost small" onClick={() => onUpdate({ ...match, teams: [] })}>Xóa đội hình</button>}
           <button type="button" className="sc-link-danger" onClick={() => window.confirm('Xóa trận này?') && onRemove(match.id)}>

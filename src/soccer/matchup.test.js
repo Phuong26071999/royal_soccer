@@ -121,8 +121,8 @@ describe('random pick for the rice run', () => {
 describe('coin toss for the pitch bibs', () => {
   const { pitchIntent, pitchAnswer, pitchFlips } = require('../../api/_lib/zaloMatchup');
   it('flips 7 times, heads belongs to a random team, majority wears the bibs', () => {
-    expect(pitchIntent('hôm nào đội nào mặc áo pitch')).toBe(true);
-    expect(pitchIntent('trận tới khi nào')).toBe(false);
+    expect(pitchIntent('/rollpit')).toBe(true);
+    expect(pitchIntent('hôm nào đội nào mặc áo pitch')).toBe(false);
     expect(pitchAnswer('11111111')).toContain('Đội 1 mặc áo pitch');   // team 1 owns heads, 7 heads
     expect(pitchAnswer('21111111')).toContain('Đội 2 mặc áo pitch');   // team 2 owns heads, 7 heads
     expect(pitchAnswer('10000000')).toContain('Đội 2 mặc áo pitch');   // team 1 owns heads, 7 tails

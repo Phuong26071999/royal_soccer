@@ -1,6 +1,6 @@
 'use strict';
 
-/** GET /api/pitch?f=21010011 — the coin-toss picture (JPEG) the Zalo bot sends for "đội nào mặc áo pitch". */
+/** GET /api/pitch?f=21010011 — the coin-toss picture (JPEG) the Zalo bot sends for "/rollpit". */
 
 const { send } = require('./_lib/http');
 const { renderJpg, randomBackground } = require('./_lib/lineupImage');

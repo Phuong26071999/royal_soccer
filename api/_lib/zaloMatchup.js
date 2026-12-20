@@ -129,8 +129,8 @@ function pickAnswer(state, body, now = Date.now(), rand = Math.random) {
   return `🎲 Bốc ngẫu nhiên ${n}/${pool.length} người: ${picked.map((m) => m.name).join(', ')} ${task}`;
 }
 
-/** "Đội nào mặc áo pitch": flip a coin 7 times (heads = Đội 1, tails = Đội 2), the majority wears the pitch bibs. */
-const pitchIntent = (body) => { const t = norm(body); return /\bpitch\b/.test(t) && /\b(doi nao|ai|mac|ao|tung|boc|chon)\b/.test(t); };
+/** "/rollpit": flip a coin 7 times (heads = Đội 1, tails = Đội 2), the majority wears the pitch bibs. */
+const pitchIntent = (body) => /^\s*\/rollpit\b/i.test(String(body));
 
 /** Random toss as 'T' + 7 flips: T = team ('1'|'2') that owns heads, flips '1' = heads. */
 const pitchFlips = (rand = Math.random) => (rand() < 0.5 ? '1' : '2') + Array.from({ length: 7 }, () => (rand() < 0.5 ? '1' : '0')).join('');

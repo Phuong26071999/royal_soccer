@@ -350,7 +350,14 @@ describe('random lineup with the goalkeepers in the same message', () => {
     const out = await webhook.handleEvent(evt('@Bot David Truong /rollteam, thủ môn là số 5 và số 99'), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
     expect(out.photo).toBeUndefined();
     expect(out.text).toContain('đang có 1');
-    expect(out.text).toContain('Không có ai mặc số 99');
+    expect(out.text).toContain('không ai mặc số 99');
+    // a real member who is not attending is named
+    const pool = new Set((state.matches[1].attendees && state.matches[1].attendees.length ? state.matches[1].attendees : state.matches[1].teams.flat()));
+    const away = state.members.find((m) => !pool.has(m.id) && m.number != null);
+    if (away) {
+      const o2 = await webhook.handleEvent(evt(`@Bot David Truong /rollteam GK(${away.number},99)`), { loadState: async () => state, now: '2999-12-01T00:00:00Z' });
+      expect(o2.text).toContain(`${away.name} (số ${away.number}) không tham gia trận này`);
+    }
   });
 });
 

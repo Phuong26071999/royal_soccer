@@ -598,12 +598,12 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
         saved = true;
       } catch (err) { console.error('[zalo-webhook] could not save the random teams'); }
     }
-    const text = `Đội hình random cho trận ${when} (${saved ? 'đã lưu vào trận ✅' : preview ? 'chỉ demo, chưa lưu · thêm --save để lưu vào trận' : 'chưa lưu được, thử lại sau nha'})\n🧤 Thủ môn: ${keepers.map((m) => `${m.name} (số ${m.number})`).join(', ')}`;
+    const text = `Đội hình random cho trận ${when} (${saved ? 'đã lưu vào trận ✅' : preview ? 'demo' : 'chưa lưu được, thử lại sau nha'})\n🧤 Thủ môn: ${keepers.map((m) => `${m.name} (số ${m.number})`).join(', ')}`;
     // every random also draws two different club crests and another background
     const rnd = deps.rand || Math.random;
     const crests = [...CREST_IDS].sort(() => rnd() - 0.5).slice(0, 2);
     const bg = BG_KEYS[Math.floor(rnd() * BG_KEYS.length)];
-    return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&x=${teams.map((t) => t.join(',')).join('|')}&l1=${crests[0]}&l2=${crests[1]}&bg=${bg}`, fallback: text };
+    return { chatId, text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&x=${teams.map((t) => t.join(',')).join('|')}&l1=${crests[0]}&l2=${crests[1]}&bg=${bg}${preview ? '&demo=1' : ''}`, fallback: text };
   }
 
   // "show đội hình": send the picture of both teams of the next match

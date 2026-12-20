@@ -31,7 +31,7 @@ async function handler(req, res) {
     [params.get('l1'), params.get('l2')].forEach((c, i) => { if (CREST_IDS.includes(c) && data.teams[i]) data.teams[i].logo = crestHref(c); });
     const only = Number(params.get('t'));   // ?t=1|2: just that team
     if (only === 1 || only === 2) data.teams = [{ ...data.teams[only - 1], accent: only === 1 ? '#c6f432' : '#f2f5f2' }];
-    const jpg = renderJpg(buildLineupSvg({ ...data, background: loadBackground(bgKey) }));
+    const jpg = renderJpg(buildLineupSvg({ ...data, background: loadBackground(bgKey), demo: params.get('demo') === '1' }));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Content-Length', String(jpg.length));

@@ -59,7 +59,7 @@ function whenText(date) {
 }
 
 /** team = { name, members: [{ name, number, tier }] }: the first TEAM_SIZE are starters, the rest are subs. */
-function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', place = '', teams, background = null }) {
+function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', place = '', teams, background = null, demo = false }) {
   const rows = Math.max(...teams.map((t) => t.members.length), 1);
   const top = 290;
   const rowH = 84;
@@ -121,6 +121,7 @@ ${LOGO ? `<circle cx="88" cy="88" r="190" fill="url(#glow)"/>
   <text x="${W / 2}" y="${footerY + 52}" text-anchor="middle" font-size="44" fill="#c6f432" letter-spacing="3">${esc(when)}</text>
   <text x="${W / 2}" y="${footerY + 96}" text-anchor="middle" font-size="34" fill="#fff" letter-spacing="2">${esc(place)}</text>
   ${teams.map(column).join('\n  ')}
+${demo ? `<g transform="translate(${W - 130} 92) rotate(8)"><rect x="-100" y="-38" width="200" height="76" rx="16" fill="rgba(0,0,0,.55)" stroke="#ff6b5a" stroke-width="6"/><text y="21" text-anchor="middle" font-size="60" fill="#ff6b5a" letter-spacing="10">DEMO</text></g>` : ''}
 </svg>`;
 }
 

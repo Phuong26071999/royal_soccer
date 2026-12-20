@@ -524,8 +524,9 @@ describe('random lineup: admin saves it, everyone else hears the status', () => 
     const { out, saved } = await run(admin, withKeepers(state), '/rollteam');
     expect(out.photo).toBeTruthy();
     expect(saved).toBeNull();
-    expect(out.text).toContain('chỉ demo');
-    expect(out.text).toContain('--save');
+    expect(out.text).toContain('(demo)');
+    expect(out.text).not.toContain('--save');
+    expect(out.photo).toContain('&demo=1');
   });
   it('a member named in ZALO_LINEUP_MEMBERS (default song-toan) runs it too', async () => {
     const st = withKeepers({ ...state, members: state.members.map((m) => (m.id === 'k' ? { ...m, zaloName: 'Song Toàn' } : m)).map((m) => (m.id === 'k' ? { ...m, id: 'k' } : m)) });

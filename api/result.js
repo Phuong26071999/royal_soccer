@@ -6,7 +6,7 @@ const { send } = require('./_lib/http');
 const { loadState } = require('./_lib/soccerStore');
 const { renderJpg, randomBackground, whenText } = require('./_lib/lineupImage');
 const { buildResultSvg } = require('./_lib/resultImage');
-const { resultData } = require('./_lib/zaloResult');
+const { resultData, mvpView } = require('./_lib/zaloResult');
 const { crestHref } = require('./_lib/crests');
 const { buildTitlesSvg } = require('./_lib/titlesImage');
 const { titlesView, titlesTarget } = require('./_lib/zaloData');
@@ -33,6 +33,12 @@ async function handler(req, res) {
       if (target.kind === 'member' && !state.members.some((m) => m.id === target.id)) return send(res, 404, { error: { code: 'no_member' } });
       const view = titlesView(state, target);
       if (!view.rows.length) return send(res, 404, { error: { code: 'no_titles' } });
+      return sendJpg(res, renderJpg(buildTitlesSvg({ ...view, background: randomBackground() })));
+    }
+    if (q.has('mvp')) {
+      // the MVP vote standings poster shares this endpoint too: ?mvp=<match id>
+      const view = mvpView(state, q.get('mvp'));
+      if (!view) return send(res, 404, { error: { code: 'no_votes' } });
       return sendJpg(res, renderJpg(buildTitlesSvg({ ...view, background: randomBackground() })));
     }
     const d = resultData(state, id);

@@ -432,7 +432,7 @@ async function voteMvp(body, message, deps) {
   const match = (state.matches || []).filter((m) => kick(m) <= now).sort((a, b) => kick(b) - kick(a))[0];
   if (!match) return { text: 'Chưa có trận nào để bình chọn MVP nha.' };
   const mvpOf = (id) => { const m = state.members.find((x) => x.id === id); return m ? `${m.name}${m.number != null ? ` (số ${m.number})` : ''}` : id; };
-  if (match.mvp) return { text: `Trận gần nhất đã chốt MVP rồi: ${mvpOf(match.mvp)} 🏆` };
+  if (match.mvp) return { text: `Trận gần nhất đã chốt MVP rồi: ${mvpOf(match.mvp)} 🏆`, photo: `/api/result?mvp=${encodeURIComponent(match.id)}&n=${now}` };
   const pool = new Set(playersOf(state, match));
   // the voter must be linked to their Zalo ("tôi là …"): a look-alike display name is not enough for a vote
   const voter = verifiedMember(state, message.from);
@@ -451,8 +451,9 @@ async function voteMvp(body, message, deps) {
   const topLine = () => { const top = standing(votes).slice(0, 3); return top.length ? `🏆 Top bình chọn MVP: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}` : 'Chưa ai bình chọn MVP.'; };
   const sub = normalize0(text).replace(/[^a-z ]+/g, ' ').trim();
   if (/^(chua|ai chua|chua vote|chua bau|ai chua vote)$/.test(sub)) return { text: pendingLine };
-  if (/^(top|dan dau|hien tai|top hien tai)$/.test(sub)) return { text: topLine() };
-  if (!text) return { text: `${topLine()}\n${pendingLine}\nBình chọn: /mvp <số áo hoặc tên> · ai chưa vote: /mvp chưa` };
+  const pic = Object.keys(votes).length ? { photo: `/api/result?mvp=${encodeURIComponent(match.id)}&n=${now}` } : {};
+  if (/^(top|dan dau|hien tai|top hien tai)$/.test(sub)) return { text: `${topLine()}\n${pendingLine}`, ...pic };
+  if (!text) return { text: `${topLine()}\n${pendingLine}\nBình chọn: /mvp <số áo hoặc tên> · ai chưa vote: /mvp chưa`, ...pic };
   if (!pool.has(voter.id)) return { text: 'Chỉ người đã đá trận này mới bình chọn MVP được nha.' };
   const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const t = clean(text);
@@ -476,7 +477,7 @@ async function voteMvp(body, message, deps) {
     console.error('[zalo-webhook] could not save the MVP vote');
     return { text: 'Mình chưa lưu được phiếu bầu lúc này, bạn thử lại sau nha.' };
   }
-  return { text: `🏆 ${voter.name} bình chọn MVP: ${nameOf(pick.m.id)}\n${won ? `👑 Chốt MVP sớm: ${lead} (${best} phiếu, ${left ? `${left} người chưa vote cũng không đuổi kịp` : 'mọi người đã vote'}) 🎉` : `Đang dẫn: ${lead} (${best} phiếu)${left ? ` · còn ${left} người chưa vote` : ''}`}` };
+  return { ...(won ? { photo: `/api/result?mvp=${encodeURIComponent(match.id)}&n=${now}` } : {}), text: `🏆 ${voter.name} bình chọn MVP: ${nameOf(pick.m.id)}\n${won ? `👑 Chốt MVP sớm: ${lead} (${best} phiếu, ${left ? `${left} người chưa vote cũng không đuổi kịp` : 'mọi người đã vote'}) 🎉` : `Đang dẫn: ${lead} (${best} phiếu)${left ? ` · còn ${left} người chưa vote` : ''}`}` };
 }
 
 /** The leader is certain to win when even if every voter still to come backed the runner-up, they would stay ahead. */

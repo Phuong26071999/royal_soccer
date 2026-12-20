@@ -672,6 +672,7 @@ describe('/mvp chưa, /mvp top', () => {
   it('lists who has not voted (linked players only) and the current top', async () => {
     expect(await ask('/mvp chưa')).toBe('⏳ Chưa vote (1): Huy (số 2)');
     expect(await ask('/mvp top')).toContain('Huy (số 2) 1 phiếu');
+    expect(await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: 'z1', from: { id: 'u1', display_name: 'Kane', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '/mvp top' } }, { loadState: async () => st, now: '2020-01-02T00:00:00Z' })).toMatchObject({ photo: expect.stringContaining('/api/result?mvp=m') });
     const all = await ask('/mvp');
     expect(all).toContain('Top bình chọn MVP');
     expect(all).toContain('Chưa vote (1)');
@@ -693,5 +694,6 @@ describe('MVP is handed out early once nobody can catch the leader', () => {
     const { out, saved } = await vote(mk({ a: 'e', b: 'e', c: 'e' }), 'd', '/mvp 5'); // pe 4, nobody else has votes, only e left
     expect(out.text).toContain('Chốt MVP sớm');
     expect(saved.matches[0].mvp).toBe('e');
+    expect(out.photo).toContain('/api/result?mvp=m');
   });
 });

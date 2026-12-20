@@ -65,4 +65,25 @@ const resultPhoto = (state) => { const d = resultData(state); return d ? `/api/r
 /** True when the question names a member (then it is that member's question, not the match result). */
 const namesMember = (state, body) => findMembers(state, norm(body)).length > 0;
 
-module.exports = { resultIntent, resultData, resultText, resultPhoto, namesMember };
+/** Poster data for the MVP vote standings of one match: { heading, sub, rows: [{ label, note, n, held }] } or null without votes. */
+function mvpView(state, matchId) {
+  const match = (state.matches || []).find((m) => m.id === matchId);
+  if (!match) return null;
+  const count = new Map();
+  Object.values(match.mvpVotes || {}).forEach((id) => count.set(id, (count.get(id) || 0) + 1));
+  // a chosen MVP always heads the list, with or without votes
+  const ranked = [...count.entries()].sort((x, y) => y[1] - x[1]);
+  if (match.mvp) ranked.unshift([match.mvp, count.get(match.mvp) || 0]);
+  const rows = ranked.filter(([id], i) => ranked.findIndex((r) => r[0] === id) === i).slice(0, 3).map(([id, n], i) => {
+    const m = (state.members || []).find((x) => x.id === id);
+    const side = (match.teams || []).findIndex((ids) => ids.includes(id));
+    return m && { label: m.name, note: [m.number != null ? `Số ${m.number}` : '', side >= 0 ? `Đội ${side + 1}` : ''].filter(Boolean).join(' · '), n, held: i === 0 };
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  const pool = new Set((match.attendees && match.attendees.length ? match.attendees : (match.teams || []).flat()));
+  const left = [...pool].filter((id) => { const m = (state.members || []).find((x) => x.id === id); return m && (m.zaloId || m.zaloName) && !(match.mvpVotes || {})[id]; }).length;
+  const sub = match.mvp ? 'Đã chốt MVP' : left ? `Còn ${left} người chưa vote` : 'Mọi người đã vote';
+  return { kicker: match.mvp ? 'NGƯỜI HÙNG TRẬN ĐẤU' : 'BÌNH CHỌN', heading: 'MVP', sub: `${whenText(match.date)} · ${sub}`, rows };
+}
+
+module.exports = { mvpView, resultIntent, resultData, resultText, resultPhoto, namesMember };

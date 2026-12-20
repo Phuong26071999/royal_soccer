@@ -12,7 +12,7 @@ const crown = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" 
     <polygon points="0,70 8,10 36,40 60,0 84,40 112,10 120,70"/><rect x="0" y="76" width="120" height="14" rx="5"/></g>`;
 
 /** rows: [{ label, note, n }] sorted by votes, n = votes. */
-function buildTitlesSvg({ heading = '', sub = '', rows = [], flat = false, background = null }) {
+function buildTitlesSvg({ kicker = 'DANH HIỆU', heading = '', sub = '', rows = [], flat = false, background = null }) {
   const shown = rows.slice(0, flat ? 25 : 9);
   const [first, ...rest] = flat ? [undefined, ...shown] : shown;
   const max = Math.max(1, ...shown.map((r) => r.n));
@@ -51,7 +51,7 @@ function buildTitlesSvg({ heading = '', sub = '', rows = [], flat = false, backg
   <rect width="${W}" height="${H}" fill="url(#bg)"/>
   ${background ? `<image href="${background.href}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><rect width="${W}" height="${H}" fill="#000" fill-opacity="${background.dim}"/>` : ''}
   ${LOGO ? `<image href="${LOGO}" x="36" y="36" width="104" height="104" clip-path="url(#lg)"/>` : ''}
-  <text x="${W / 2}" y="120" text-anchor="middle" font-size="38" fill="rgba(255,255,255,.85)" letter-spacing="18">DANH HIỆU</text>
+  <text x="${W / 2}" y="120" text-anchor="middle" font-size="38" fill="rgba(255,255,255,.85)" letter-spacing="18">${esc(kicker)}</text>
   <text x="${W / 2}" y="232" text-anchor="middle" font-size="${heading.length > 16 ? 88 : 116}" fill="${GOLD}" letter-spacing="4" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke">${esc(clip(heading, 24).toUpperCase())}</text>
   <line x1="300" y1="262" x2="780" y2="262" stroke="${GOLD}" stroke-opacity=".6" stroke-width="3"/>
   <text x="${W / 2}" y="308" text-anchor="middle" font-size="30" fill="rgba(255,255,255,.75)" letter-spacing="6">${esc(sub.toUpperCase())}</text>

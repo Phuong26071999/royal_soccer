@@ -372,6 +372,9 @@ async function addGoal(body, message, deps) {
     assister = find(parts.assist);
     if (assister.m && assister.m.id === scorer.m.id) return { text: `🚫 Nói dối nha! Một bàn không thể vừa do ${scorer.m.name} ghi vừa do ${scorer.m.name} kiến tạo. Mình không ghi bàn này.` };
     if (assister.none && parts.assist.self) return { text: LINK_FIRST };
+    // an assist only counts inside a team: the two must be on the same side (when the teams are known)
+    const side = (id) => (match.teams || []).findIndex((ids) => ids.includes(id));
+    if (assister.m && !parts.own && side(scorer.m.id) >= 0 && side(assister.m.id) >= 0 && side(scorer.m.id) !== side(assister.m.id)) return { text: `🚫 ${assister.m.name} (Đội ${side(assister.m.id) + 1}) và ${scorer.m.name} (Đội ${side(scorer.m.id) + 1}) khác đội nên không kiến tạo cho nhau được. Mình không ghi bàn này.` };
     if (!assister.m) return { text: assister.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assister.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
   }
   const stats = { ...(match.stats || {}) };
@@ -442,11 +445,14 @@ async function voteMvp(body, message, deps) {
   const nameOf = (id) => { const m = state.members.find((x) => x.id === id); return m ? `${m.name}${m.number != null ? ` (số ${m.number})` : ''}` : id; };
   const text = String(body).replace(MVP_COMMAND, '').trim();
   const votes = { ...(match.mvpVotes || {}) };
-  if (!text) {
-    const all = standing(votes);
-    const top = all.slice(0, 3); // the top 3; a tie goes to whoever was voted for first
-    return { text: top.length ? `🏆 Top bình chọn MVP: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}\nBình chọn: /mvp <số áo hoặc tên>` : 'Chưa ai bình chọn MVP. Gõ /mvp <số áo hoặc tên> để bình chọn nha 🏆' };
-  }
+  // players who can vote (linked to Zalo, in this match) and have not voted yet
+  const pending = [...pool].filter((id) => { const m = state.members.find((x) => x.id === id); return m && (m.zaloId || m.zaloName) && !votes[id]; }).map(nameOf);
+  const pendingLine = pending.length ? `⏳ Chưa vote (${pending.length}): ${pending.join(', ')}` : '✅ Mọi người đã vote hết rồi';
+  const topLine = () => { const top = standing(votes).slice(0, 3); return top.length ? `🏆 Top bình chọn MVP: ${top.map(([id, n]) => `${nameOf(id)} ${n} phiếu`).join(' · ')}` : 'Chưa ai bình chọn MVP.'; };
+  const sub = normalize0(text).replace(/[^a-z ]+/g, ' ').trim();
+  if (/^(chua|ai chua|chua vote|chua bau|ai chua vote)$/.test(sub)) return { text: pendingLine };
+  if (/^(top|dan dau|hien tai|top hien tai)$/.test(sub)) return { text: topLine() };
+  if (!text) return { text: `${topLine()}\n${pendingLine}\nBình chọn: /mvp <số áo hoặc tên> · ai chưa vote: /mvp chưa` };
   if (!pool.has(voter.id)) return { text: 'Chỉ người đã đá trận này mới bình chọn MVP được nha.' };
   const clean = (x) => normalize0(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const t = clean(text);
@@ -461,13 +467,24 @@ async function voteMvp(body, message, deps) {
   const ranked = standing(votes);
   const best = ranked[0][1];
   const lead = nameOf(ranked[0][0]);
+  // nobody can catch the leader any more: hand the MVP out now instead of waiting for the rest
+  const left = [...pool].filter((id) => { const m = state.members.find((x) => x.id === id); return m && (m.zaloId || m.zaloName) && !votes[id]; }).length;
+  const won = mvpClinched(ranked, left);
   try {
-    await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, mvpVotes: votes } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, mvpVotes: votes, ...(won ? { mvp: won } : {}) } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
   } catch (err) {
     console.error('[zalo-webhook] could not save the MVP vote');
     return { text: 'Mình chưa lưu được phiếu bầu lúc này, bạn thử lại sau nha.' };
   }
-  return { text: `🏆 ${voter.name} bình chọn MVP: ${nameOf(pick.m.id)}\nĐang dẫn: ${lead} (${best} phiếu)` };
+  return { text: `🏆 ${voter.name} bình chọn MVP: ${nameOf(pick.m.id)}\n${won ? `👑 Chốt MVP sớm: ${lead} (${best} phiếu, ${left ? `${left} người chưa vote cũng không đuổi kịp` : 'mọi người đã vote'}) 🎉` : `Đang dẫn: ${lead} (${best} phiếu)${left ? ` · còn ${left} người chưa vote` : ''}`}` };
+}
+
+/** The leader is certain to win when even if every voter still to come backed the runner-up, they would stay ahead. */
+function mvpClinched(ranked, pendingCount) {
+  // a handful of votes at least, so one or two linked players cannot settle it alone
+  if (ranked.reduce((n, r) => n + r[1], 0) < 4) return null;
+  const second = ranked[1] ? ranked[1][1] : 0;
+  return ranked[0][1] > second + pendingCount ? ranked[0][0] : null;
 }
 
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */

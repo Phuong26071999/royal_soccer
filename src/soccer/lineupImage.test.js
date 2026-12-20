@@ -360,7 +360,7 @@ describe('"/g 4>6" is the only way to report a goal', () => {
   beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
   afterEach(() => { process.env = env; });
   const evt = (text, name = 'Hoàng Phương', id = 'u1') => ({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id, display_name: name, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } });
-  const live = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h'], ['d', 'e', 'f', 'j']], stats: { h: { g: 7, a: 7 } } }] };
+  const live = { members, matches: [{ id: 'now', date: '2999-12-09T18:00', location: 'Sân', teams: [['a', 'b', 'c', 'h', 'j'], ['d', 'e', 'f']], stats: { h: { g: 7, a: 7 } } }] };
   const during = '2999-12-09T19:00:00+07:00';
   const run = async (text, st = live, name, at = during) => {
     let saved = null;
@@ -384,6 +384,13 @@ describe('"/g 4>6" is the only way to report a goal', () => {
       const { saved } = await run(old);
       expect(saved).toBeNull();
     }
+  });
+  it('an assist across teams is refused and nothing is saved', async () => {
+    expect((await run('/g 10>8')).out.text).toContain('Bàn thắng'); // same team: fine
+    const split = { ...live, matches: [{ ...live.matches[0], teams: [['h'], ['j']] }] };
+    const r = await run('/g 10>8', split);
+    expect(r.out.text).toContain('khác đội');
+    expect(r.saved).toBeNull();
   });
   it('"/g 10>8": a goal for 8, an assist for 10, the score, the log and the picture', async () => {
     const { out, saved } = await run('/g 10>8');
@@ -592,7 +599,7 @@ describe('"/mvp" votes for the man of the match', () => {
     expect(r.out.text).toContain('2 phiếu');
     expect(r.out.text).toContain('Top bình chọn MVP');
     const four = await vote('/mvp', { ...base, matches: [{ ...base.matches[0], mvpVotes: { b: 'a', c: 'a', d: 'h', e: 'j', f: 'b' } }] });
-    expect(four.out.text.split(' · ').length).toBe(3); // only the top 3
+    expect(four.out.text.split('\n')[0].split(' · ').length).toBe(3); // only the top 3
   });
 });
 
@@ -653,5 +660,38 @@ describe('result text mentions the MVP vote and a missing score', () => {
   });
   it('says teams are needed when goals are logged but no score can be counted', () => {
     expect(resultText(st({ goalLog: [{ at: '2020-01-01T11:00:00Z', scorer: 'a', by: 'x' }] }))).toContain('chia đội');
+  });
+});
+
+describe('/mvp chưa, /mvp top', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const st = { members: [{ id: 'a', name: 'Kane', number: 1, zaloId: 'u1' }, { id: 'b', name: 'Huy', number: 2, zaloId: 'u2' }, { id: 'c', name: 'Duy', number: 3 }], matches: [{ id: 'm', date: '2020-01-01T18:00', teams: [['a', 'b'], ['c']], mvpVotes: { a: 'b' } }] };
+  const ask = async (text) => (await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'Kane', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text }, }, { loadState: async () => st, saveState: async () => {}, now: '2020-01-02T00:00:00Z' })).text;
+  it('lists who has not voted (linked players only) and the current top', async () => {
+    expect(await ask('/mvp chưa')).toBe('⏳ Chưa vote (1): Huy (số 2)');
+    expect(await ask('/mvp top')).toContain('Huy (số 2) 1 phiếu');
+    const all = await ask('/mvp');
+    expect(all).toContain('Top bình chọn MVP');
+    expect(all).toContain('Chưa vote (1)');
+  });
+});
+
+describe('MVP is handed out early once nobody can catch the leader', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  const mk = (votes) => ({ members: ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({ id, name: `P${id}`, number: i + 1, zaloId: `u${id}` })), matches: [{ id: 'm', date: '2020-01-01T18:00', teams: [['a', 'b', 'c'], ['d', 'e']], mvpVotes: votes }] });
+  const vote = async (st, who, text) => { let saved = null; const out = await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: `u${who}`, display_name: `P${who}`, is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text }, }, { loadState: async () => st, saveState: async (s) => { saved = s; }, now: '2020-01-02T00:00:00Z' }); return { out, saved }; };
+  it('not yet while the rest could still level it', async () => {
+    const { out, saved } = await vote(mk({ a: 'e' }), 'b', '/mvp 5'); // pe 2 votes, 3 left (c, d, e)
+    expect(out.text).toContain('Đang dẫn');
+    expect(saved.matches[0].mvp).toBeUndefined();
+  });
+  it('awards at once when the lead is bigger than the runner-up plus everyone left', async () => {
+    const { out, saved } = await vote(mk({ a: 'e', b: 'e', c: 'e' }), 'd', '/mvp 5'); // pe 4, nobody else has votes, only e left
+    expect(out.text).toContain('Chốt MVP sớm');
+    expect(saved.matches[0].mvp).toBe('e');
   });
 });

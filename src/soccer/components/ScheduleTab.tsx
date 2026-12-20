@@ -370,6 +370,8 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
   })();
   // the top 3 are shown (a tie goes to whoever was voted for first)
   const topVotes = votes.slice(0, 3);
+  // players who can vote (Zalo-linked, in this match) and have not yet
+  const notVoted = participantsOf(match).filter((id) => { const m = byId.get(id); return m && (m.zaloId || m.zaloName) && !(match.mvpVotes || {})[id]; }).length;
   const hasStats = Object.keys(match.stats || {}).some((id) => byId.has(id));
   const remindNow = async () => {
     setRemind({ status: 'sending' });
@@ -435,6 +437,7 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
           {topVotes.length > 0 && (
             <span className="sc-mvp-votes" aria-label="Top 3 bình chọn MVP">
               {topVotes.map((v) => <small key={v.id} className={mvp?.id === v.id ? 'top' : ''}>{v.name} <b>{v.n}</b></small>)}
+              {!mvp && notVoted > 0 && <small className="pending">Chưa vote <b>{notVoted}</b></small>}
             </span>
           )}
           {loggedIn && (

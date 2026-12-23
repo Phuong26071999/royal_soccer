@@ -9,6 +9,9 @@ const { LOGO, esc } = require('./lineupImage');
 const { careerOf } = require('./zaloData');
 
 const W = 1080;
+// the bar ends well before the widest value ('12 KIẾN TẠO', right-aligned at the card's edge)
+const BAR_X = 560;
+const BAR_W = 190;
 const MEDAL = ['#ffd84a', '#d5dde6', '#d9a066'];
 const KINDS = {
   goals: { title: 'TOP GOALS', tag: 'BẢNG XẾP HẠNG GHI BÀN', unit: 'bàn', pick: (c) => c.goals },
@@ -35,15 +38,16 @@ function buildRankingSvg({ kind = 'goals', rows, background = null }) {
     const y = top + i * rowH;
     const first = i === 0;
     const medal = MEDAL[i];
-    const bar = Math.round((r.value / max) * 250);
+    const bar = Math.round((r.value / max) * BAR_W);
+    // the number follows the name in the same text, so it can never sit on it; a very long name is cut short of the bar
+    const name = String(r.name).length > 18 ? `${String(r.name).slice(0, 17)}…` : String(r.name);
     return `<g transform="translate(48 ${y})">
     <rect width="${W - 96}" height="82" rx="18" fill="rgba(6,18,12,.72)" stroke="${first ? '#c6f432' : 'rgba(255,255,255,.12)'}" stroke-width="${first ? 3 : 2}"/>
     <circle cx="50" cy="41" r="30" fill="${medal || '#0b1a14'}" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
     <text x="50" y="55" text-anchor="middle" font-size="40" fill="${medal ? '#0b1a14' : '#fff'}">${i + 1}</text>
-    <text x="104" y="56" font-size="44" fill="#fff" letter-spacing="1">${esc(String(r.name).toUpperCase())}</text>
-    ${r.number != null ? `<text x="${104 + Math.min(String(r.name).length * 22 + 14, 420)}" y="54" font-size="30" fill="rgba(255,255,255,.5)">#${esc(String(r.number))}</text>` : ''}
-    <rect x="610" y="31" width="250" height="20" rx="10" fill="rgba(255,255,255,.1)"/>
-    <rect x="610" y="31" width="${bar}" height="20" rx="10" fill="${first ? '#c6f432' : '#7be0a3'}"/>
+    <text x="104" y="56" font-size="44" fill="#fff" letter-spacing="1">${esc(name.toUpperCase())}${r.number != null ? `<tspan dx="14" font-size="30" fill="rgba(255,255,255,.5)">#${esc(String(r.number))}</tspan>` : ''}</text>
+    <rect x="${BAR_X}" y="31" width="${BAR_W}" height="20" rx="10" fill="rgba(255,255,255,.1)"/>
+    <rect x="${BAR_X}" y="31" width="${bar}" height="20" rx="10" fill="${first ? '#c6f432' : '#7be0a3'}"/>
     <text x="${W - 96 - 28}" y="58" text-anchor="end" font-size="56" fill="#c6f432">${r.value}<tspan font-size="28" fill="rgba(255,255,255,.7)" dx="8">${k.unit.toUpperCase()}</tspan></text></g>`;
   };
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">

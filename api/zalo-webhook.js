@@ -279,6 +279,23 @@ function oneOff(a, b) {
  * A reference is a shirt number, "toi" (the sender) or a name. Returns { who, assist, own? }, or null when it is not a valid command.
  */
 const GOALS_COMMAND = /^\s*\/g\b/i;
+/** "/g help", "/help goal", "help goal": how to report goals. */
+const GOAL_HELP = /^\s*(\/g\s+help|\/?help\s+(goals?|g|ghi b[aà]n))\s*$/i;
+const GOAL_USAGE = [
+  '⚽ Cú pháp ghi bàn (số áo, tên, hoặc "toi"):',
+  '/g 4>6 — số 4 kiến tạo, số 6 ghi bàn',
+  '/g 6 — số 6 ghi bàn (không kiến tạo)',
+  '/g >6 — chỉ cộng 1 kiến tạo cho số 6',
+  '/g 6 og — số 6 phản lưới nhà',
+  '/g toi>Duy — ghi theo tên, "toi" là chính bạn',
+  '',
+  '🕒 Ghi bù cho trận đã đá:',
+  '/g 4>6 --past — trận gần nhất',
+  '/g 4>6 --past 24 — trận gần nhất, phút 24',
+  '/g 4>6 --m 18/12 24 — trận ngày 18/12, phút 24',
+  '',
+  'ℹ️ Cần liên kết Zalo ("tôi là <tên>") hoặc là admin. Khác đội không kiến tạo cho nhau.',
+].join('\n');
 /**
  * Flags for a match that is already over: "--past" = the latest match that has started, "--m 18/12" = the
  * match of that day (its "code"); a minute after either puts the report at that minute of the match ("--past 24", "--m 18/12 24").
@@ -616,7 +633,7 @@ async function handleEvent(event, deps = {}) {
 
   // Not addressed to the bot: stay silent without touching the dedupe store or the data.
   // "/g 4>6" is a command: it works with or without the @mention
-  if (!GOALS_COMMAND.test(text) && !MVP_COMMAND.test(text) && !ROLLTEAM_COMMAND.test(text) && !ROLLPIT_COMMAND.test(text) && !ADD_COMMAND.test(text) && !REMOVE_COMMAND.test(text) && !isBotMentioned(message)) return null;
+  if (!GOALS_COMMAND.test(text) && !MVP_COMMAND.test(text) && !ROLLTEAM_COMMAND.test(text) && !ROLLPIT_COMMAND.test(text) && !ADD_COMMAND.test(text) && !REMOVE_COMMAND.test(text) && !GOAL_HELP.test(text) && !isBotMentioned(message)) return null;
 
   // Burn the dedupe slot before doing any work, so repeated deliveries cost nothing.
   const first = await dedupe(messageId);
@@ -648,7 +665,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // "nhắc Hùng đóng quỹ" must be checked before the payment flow below (it also contains "đóng quỹ")
   if (nudgeIntent(body)) return { chatId, ...(await nudgeMember(body, message, deps)) };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
-  if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà\nGhi cho trận đã qua: /g 4>6 --m 18/12 24 (trận ngày 18/12, phút 24), hoặc --past (trận gần nhất)' };
+  if (GOAL_HELP.test(body) || (GOALS_COMMAND.test(body) && !goalIntent(body))) return { chatId, text: GOAL_USAGE };
   if (MVP_COMMAND.test(body)) return { chatId, ...(await voteMvp(body, message, deps)) };
   if (ADD_COMMAND.test(body) || REMOVE_COMMAND.test(body)) return { chatId, ...(await changePlayers(body, message, deps)) };
   if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
@@ -785,6 +802,8 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   // a fund question about a member: a sticker goes out after the answer (one for under 50k, another for 50k and up)
   const extra = sticker ? { sticker } : {};
   if (photo && titlesPic) return { chatId, text: '', photo, fallback: reply, ...extra };
+  // the leaderboard picture already lists everyone: no text under it (it only goes out if the picture cannot)
+  if (photo.startsWith('/api/ranking')) return { chatId, text: '', photo, fallback: reply, ...extra };
   if (photo && isWhoAmI(body)) return { chatId, text: '', photo, fallback: reply, ...extra };
   return photo ? { chatId, text: reply, photo, ...extra } : { chatId, text: reply, ...extra };
 }

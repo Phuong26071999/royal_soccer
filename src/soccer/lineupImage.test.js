@@ -822,3 +822,28 @@ describe('/rollpit marks the team that wears the pitch bibs', () => {
     expect(out.photo).toContain('/api/lineup?m=m');
   });
 });
+
+describe('leaderboard picture goes out without the text list', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  it('sends the picture alone, keeping the list as the fallback', async () => {
+    const st = { members: [{ id: 'a', name: 'Kane', number: 1, tier: 3, goals: 0, assists: 4 }], matches: [], funds: [] };
+    const out = await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'A', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text: '@Bot David Truong top assists' } }, { loadState: async () => st });
+    expect(out.photo).toBe('/api/ranking?t=assists');
+    expect(out.text).toBe('');
+    expect(out.fallback).toContain('Kane');
+  });
+});
+
+describe('goal help', () => {
+  const env = process.env;
+  beforeEach(() => { resetMemoryRateLimit(); process.env = { ...env, ZALO_BOT_NAME: 'Bot David Truong', ZALO_GROUP_CHAT_ID: 'g1' }; });
+  afterEach(() => { process.env = env; });
+  it('lists the /g syntax without an @mention', async () => {
+    for (const text of ['/g', '/g help', 'help goal', '/help goal', '@Bot David Truong help ghi bàn']) {
+      const out = await webhook.handleEvent({ event_name: 'message.text.received', message: { message_id: `m${Math.random()}`, from: { id: 'u1', display_name: 'A', is_bot: false }, chat: { id: 'g1', chat_type: 'GROUP' }, text } }, { loadState: async () => ({ members: [], matches: [] }) });
+      expect(out && out.text).toContain('/g 4>6 --m 18/12 24');
+    }
+  });
+});

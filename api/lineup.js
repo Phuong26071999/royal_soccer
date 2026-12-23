@@ -24,7 +24,7 @@ async function handler(req, res) {
     if (x) {
       const known = new Set((state.members || []).map((m) => m.id));
       const teams = x.split('|').slice(0, 2).map((side) => side.split(',').filter((id) => known.has(id)));
-      if (teams.length === 2) match.teams = teams;
+      if (teams.length === 2) { match.teams = teams; delete match.pitchTeam; } // a new split has not drawn bibs yet
     }
     const data = lineupOf(state, match);
     // ?l1= / ?l2=: club crests for the two teams (the bot's random lineup)

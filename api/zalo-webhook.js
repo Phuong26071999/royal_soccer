@@ -25,6 +25,7 @@ const { replyForMessage, isBotMentioned, parse, siteUrl, normalize } = require('
 const { loadState, saveState, getBackend, logScore, logStats, goalComments } = require('./_lib/soccerStore');
 const { scheduleIntent, createMatch } = require('./_lib/zaloSchedule');
 const { upcomingMatch, nextLinedUp, playersOf, randomTeams, whenText, BG_KEYS } = require('./_lib/lineupImage');
+const { pitchResult } = require('./_lib/pitchImage');
 const { CREST_IDS } = require('./_lib/crests');
 const { goldIntent, goldAnswer } = require('./_lib/zaloGold');
 const { imageKeyword, imageAnswer } = require('./_lib/zaloImage');
@@ -33,7 +34,7 @@ const { nudgeIntent, planNudge } = require('./_lib/zaloNudge');
 const { findMembers, senderOf } = require('./_lib/zaloData');
 const { memberPhoto, rankingPhoto, lastMatchPhoto, titlesPhoto, shirtPhoto, isWhoAmI, lowFundSticker, pickSticker, norm } = require('./_lib/zaloData');
 const { gifIntent, gifTopic, gifTag, randomGif, GRUMPY } = require('./_lib/zaloGif');
-const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchIntent, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
+const { matchupIntent, matchupAnswer, matchupPhoto, placeIntent, placeAnswer, pickIntent, pickAnswer, pitchAnswer, pitchFlips, teamIntent, teamAnswer } = require('./_lib/zaloMatchup');
 const { resultIntent, resultText, resultPhoto, namesMember } = require('./_lib/zaloResult');
 const { FALLBACKS, matchBotReply } = require('./_lib/zaloSmartReplies');
 // friendly-rule kinds that mean the message is rude to the bot (zaloSmartReplies: 'botinsult' = "bot ngu", 'swear' = cursing)
@@ -494,6 +495,109 @@ function mvpClinched(ranked, pendingCount) {
   return ranked[0][1] > second + pendingCount ? ranked[0][0] : null;
 }
 
+/** "/add 20" (or "/add 20 47", "/add 20 đội 2"): someone who turned up at the pitch joins the split teams; "/remove 20" takes someone out. */
+const ADD_COMMAND = /^\s*\/add\b/i;
+const REMOVE_COMMAND = /^\s*\/remove\b/i;
+async function changePlayers(body, message, deps) {
+  const removing = REMOVE_COMMAND.test(body);
+  const chatId = str(message.chat && message.chat.id, 100);
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  if (!group || chatId !== group) return { text: 'Mình chỉ thêm / bớt người trong nhóm chính thôi nha.' };
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  if (!save) return { text: 'Trang web chưa bật lưu dữ liệu nên mình chưa thêm / bớt người được.' };
+  let rest = normalize0(String(body).replace(removing ? REMOVE_COMMAND : ADD_COMMAND, ''));
+  const side = /\b(?:doi|team|d)\s*([12])\b/.exec(rest);
+  if (side) rest = rest.replace(side[0], ' ');
+  const numbers = [...new Set([...rest.matchAll(/\d{1,3}/g)].map((m) => Number(m[0])))];
+  if (!numbers.length || /[a-z]{2,}/.test(rest.replace(/\bso\b/g, ''))) return { text: removing ? 'Cú pháp: /remove 20 (số áo) · bớt nhiều người: /remove 20 47' : 'Cú pháp: /add 20 (số áo) · thêm nhiều người: /add 20 47 · chọn đội: /add 20 đội 2' };
+  const state = await (deps.loadState || loadState)();
+  if (!isAdminSender(message.from) && !verifiedMember(state, message.from)) return { text: 'Bạn chưa liên kết Zalo nên mình chưa thêm / bớt người được. Nhắn "tôi là <tên bạn trên web>" trước nha 🙏' };
+  const match = upcomingMatch(state, deps.now ? new Date(deps.now).getTime() : Date.now());
+  if (!match) return { text: 'Chưa có trận sắp đá hoặc đang đá để thêm / bớt người nha 📅' };
+  const teams = [0, 1].map((i) => [...((match.teams || [])[i] || [])]);
+  const split = teams.some((t) => t.length);
+  const going = new Set(playersOf(state, match));
+  const added = [];
+  const notes = [];
+  // a team's strength is the sum of its players' tiers (no tier counts as a middle 3)
+  const tierOf = new Map((state.members || []).map((m) => [m.id, m.tier || 3]));
+  const power = (i) => teams[i].reduce((sum, id) => sum + (tierOf.get(id) || 3), 0);
+  for (const n of numbers) {
+    const found = (state.members || []).filter((m) => m.number === n);
+    if (found.length !== 1) { notes.push(found.length ? `số ${n} có nhiều người mặc (${found.map((m) => m.name).join(', ')}), sửa trên web giúp mình nha` : `không ai mặc số ${n}`); continue; }
+    const who = found[0];
+    const at = teams.findIndex((t) => t.includes(who.id));
+    if (removing) {
+      if (at < 0 && !going.has(who.id)) { notes.push(`${who.name} (số ${n}) không có trong trận này`); continue; }
+      // the score and the stats are counted from the goal log against the teams, so a scorer stays
+      if ((match.goalLog || []).some((e) => e.scorer === who.id || e.assist === who.id)) { notes.push(`${who.name} (số ${n}) đã có bàn hoặc kiến tạo trong trận nên không bớt được`); continue; }
+      if (at >= 0) teams[at] = teams[at].filter((id) => id !== who.id);
+      going.delete(who.id);
+      added.push(`${who.name} (số ${n})${at >= 0 ? ` khỏi Đội ${at + 1}` : ''}`);
+      continue;
+    }
+    if (at >= 0 || (!split && going.has(who.id))) { notes.push(`${who.name} (số ${n}) đã có ${at >= 0 ? `trong Đội ${at + 1}` : 'trong danh sách'} rồi`); continue; }
+    // the side asked for, else the weaker team (then the smaller one)
+    const to = side ? Number(side[1]) - 1 : (power(1) - power(0) || teams[1].length - teams[0].length) < 0 ? 1 : 0;
+    if (split) teams[to].push(who.id);
+    going.add(who.id);
+    added.push(`${who.name} (số ${n})${split ? ` vào Đội ${to + 1}` : ''}`);
+  }
+  const warn = notes.length ? `⚠️ ${notes.join('; ')}.` : '';
+  if (!added.length) return { text: warn };
+  const next = { ...match, teams: split ? teams : match.teams || [], attendees: [...going] };
+  try {
+    await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? next : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error('[zalo-webhook] could not change the players');
+    return { text: 'Mình chưa lưu được lúc này, bạn thử lại sau nha.' };
+  }
+  const size = split ? `\nĐội 1: ${teams[0].length} người, sức mạnh ${power(0)} · Đội 2: ${teams[1].length} người, sức mạnh ${power(1)}` : '\nTrận chưa chia đội, mình mới cập nhật danh sách tham gia.';
+  const text = `${removing ? '➖ Đã bớt' : '➕ Đã thêm'} ${added.join(', ')}.${size}${warn ? `\n${warn}` : ''}`;
+  return { text, ...(split ? { photo: `/api/lineup?m=${encodeURIComponent(match.id)}&n=${Date.now()}`, fallback: text } : {}) };
+}
+
+/** "/rollpit": coin toss for the pitch bibs; the winner is kept on the next lined-up match and shown on its lineup picture. */
+async function rollPitch(body, message, deps) {
+  const group = (process.env.ZALO_GROUP_CHAT_ID || '').trim();
+  const inGroup = !!group && str(message.chat && message.chat.id, 100) === group;
+  const save = deps.saveState || (getBackend() ? saveState : null);
+  const state = inGroup && save ? await (deps.loadState || loadState)() : null;
+  const match = state && nextLinedUp(state, deps.now ? new Date(deps.now).getTime() : Date.now());
+  // "/rollpit 1" / "/rollpit đội 2": the admin records a toss already made, no new coin
+  const set = /\b([12])\b/.exec(String(body).replace(ROLLPIT_COMMAND, ''));
+  if (set) {
+    if (!isAdminSender(message.from)) return { text: `Chỉ admin mới đặt đội mặc áo pitch được. Gõ /rollpit để bốc nha 🎽` };
+    if (!match) return { text: 'Chưa có trận sắp đá nào đã chia đội để đặt áo pitch nha.' };
+    const next = { ...match, pitchTeam: Number(set[1]) };
+    try {
+      await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? next : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    } catch (err) {
+      console.error('[zalo-webhook] could not save the pitch bibs');
+      return { text: 'Mình chưa lưu được lúc này, bạn thử lại sau nha.' };
+    }
+    const text = `Trận ${whenText(match.date)}: Đội ${next.pitchTeam} mặc áo pitch 🎽`;
+    return { text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&n=${Date.now()}`, fallback: text };
+  }
+  // drawn once per split: only the admin may toss again
+  if (match && match.pitchTeam && !isAdminSender(message.from)) {
+    const text = `Trận ${whenText(match.date)} đã bốc rồi: Đội ${match.pitchTeam} mặc áo pitch 🎽`;
+    return { text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&n=${Date.now()}`, fallback: text };
+  }
+  const f = pitchFlips(deps.rand);
+  let note = '';
+  if (match) {
+    try {
+      await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, pitchTeam: pitchResult(f).winner } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+    } catch (err) {
+      console.error('[zalo-webhook] could not save the pitch bibs');
+      note = '\n(Chưa lưu được vào đội hình, gõ /rollpit lại sau nha)';
+    }
+  }
+  const text = pitchAnswer(f) + note;
+  return { text: note.trim(), photo: `/api/pitch?f=${f}`, fallback: text };
+}
+
 /** Decides what to do with an event. Returns { chatId, text } to send, or null to ignore. */
 async function handleEvent(event, deps = {}) {
   const dedupe = deps.dedupe || ((id) => hitLimit('zalo-event', id, DEDUPE));
@@ -512,7 +616,7 @@ async function handleEvent(event, deps = {}) {
 
   // Not addressed to the bot: stay silent without touching the dedupe store or the data.
   // "/g 4>6" is a command: it works with or without the @mention
-  if (!GOALS_COMMAND.test(text) && !MVP_COMMAND.test(text) && !ROLLTEAM_COMMAND.test(text) && !ROLLPIT_COMMAND.test(text) && !isBotMentioned(message)) return null;
+  if (!GOALS_COMMAND.test(text) && !MVP_COMMAND.test(text) && !ROLLTEAM_COMMAND.test(text) && !ROLLPIT_COMMAND.test(text) && !ADD_COMMAND.test(text) && !REMOVE_COMMAND.test(text) && !isBotMentioned(message)) return null;
 
   // Burn the dedupe slot before doing any work, so repeated deliveries cost nothing.
   const first = await dedupe(messageId);
@@ -546,6 +650,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
   if (keeperIntent(body)) return { chatId, text: await setKeepers(body, message, deps) };
   if (GOALS_COMMAND.test(body) && !goalIntent(body)) return { chatId, text: 'Cú pháp ghi bàn:\n/g 4>6 — số 4 kiến tạo cho số 6 ghi bàn\n/g 6 — số 6 ghi bàn (không kiến tạo)\n/g 6 og — số 6 phản lưới nhà\nGhi cho trận đã qua: /g 4>6 --m 18/12 24 (trận ngày 18/12, phút 24), hoặc --past (trận gần nhất)' };
   if (MVP_COMMAND.test(body)) return { chatId, ...(await voteMvp(body, message, deps)) };
+  if (ADD_COMMAND.test(body) || REMOVE_COMMAND.test(body)) return { chatId, ...(await changePlayers(body, message, deps)) };
   if (goalIntent(body)) { const goal = await addGoal(body, message, deps); if (goal) return { chatId, ...goal }; }
   if (scheduleIntent(body)) return { chatId, text: await createScheduledMatch(body, message, deps) };
   // "tôi là Kane": links only when it names a member, otherwise it is an ordinary sentence
@@ -596,7 +701,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     let saved = false;
     if (!preview) {
       try {
-        await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, teams } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+        await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, teams, pitchTeam: undefined } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
         saved = true;
       } catch (err) { console.error('[zalo-webhook] could not save the random teams'); }
     }
@@ -621,7 +726,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     const st = await (deps.loadState || loadState)();
     if (!namesMember(st, body)) { const photo = resultPhoto(st); return photo ? { chatId, text: '', photo, fallback: resultText(st) } : { chatId, text: resultText(st) }; }
   }
-  if (ROLLPIT_COMMAND.test(body)) { const f = pitchFlips(); const text = pitchAnswer(f); return { chatId, text: '', photo: `/api/pitch?f=${f}`, fallback: text }; }
+  if (ROLLPIT_COMMAND.test(body)) return { chatId, ...(await rollPitch(body, message, deps)) };
   if (pickIntent(body)) return { chatId, text: pickAnswer(await (deps.loadState || loadState)(), body, deps.now ? new Date(deps.now).getTime() : Date.now()) };
   if (teamIntent(body)) {
     const st = await (deps.loadState || loadState)();

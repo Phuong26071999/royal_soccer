@@ -403,6 +403,7 @@ function validateState(input) {
       ...(m.stats === undefined ? {} : { stats: matchStats(m.stats, i, knownId) }),
       ...(m.mvp ? { mvp: knownId(m.mvp, `matches[${i}].mvp`) } : {}),
       ...(isObj(m.mvpVotes) ? mvpVotesOf(m.mvpVotes, memberIds) : {}),
+      ...(m.pitchTeam === 1 || m.pitchTeam === 2 ? { pitchTeam: m.pitchTeam } : {}),
       ...(Array.isArray(m.goalLog) && m.goalLog.length ? { goalLog: matchGoalLog(m.goalLog, memberIds) } : {}),
     };
   });

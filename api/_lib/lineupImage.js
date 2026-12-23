@@ -96,6 +96,11 @@ function buildLineupSvg({ title = 'GAME DAY', tag = 'ĐỘI HÌNH', when = '', p
     const nx = left ? x + (t.logo ? 88 : 0) : x + colW - (t.logo ? 88 : 0);
     let out = `<text x="${nx}" y="${top + 38}" text-anchor="${left ? 'start' : 'end'}" font-size="64" fill="${t.accent || accents[i]}" letter-spacing="2">${esc(String(t.name).toUpperCase())}</text>`;
     if (t.logo) out += `<image href="${t.logo}" x="${left ? x : x + colW - 72}" y="${top - 22}" width="72" height="72" preserveAspectRatio="xMidYMid meet"/>`;
+    if (t.pitch) {
+      // the side that drew the pitch bibs (/rollpit): a bib badge next to its name
+      const px = left ? x + (t.logo ? 322 : 234) : x + colW - (t.logo ? 322 : 234);
+      out += `<g transform="translate(${px} ${top + 18})"><rect x="-92" y="-24" width="184" height="48" rx="24" fill="#ff8a1f"/><text y="11" text-anchor="middle" font-size="32" fill="#1a0d00" letter-spacing="3">ÁO PITCH</text></g>`;
+    }
     list.forEach((m, k) => { out += row(m, x, y, false, k === 0 && !!gk); y += rowH; });
     return out;
   };
@@ -222,7 +227,7 @@ function lineupOf(state, match) {
     members: ids.map((id) => byId.get(id)).filter(Boolean).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
   }));
   const poster = state.poster || {};
-  teams.forEach((t, i) => { t.logo = crestHref(poster[`logo${i + 1}`]); });
+  teams.forEach((t, i) => { t.logo = crestHref(poster[`logo${i + 1}`]); t.pitch = match.pitchTeam === i + 1; });
   return { title: 'GAME DAY', tag: 'ĐỘI HÌNH', when: whenText(match.date), place: [match.location, match.address].filter(Boolean).join(' · '), teams };
 }
 

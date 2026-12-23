@@ -139,6 +139,8 @@ export interface Match {
   mvp?: string;
   /** Votes cast through the bot's /mvp: voter member id -> voted member id. */
   mvpVotes?: Record<string, string>;
+  /** Team (1 or 2) that wears the pitch bibs, drawn by the bot's /rollpit. */
+  pitchTeam?: number;
   /** Costs of this session (pitch, water...); split evenly between the attendees. */
   costs?: MatchCost[];
 }

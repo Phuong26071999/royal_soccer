@@ -462,6 +462,7 @@ const MatchCard = ({ match, state, isAdmin, loggedIn, onUpdate, onRemove, onPick
               <div className="sc-mini-head">
                 <b>{TEAM_NAMES[i]}</b>
                 {side && <span className="sc-mini-score">{side[i + 1]}</span>}
+                {match.pitchTeam === i + 1 && <span className="sc-pitch-badge" title="Đội này mặc áo pitch (bốc bằng /rollpit)"><i className="bx bx-closet" aria-hidden="true"></i>Áo pitch</span>}
                 {i === match.teams.length - 1 && match.teams.length === 2 && match.teams.some((t) => t.length) && (
                   <button type="button" className="sc-btn ghost small sc-lineup-btn" onClick={() => setLineupOpen(true)}>
                     <i className="bx bx-image" aria-hidden="true"></i>Xem đội hình

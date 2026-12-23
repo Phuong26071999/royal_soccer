@@ -1,7 +1,7 @@
 import { bgById, bgUrl } from './posterBg';
 
 /** One team of the lineup sheet; the first TEAM_SIZE members are starters, the rest are subs. */
-export interface SheetTeam { name: string; logo?: string; members: { name: string; number: number | null; tier: number }[] }
+export interface SheetTeam { name: string; logo?: string; pitch?: boolean; members: { name: string; number: number | null; tier: number }[] }
 export interface SheetData { title?: string; tag?: string; when?: string; place?: string; teams: SheetTeam[]; bg?: string }
 
 const byTier = (a: { tier: number }, b: { tier: number }) => (b.tier || 0) - (a.tier || 0);
@@ -208,6 +208,14 @@ export async function renderLineupSheet({ title = 'GAME DAY', tag = 'ĐỘI HÌN
     if (logo) {
       const k = Math.min(72 / logo.width, 72 / logo.height);
       ctx.drawImage(logo, (left ? x : x + colW - 72) + (72 - logo.width * k) / 2, top - 22 + (72 - logo.height * k) / 2, logo.width * k, logo.height * k);
+    }
+    if (t.pitch) {
+      // the side that drew the pitch bibs: the same badge as on the bot's picture
+      const px = left ? x + (logo ? 322 : 234) : x + colW - (logo ? 322 : 234);
+      ctx.fillStyle = '#ff8a1f';
+      roundRect(ctx, px - 92, top - 6, 184, 48, 24);
+      ctx.fill();
+      text('ÁO PITCH', px, top + 29, 32, '#1a0d00', 'center', 3);
     }
     let y = top + 70;
     // one list, no starters/subs split: the goalkeeper first, everyone else by tier

@@ -20,6 +20,7 @@ const LineupDialog = ({ match, state, onClose }: { match: Match; state: SoccerSt
       bg: state.poster?.bg || '',
       teams: match.teams.map((ids, i) => ({
         name: `Đội ${i + 1}`,
+        pitch: match.pitchTeam === i + 1,
         logo: crest(i ? state.poster?.logo2 : state.poster?.logo1),
         members: ids.map((id) => byId.get(id)).filter((m): m is NonNullable<typeof m> => !!m).map((m) => ({ name: m.name, number: m.number, tier: m.tier })),
       })),

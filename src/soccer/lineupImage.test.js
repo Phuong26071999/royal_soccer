@@ -814,7 +814,8 @@ describe('/rollpit marks the team that wears the pitch bibs', () => {
     expect(saved.matches[0].pitchTeam).toBe(1);
     expect(out.text).toContain('Đội 1 mặc áo pitch');
   });
-  it('does not toss again for the same split', async () => {
+  it('one toss per match, even for the admin', async () => {
+    process.env.ZALO_ADMIN_NAME = 'Lạ';
     const { out, saved } = await send({ ...st, matches: [{ ...match, pitchTeam: 2 }] });
     expect(saved).toBeNull();
     expect(out.text).toContain('Đội 2 mặc áo pitch');

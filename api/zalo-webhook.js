@@ -579,8 +579,8 @@ async function rollPitch(body, message, deps) {
     const text = `Trận ${whenText(match.date)}: Đội ${next.pitchTeam} mặc áo pitch 🎽`;
     return { text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&n=${Date.now()}`, fallback: text };
   }
-  // drawn once per split: only the admin may toss again
-  if (match && match.pitchTeam && !isAdminSender(message.from)) {
+  // one toss per match: later ones are not accepted (the admin can still correct it with "/rollpit 1|2")
+  if (match && match.pitchTeam) {
     const text = `Trận ${whenText(match.date)} đã bốc rồi: Đội ${match.pitchTeam} mặc áo pitch 🎽`;
     return { text, photo: `/api/lineup?m=${encodeURIComponent(match.id)}&n=${Date.now()}`, fallback: text };
   }
@@ -701,7 +701,7 @@ Zalo ID: ${str(from.id, 100) || '(không có)'}` };
     let saved = false;
     if (!preview) {
       try {
-        await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, teams, pitchTeam: undefined } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
+        await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, teams } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
         saved = true;
       } catch (err) { console.error('[zalo-webhook] could not save the random teams'); }
     }

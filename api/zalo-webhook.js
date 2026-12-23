@@ -293,8 +293,9 @@ const GOAL_USAGE = [
   '/g 4>6 --past — trận gần nhất',
   '/g 4>6 --past 24 — trận gần nhất, phút 24',
   '/g 4>6 --m 18/12 24 — trận ngày 18/12, phút 24',
+  '/g >6 --past 24 — gắn kiến tạo vào bàn đã ghi ở phút 24',
   '',
-  'ℹ️ Cần liên kết Zalo ("tôi là <tên>") hoặc là admin. Khác đội không kiến tạo cho nhau.',
+  'ℹ️ Cần liên kết Zalo ("tôi là <tên>") hoặc là admin.',
 ].join('\n');
 /**
  * Flags for a match that is already over: "--past" = the latest match that has started, "--m 18/12" = the
@@ -369,7 +370,12 @@ async function addGoal(body, message, deps) {
     stats[a.m.id] = { g: 0, a: 0, ...stats[a.m.id] };
     stats[a.m.id].a += 1;
     const by = str(message.from && message.from.display_name, 60);
-    const goalLog = [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-200);
+    // "/g >16 --past 33": a goal already logged at that minute without an assist takes it, instead of a new row.
+    // That player's latest assist-only row is the same assist reported too early, so it goes.
+    const open = parts.past && parts.past.minute !== null && (match.goalLog || []).find((e) => e.scorer && !e.og && !e.assist && e.scorer !== a.m.id && Math.round((new Date(e.at).getTime() - kickOf(match)) / 60000) === parts.past.minute);
+    if (open) now = new Date(open.at).getTime();
+    const loose = open && [...match.goalLog].reverse().find((e) => !e.scorer && e.assist === a.m.id);
+    const goalLog = open ? match.goalLog.filter((e) => e !== loose).map((e) => (e === open ? { ...e, assist: a.m.id } : e)) : [...(match.goalLog || []), { at: new Date(now).toISOString(), assist: a.m.id, by }].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).slice(-200);
     try {
       await save({ ...state, matches: state.matches.map((x) => (x.id === match.id ? { ...x, stats: logStats({ goalLog }), goalLog } : x)), version: (state.version || 0) + 1, updatedAt: new Date().toISOString() });
     } catch (err) {
@@ -378,7 +384,8 @@ async function addGoal(body, message, deps) {
     }
     const when = new Date(now + 7 * 3600 * 1000).toISOString().slice(11, 16);
     const min = Math.max(0, Math.round((now - new Date(`${match.date}+07:00`).getTime()) / 60000));
-    return { text: `🅰️ Kiến tạo! 🕒 ${when} (phút ${min}) · ${a.m.name} (số ${a.m.number})\n${a.m.name} đã có ${logStats({ goalLog })[a.m.id].a} kiến tạo trong trận ${whenText(match.date)}.${by && by !== a.m.name ? `\n📝 Báo bởi ${by}` : ''}` };
+    const goalBy = open && state.members.find((x) => x.id === open.scorer);
+    return { text: `🅰️ Kiến tạo! 🕒 ${when} (phút ${min}) · ${a.m.name} (số ${a.m.number})${goalBy ? ` cho bàn của ${goalBy.name}` : ''}${loose ? ' (đã bỏ dòng kiến tạo lẻ trước đó)' : ''}\n${a.m.name} đã có ${logStats({ goalLog })[a.m.id].a} kiến tạo trong trận ${whenText(match.date)}.${by && by !== a.m.name ? `\n📝 Báo bởi ${by}` : ''}` };
   }
   const scorer = find(parts.who);
   if (!scorer.m) {
@@ -392,9 +399,6 @@ async function addGoal(body, message, deps) {
     assister = find(parts.assist);
     if (assister.m && assister.m.id === scorer.m.id) return { text: `🚫 Nói dối nha! Một bàn không thể vừa do ${scorer.m.name} ghi vừa do ${scorer.m.name} kiến tạo. Mình không ghi bàn này.` };
     if (assister.none && parts.assist.self) return { text: LINK_FIRST };
-    // an assist only counts inside a team: the two must be on the same side (when the teams are known)
-    const side = (id) => (match.teams || []).findIndex((ids) => ids.includes(id));
-    if (assister.m && !parts.own && side(scorer.m.id) >= 0 && side(assister.m.id) >= 0 && side(scorer.m.id) !== side(assister.m.id)) return { text: `🚫 ${assister.m.name} (Đội ${side(assister.m.id) + 1}) và ${scorer.m.name} (Đội ${side(scorer.m.id) + 1}) khác đội nên không kiến tạo cho nhau được. Mình không ghi bàn này.` };
     if (!assister.m) return { text: assister.clash ? `${label0(parts.assist)} có nhiều người trùng, bạn nói rõ hơn giúp mình nha.` : assister.out ? `${assister.out.name} (số ${assister.out.number}) không có trong danh sách tham gia trận này nên mình không ghi kiến tạo nha.` : `Mình không thấy ai là ${label0(parts.assist)} 🤔` };
   }
   const stats = { ...(match.stats || {}) };

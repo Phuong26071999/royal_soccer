@@ -392,12 +392,21 @@ describe('"/g 4>6" is the only way to report a goal', () => {
       expect(saved).toBeNull();
     }
   });
-  it('an assist across teams is refused and nothing is saved', async () => {
-    expect((await run('/g 10>8')).out.text).toContain('Bàn thắng'); // same team: fine
-    const split = { ...live, matches: [{ ...live.matches[0], teams: [['h'], ['j']] }] };
+  it('an assist across teams counts (players swap sides mid-game); the goal stays with the scorer\'s own team', async () => {
+    const split = { ...live, matches: [{ ...live.matches[0], teams: [['j'], ['h']] }] };
     const r = await run('/g 10>8', split);
-    expect(r.out.text).toContain('khác đội');
-    expect(r.saved).toBeNull();
+    expect(r.out.text).toContain('Bàn thắng');
+    expect(r.saved.matches[0].score).toBe('0-1');
+    expect(r.saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } });
+  });
+  it('"/g >10 --past 60" moves a loose assist onto the goal already logged at that minute', async () => {
+    const first = await run('/g 8');
+    const loose = await run('/g >10', first.saved);
+    const r = await run('/g >10 --past 60', loose.saved);
+    expect(r.out.text).toContain('cho bàn của');
+    expect(r.saved.matches[0].goalLog).toHaveLength(1);
+    expect(r.saved.matches[0].goalLog[0]).toMatchObject({ scorer: 'h', assist: 'j' });
+    expect(r.saved.matches[0].stats).toEqual({ h: { g: 1, a: 0 }, j: { g: 0, a: 1 } });
   });
   it('"/g 10>8": a goal for 8, an assist for 10, the score, the log and the picture', async () => {
     const { out, saved } = await run('/g 10>8');

@@ -462,6 +462,8 @@ $ease: cubic-bezier(.16, 1, .3, 1);
 .sc-mini-team { background: rgba(var(--sc-ink-rgb), .45); border-radius: $r-sm; padding: 1.2rem;
     b { display: block; margin-bottom: .6rem; font-family: $display; font-weight: 800; font-size: 1.8rem; text-transform: uppercase; }
     &.c0 b { color: $accent; } &.c1 b { color: $bib; } }
+// narrow screens: half the width cannot hold a name plus goals and assists, so the teams stack
+@media (max-width: 760px) { .sc-match-teams, .sc-match-teams.n3, .sc-match-teams.n4 { grid-template-columns: minmax(0, 1fr); } }
 .sc-avatars { display: flex; flex-wrap: wrap; gap: .4rem; }
 .sc-match-actions { display: flex; gap: 1.6rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.2rem; .sc-link-danger { margin: 0; } }
 
@@ -1578,13 +1580,35 @@ html:has(.sc-gv) { overflow: hidden; }
     b { min-width: 2rem; text-align: center; font-family: $display; font-size: 2rem; color: $text; font-variant-numeric: tabular-nums; }
     button { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: .1rem solid $line; background: $surface; color: $text; font-size: 1.8rem; cursor: pointer; &:disabled { opacity: .35; cursor: default; } } }
 .sc-stat-note { display: block; font-size: 1.2rem; color: $soft; }
-@media (max-width: 520px) { .sc-mstats-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-mstats-cell { grid-column: 2; } }
-.sc-goallog-list { list-style: none; display: grid; gap: .6rem; }
-.sc-goallog-list li { display: grid; grid-template-columns: 5.2rem 6.4rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: $r-sm; background: $surface-2; }
-.sc-goallog-list time { font-family: $display; font-weight: 800; font-size: 1.8rem; display: flex; flex-direction: column; line-height: 1.1; small { font-size: 1.1rem; color: $soft; font-weight: 600; } }
-.sc-goallog-what { min-width: 0; display: flex; align-items: center; gap: .6rem; i { color: $accent; } b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } small { color: $soft; white-space: nowrap; } }
-.sc-goallog-by { color: $soft; display: flex; align-items: center; justify-content: flex-end; gap: .6rem; }
-@media (max-width: 520px) { .sc-goallog-list li { grid-template-columns: 4.6rem 5.4rem minmax(0, 1fr); } .sc-goallog-by { grid-column: 3; text-align: left; justify-content: flex-start; } }
+@media (max-width: 520px) { .sc-mstats-dialog .sc-mstats-list li { grid-template-columns: auto minmax(0, 1fr); .sc-mstats-cell { grid-column: 2; } } }
+/* goal log as a match timeline: minutes on a spine, team 1 on the left, team 2 on the right, the running score across from the scorer */
+.sc-tl-head { display: grid; grid-template-columns: 1fr 4.4rem 1fr; column-gap: 1.4rem; margin-bottom: .8rem; font-family: $display; font-size: 1.5rem; text-transform: uppercase; b:first-child { text-align: right; color: $accent; } b:last-child { grid-column: 3; color: $bib; } }
+.sc-goallog-list { list-style: none; position: relative;
+  &::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: $line; }
+  li { --tl: #{$soft}; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 4.4rem minmax(0, 1fr); column-gap: 1.4rem; align-items: center; min-height: 5rem; padding: .4rem 0; }
+  li.t0 { --tl: #{$accent}; }
+  li.t1 { --tl: #{$bib}; }
+  time { grid-area: 1 / 2; position: relative; width: 4.4rem; height: 4.4rem; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--tl); background: $surface-2; color: var(--tl); font-family: $display; font-weight: 800; font-size: 1.6rem; }
+  li > .sc-icon-btn { position: absolute; top: 50%; right: 0; transform: translateY(-50%); }
+  li.t1 > .sc-icon-btn { right: auto; left: 0; }
+}
+.sc-tl-event { grid-area: 1 / 3; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.3; small { font-size: 1.2rem; color: $soft; strong { font-size: 1.4rem; font-weight: 700; color: var(--tl); } } }
+.sc-goallog-what { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .7rem; b { font-size: 1.6rem; } }
+.sc-tl-tags { display: inline-flex; gap: .4rem; }
+.sc-goallog-note { font-style: normal; font-size: 1.05rem; font-weight: 700; text-transform: uppercase; color: #f5c542; padding: 0 .7rem; border-radius: 99rem; box-shadow: inset 0 0 0 1px rgba(245, 197, 66, .45); white-space: nowrap; }
+.sc-goallog-score { grid-area: 1 / 1; justify-self: end; }
+.sc-goallog-list li.t0 { .sc-tl-event { grid-column: 1; align-items: flex-end; text-align: right; } .sc-goallog-what { flex-direction: row-reverse; } .sc-goallog-score { grid-column: 3; justify-self: start; } }
+/* phones: the spine moves to the left, the score to the end of the row */
+@media (max-width: 520px) {
+  .sc-tl-head { display: none; }
+  .sc-goallog-list { &::before { left: calc(2.2rem - 1px); }
+    li, li.t0, li.t1 { grid-template-columns: 4.4rem minmax(0, 1fr) auto; column-gap: 1rem;
+      time { grid-area: 1 / 1; }
+      .sc-tl-event { grid-area: 1 / 2; align-items: flex-start; text-align: left; }
+      .sc-goallog-what { flex-direction: row; }
+      .sc-goallog-score { grid-area: 1 / 3; justify-self: end; }
+      > .sc-icon-btn { grid-area: 1 / 4; position: static; transform: none; } } }
+}
 .sc-mstats-dialog { width: min(52rem, 100%); display: grid; gap: 1.2rem; h2 { font-family: $display; font-weight: 800; font-size: 2.8rem; text-transform: uppercase; } .sc-mstats-list { max-height: 56dvh; overflow: auto; padding-right: .2rem; } .sc-btn { justify-self: stretch; min-height: 4.8rem; } }
 .sc-reset-base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem; margin-top: 2rem; padding: 1.4rem 1.6rem; border: .1rem dashed $line; border-radius: $r-sm; p { flex: 1 1 24rem; font-size: 1.3rem; } }
 .sc-ledger-perf { display: inline-flex; gap: .8rem; margin-right: 1.2rem; flex-shrink: 0; > span { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .8rem; border-radius: 99rem; background: rgba(var(--sc-accent-rgb), .14); color: $accent; font-family: $display; font-weight: 700; font-size: 1.6rem; i { font-size: 1.6rem; } } }
@@ -1977,10 +2001,6 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 .sc-mini-team .sc-mstats-list { margin-top: .6rem; }
 .sc-mini-team .sc-mini-head { min-height: 3.6rem; }
 
-/* goal log: one colour per team (same colours as the team columns) */
-.sc-goallog-list li { border-left: .4rem solid transparent; }
-.sc-goallog-list li.t0 { border-left-color: $accent; .sc-goallog-what i, time { color: $accent; } }
-.sc-goallog-list li.t1 { border-left-color: $bib; .sc-goallog-what i, time { color: $bib; } }
 
 /* MVP vote tally */
 .sc-mvp-votes { display: flex; flex-wrap: wrap; gap: .5rem; margin-left: auto; justify-content: flex-end; small { padding: .2rem .9rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .55); color: $soft; font-size: 1.2rem; font-weight: 600; b { color: $accent; margin-left: .3rem; } &.top { color: #f5c542; box-shadow: inset 0 0 0 1px rgba(245, 197, 66, .5); } &.pending { background: transparent; box-shadow: inset 0 0 0 1px $line; color: $chalk; } } }
@@ -1988,14 +2008,10 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 /* shirt number before the name in the per-player stats */
 .sc-mstats-no { display: inline-block; font-style: normal; margin-right: .8rem; vertical-align: middle; min-width: 3rem; padding: .1rem .6rem; border-radius: .6rem; text-align: center; font-family: $display; font-weight: 800; font-size: 1.3rem; color: $accent; background: rgba(var(--sc-accent-rgb), .14); font-variant-numeric: tabular-nums; }
 
-/* running score after each goal: same size, the side that just scored is lit in its team colour on a tinted chip */
-.sc-goallog-score { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; height: 3rem; border-radius: .8rem; background: rgba(var(--sc-ink-rgb), .55); font-family: $display; font-weight: 800; font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; color: $soft;
+/* running score after each goal: quiet numbers, the side that just scored in its team colour */
+.sc-goallog-score { display: inline-flex; gap: .5rem; font-family: $display; font-weight: 800; font-size: 1.9rem; font-variant-numeric: tabular-nums; color: $soft;
   i { font-style: normal; min-width: 1.4rem; text-align: center; }
-  i.up { background: $accent; color: #0b160f; border-radius: .5rem; padding: .3rem .6rem; } }
-.sc-goallog-list li.t1 .sc-goallog-score i.up { background: $bib; color: #0b160f; }
-
-.sc-goallog-by small { font-size: 1.1rem; opacity: .8; }
-.sc-goallog-note { font-style: normal; font-size: 1.15rem; color: #f5c542; opacity: .9; white-space: nowrap; margin-left: .4rem; }
+  i.up { color: var(--tl); } }
 
 /* the side that drew the pitch bibs (/rollpit), same orange as on the lineup picture */
 .sc-pitch-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .9rem; border-radius: 99rem; background: #ff8a1f; color: #1a0d00; font-size: 1.15rem; font-weight: 800; text-transform: uppercase; white-space: nowrap; }

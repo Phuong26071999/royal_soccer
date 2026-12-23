@@ -259,6 +259,11 @@ const StatsPanel = ({ match, state, onUpdate }: { match: Match; state: SoccerSta
 };
 
 /** Goals reported through the Zalo bot, oldest first: clock time, match minute, who scored/assisted and who sent the report. */
+/** The highlights of a goal's commentary as short tags; "the lead grows / shrinks" is left out, the score already shows it. */
+const milestones = (note = '') => note.split(' · ').map((part) =>
+  /^(Cú đúp|Hat-trick|Poker)/.exec(part)?.[1] || (/ (\d+) bàn rồi/.exec(part)?.[1] ? `${/ (\d+) bàn rồi/.exec(part)![1]} bàn` : '')
+  || (part.includes('mở tỉ số') ? 'Mở tỉ số' : part.includes('gỡ hòa') ? 'Gỡ hòa' : part.includes('vươn lên') ? 'Dẫn trước' : '')).filter(Boolean);
+
 const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state: SoccerState; isAdmin: boolean; onUpdate: (m: Match) => void }) => {
   const all = match.goalLog || [];
   const log = all.filter((e) => state.members.some((m) => m.id === (e.scorer || e.assist)));
@@ -289,6 +294,7 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
     <details className="sc-attend sc-goallog">
       <summary><i className="bx bx-time-five" aria-hidden="true"></i> Diễn biến bàn thắng <span className="sc-attend-sum">{log.length} lần báo</span></summary>
       <div className="sc-attend-body">
+        <div className="sc-tl-head" aria-hidden="true"><b>{TEAM_NAMES[0]}</b><b>{TEAM_NAMES[1]}</b></div>
         <ol className="sc-goallog-list">
           {log.map((e, i) => {
             // the score right after this report: one point per goal, to the scorer's team (an own goal to the other team)
@@ -306,11 +312,14 @@ const GoalLogPanel = ({ match, state, isAdmin, onUpdate }: { match: Match; state
             const own = match.teams.findIndex((ids) => ids.includes((e.scorer || e.assist) as string));
             const side = own < 0 ? -1 : e.og ? 1 - own : own;
             return (
-              <li key={`${e.at}-${i}`} className={side >= 0 ? `t${side}` : undefined} title={side >= 0 ? TEAM_NAMES[side] : undefined}>
-                <time dateTime={e.at}>{minute}'<small>{clock(e.at)}</small></time>
-                {scored ? <span className="sc-goallog-score" title="Tỉ số sau bàn này"><i className={up === 0 ? 'up' : undefined}>{running[0]}</i>–<i className={up === 1 ? 'up' : undefined}>{running[1]}</i></span> : <span></span>}
-                <span className="sc-goallog-what"><i className="bx bx-football" aria-hidden="true"></i><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{e.og ? <small> · phản lưới nhà</small> : null}{scorer && assist ? <small> · kiến tạo {assist.name}</small> : null}{e.note ? <em className="sc-goallog-note">{e.note}</em> : null}</span>
-                <span className="sc-goallog-by">{e.by ? <small>báo bởi {e.by}</small> : null}{isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}</span>
+              <li key={`${e.at}-${i}`} className={side >= 0 ? `t${side}` : undefined} title={`${clock(e.at)}${e.by ? ` · báo bởi ${e.by}` : ''}`}>
+                <time dateTime={e.at}>{minute}'</time>
+                <div className="sc-tl-event">
+                  <span className="sc-goallog-what"><b>{scorer?.name || (assist ? `Kiến tạo: ${assist.name}` : '')}</b>{milestones(e.note).length ? <span className="sc-tl-tags">{milestones(e.note).map((t) => <em key={t} className="sc-goallog-note">{t}</em>)}</span> : null}</span>
+                  {e.og || (scorer && assist) ? <small>{e.og ? 'phản lưới nhà' : ''}{e.og && assist ? ' · ' : ''}{scorer && assist ? <>kiến tạo <strong>{assist.name}</strong></> : null}</small> : null}
+                </div>
+                {scored ? <span className="sc-goallog-score" title="Tỉ số sau bàn này"><i className={up === 0 ? 'up' : undefined}>{running[0]}</i>–<i className={up === 1 ? 'up' : undefined}>{running[1]}</i></span> : null}
+                {isAdmin && <button type="button" className="sc-icon-btn" aria-label="Xóa bàn thắng này" title="Xóa (trừ lại bàn, kiến tạo, tỉ số)" onClick={() => remove(e)}><i className="bx bx-trash"></i></button>}
               </li>
             );
           })}

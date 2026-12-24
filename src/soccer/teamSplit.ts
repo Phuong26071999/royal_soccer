@@ -1,5 +1,5 @@
 import { Member, Match } from './types';
-import { teamPower } from './utils';
+import { teamPower, RANK_CRITERIA } from './utils';
 
 export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   const a = [...items];
@@ -71,6 +71,7 @@ export function splitTeams(players: Member[], count: number, rng: () => number =
   return teams;
 }
 
+const SLACK = 4;   // how far from the evenest split a deal may still be picked (criteria gap points)
 const S_TIER = 5;
 
 /**
@@ -88,8 +89,8 @@ export function lastSTeams(members: Member[], matches: Match[], beforeDate = '99
 }
 
 /**
- * splitTeams, but one keeper (member.keeper) goes to each team when there are enough, and S players who were teammates last match (`together`, from lastSTeams) are kept apart when possible:
- * tries up to 200 fair splits and keeps the one with the fewest repeated S pairs.
+ * splitTeams, but one keeper (member.keeper) goes to each team when there are enough, and S players who were teammates last match (`together`, from lastSTeams) are kept apart when possible.
+ * Of 200 fair splits, those with the fewest such breaks compete on how even the voted criteria are (criteriaGap); one of the (up to 10) near-evenest is picked, so a re-deal still changes the teams.
  */
 export function splitAvoiding(players: Member[], count: number, together: string[][], rng: () => number = Math.random): Member[][] {
   // keepers (like to play in goal) are spread: no team gets two while another has none
@@ -101,14 +102,25 @@ export function splitAvoiding(players: Member[], count: number, together: string
     const k = g.filter((id) => t.some((m) => m.id === id)).length;
     return c + (k * (k - 1)) / 2;
   }, 0), 0);
-  let best = splitTeams(players, count, rng);
-  let score = repeats(best);
-  for (let i = 0; i < 200 && score > 0; i++) {
-    const next = splitTeams(players, count, rng);
-    const s = repeats(next);
-    if (s < score) { best = next; score = s; }
-  }
-  return best;
+  const tried = Array.from({ length: 200 }, () => {
+    const teams = splitTeams(players, count, rng);
+    return { teams, broken: repeats(teams), gap: criteriaGap(teams), key: teams.map((t) => t.map((m) => m.id).sort().join()).sort().join('|') };
+  }).sort((a, b) => a.broken - b.broken || a.gap - b.gap);
+  const top = tried.filter((c, i) => c.broken === tried[0].broken && c.gap <= tried[0].gap + SLACK && tried.findIndex((o) => o.key === c.key) === i).slice(0, 10);
+  return top[Math.floor(rng() * top.length)].teams;
+}
+
+/**
+ * How uneven teams are on the team's vote: the gap of every criterion, plus the gap of the overall score weighted like all of them together.
+ * A criterion without enough votes counts as the member's overall score, and that one without votes as the tier.
+ */
+export function criteriaGap(teams: Member[][]): number {
+  const gap = (score: (m: Member) => number) => {
+    const sums = teams.map((t) => t.reduce((sum, m) => sum + score(m), 0));
+    return Math.max(...sums) - Math.min(...sums);
+  };
+  const overall = (m: Member) => m.rank?.all?.avg ?? m.tier;
+  return RANK_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)), 0);
 }
 
 /** "S×1 A×2 B×5" style summary, strongest first. */

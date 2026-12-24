@@ -8,10 +8,12 @@
 
 const fs = require('fs');
 const { crestHref } = require('./crests');
+const { tallyOf, RANK_KEYS } = require('./soccerStore');
 const path = require('path');
 
 const TEAM_SIZE = 5;
 const byTier = (a, b) => (b.tier || 0) - (a.tier || 0);
+const SLACK = 4;   // how far from the evenest split a deal may still be picked (criteria gap points)
 const GK_INDEX = 4;   // the 5th starter stands in goal (same slot as the pitch on the website)
 const W = 1080;
 const TIER = { 5: 'S', 4: 'A', 3: 'B', 2: 'C', 1: 'D' };
@@ -172,7 +174,8 @@ function playersOf(state, match) {
 
 /**
  * Reshuffles the players already placed in the match's two teams: strongest tier first, each player to the team
- * with fewer players, then lower total tier (ties random). Returns [[ids], [ids]], or null when nobody is placed.
+ * with fewer players, then lower total tier (ties random). Of 200 such deals, the ones that best respect the keeper and
+ * S rules compete on how even the voted criteria are; one of the (up to 10) near-evenest is picked. Returns [[ids], [ids]], or null when nobody is placed.
  */
 function randomTeams(state, match, rand = Math.random) {
   const tier = new Map((state.members || []).map((m) => [m.id, m.tier]));
@@ -183,16 +186,31 @@ function randomTeams(state, match, rand = Math.random) {
   const keeper = new Set((state.members || []).filter((m) => m.keeper).map((m) => m.id));
   const kept = (teams) => { const k = teams.map((t) => t.filter((id) => keeper.has(id)).length); return Math.max(...k) - Math.min(...k) > 1 || (ids.filter((id) => keeper.has(id)).length >= 2 && Math.min(...k) === 0) ? 1000 : 0; };
   const repeats = (teams) => kept(teams) + together.reduce((n, g) => n + teams.reduce((c, t) => { const k = g.filter((id) => t.includes(id)).length; return c + (k * (k - 1)) / 2; }, 0), 0);
-  let best = shuffleSplit(ids, tier, rand);
-  let score = repeats(best);
-  for (let i = 0; i < 200 && score > 0; i++) {
-    const next = shuffleSplit(ids, tier, rand);
-    const s = repeats(next);
-    if (s < score) { best = next; score = s; }
-  }
+  const gapOf = criteriaGapOf(state);
+  const tried = Array.from({ length: 200 }, () => {
+    const teams = shuffleSplit(ids, tier, rand);
+    return { teams, broken: repeats(teams), gap: gapOf(teams), key: teams.map((t) => [...t].sort().join()).sort().join('|') };
+  }).sort((a, b) => a.broken - b.broken || a.gap - b.gap);
+  const top = tried.filter((c, i) => c.broken === tried[0].broken && c.gap <= tried[0].gap + SLACK && tried.findIndex((o) => o.key === c.key) === i).slice(0, 10);
+  const best = top[Math.floor(rand() * top.length)].teams;
   // the keeper stands in goal: the 5th starter (GK_INDEX)
   best.forEach((t) => { const k = t.findIndex((id) => keeper.has(id)); if (k >= 0 && t.length > GK_INDEX) [t[k], t[GK_INDEX]] = [t[GK_INDEX], t[k]]; });
   return best;
+}
+
+/** Same measure as criteriaGap in src/soccer/teamSplit.ts: per-criterion gaps plus the overall gap weighted like all of them. */
+function criteriaGapOf(state) {
+  const scores = new Map((state.members || []).map((m) => {
+    const all = tallyOf(m, 'all').avg ?? m.tier ?? 3;
+    return [m.id, { all, by: RANK_KEYS.map((key) => tallyOf(m, key).avg ?? all) }];
+  }));
+  return (teams) => {
+    const gap = (score) => {
+      const sums = teams.map((t) => t.reduce((sum, id) => sum + score(scores.get(id)), 0));
+      return Math.max(...sums) - Math.min(...sums);
+    };
+    return RANK_KEYS.reduce((total, key, i) => total + gap((s) => s.all) + gap((s) => s.by[i]), 0);
+  };
 }
 
 /** S players (tier 5) of each team in the latest match with teams before `match`: the groups of 2+ who played together. */

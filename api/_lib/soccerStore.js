@@ -767,6 +767,8 @@ function withLogTotals(match, members = []) {
 }
 
 module.exports = {
+  tallyOf,
+  RANK_KEYS,
   logScore,
   goalComments,
   logStats,

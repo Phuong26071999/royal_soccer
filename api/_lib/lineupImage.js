@@ -199,11 +199,12 @@ function randomTeams(state, match, rand = Math.random) {
   return best;
 }
 
-/** Same choice as goalkeeperOf in src/soccer/teamSplit.ts: a keeper (wherever they stand in the list) first, else the best voted GK of the starters; undefined when nobody is either. */
+/** Same choice as goalkeeperOf in src/soccer/teamSplit.ts: a keeper (wherever they stand in the list) first, else the best voted GK of the starters who is not an S player; undefined when nobody is either. */
 function goalkeeperFinder(state) {
   const keeper = new Set((state.members || []).filter((m) => m.keeper).map((m) => m.id));
   const gk = new Map((state.members || []).map((m) => [m.id, tallyOf(m, 'gk').avg ?? 0]));
-  const bestOf = (ids) => [...ids].sort((a, b) => gk.get(b) - gk.get(a))[0];
+  const star = new Set((state.members || []).filter((m) => m.tier === 5).map((m) => m.id));
+  const bestOf = (ids) => [...ids].sort((a, b) => (star.has(a) ? 1 : 0) - (star.has(b) ? 1 : 0) || gk.get(b) - gk.get(a))[0];
   return (team) => {
     const named = team.filter((id) => keeper.has(id));
     if (named.length) return bestOf(named);

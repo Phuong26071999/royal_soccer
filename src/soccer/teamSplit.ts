@@ -112,11 +112,11 @@ export function splitAvoiding(players: Member[], count: number, together: string
 
 const gkVote = (m: Member) => m.rank?.gk?.avg ?? 0;
 
-/** Who stands in goal: a member who likes it (keeper) first, else the best voted GK. Undefined when nobody is either, so the old slot order applies. */
+/** Who stands in goal: a member who likes it (keeper) first, else the best voted GK who is not an S player (S is wanted outfield). Undefined when nobody is either, so the old slot order applies. */
 export function goalkeeperOf(team: Member[]): Member | undefined {
-  const want = (m: Member) => (m.keeper ? 10 : 0) + gkVote(m);
+  const want = (m: Member) => (m.keeper ? 100 : 0) + (m.tier < S_TIER ? 10 : 0) + gkVote(m);
   const best = [...team].sort((a, b) => want(b) - want(a))[0];
-  return best && want(best) > 0 ? best : undefined;
+  return best && (best.keeper || gkVote(best) > 0) ? best : undefined;
 }
 
 /**

@@ -26,6 +26,11 @@ test('the best voted GK of each team goes in goal, unless someone likes keeping'
   expect(goalkeeperOf([m('a', 1), m('b', 4), m('c', 2)]).id).toBe('b');
   expect(goalkeeperOf([m('a', 1, true), m('b', 4)]).id).toBe('a');
   expect(goalkeeperOf([{ id: 'x', tier: 3 }])).toBe(undefined);
+  // an S player keeps goal only when there is nobody else (or they like keeping)
+  const star = { ...m('s', 5), tier: 5 };
+  expect(goalkeeperOf([star, m('b', 2)]).id).toBe('b');
+  expect(goalkeeperOf([star]).id).toBe('s');
+  expect(goalkeeperOf([{ ...star, keeper: true }, m('b', 2)]).id).toBe('s');
 
   const members = [1, 1, 1, 1, 5].map((gk, i) => ({ id: `p${i}`, name: `p${i}`, tier: 3, rankVotes: Object.fromEntries(['x', 'y', 'z'].map((v) => [v, { gk }])) }));
   const members10 = [...members, ...members.map((p) => ({ ...p, id: `q${p.id}`, name: `q${p.id}` }))];

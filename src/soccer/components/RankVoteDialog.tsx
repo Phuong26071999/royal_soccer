@@ -42,7 +42,7 @@ const RankVoteDialog = ({ members, me, loginOn, onVote, onLogin, onClose }: Prop
       <div className="sc-dialog sc-rank-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-rank-title">
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <h2 id="sc-rank-title"><i className="bx bx-medal" aria-hidden="true"></i> Vote hạng S A B C D</h2>
-        <p className="sc-muted">Chấm đủ {RANK_CRITERIA.length} tiêu chí cho một người thì mới ra hạng chính (trung bình các tiêu chí). Phiếu kín: chỉ hiện số phiếu, và hạng trung bình khi có từ 3 phiếu. Bấm lại hạng đã chọn để bỏ. Không làm đổi hạng admin chấm.</p>
+        <p className="sc-muted">Chấm đủ {RANK_CRITERIA.length} tiêu chí cho một người thì mới ra hạng chính (trung bình các tiêu chí). Phiếu kín: chỉ hiện số phiếu, và hạng trung bình khi có từ 3 phiếu. Bấm lại hạng đã chọn để bỏ. Từ 3 phiếu, hạng trung bình thành hạng trên thẻ.</p>
         {!me && (
           <p className="sc-login-hint">
             <i className="bx bx-lock-alt" aria-hidden="true"></i> {loginOn ? 'Đăng nhập mới vote được.' : 'Trang này chưa bật đăng nhập nên chưa vote được.'}{' '}

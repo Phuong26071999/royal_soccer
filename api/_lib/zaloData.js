@@ -246,7 +246,7 @@ function memberAnswer(state, query, now, senderName) {
     const tier = ({ 5: 'S · Xuất sắc', 4: 'A · Khá', 3: 'B · Trung bình', 2: 'C · Đang lên', 1: 'D · Mới chơi' })[member.tier];
     if (tier) lines.push(`🎖️ Hạng ${tier}`);
     if (heldTitle(member)) lines.push(`🏅 Danh hiệu: ${titleCase(heldTitle(member).text)}`);
-    if (topics.includes('tier')) lines.push('ℹ️ Hạng do admin đội chấm tay theo trình độ (S/A/B/C/D), không tự tính từ số bàn. Muốn đổi thì nhờ admin sửa trong hồ sơ thành viên.');
+    if (topics.includes('tier')) lines.push('ℹ️ Hạng (S/A/B/C/D) không tự tính từ số bàn: có từ 3 phiếu "Vote hạng" trên web thì lấy theo vote, chưa đủ thì do admin đội chấm.');
   }
   if (want('goals')) {
     const goalsOf = (m) => careerOf(state, m).goals;

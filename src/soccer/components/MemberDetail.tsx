@@ -273,7 +273,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
                 </label>
                 <div className="sc-field sc-field-tier">
                   <span>Tier</span>
-                  {fundUnlocked ? (
+                  {fundUnlocked && !member.rank?.all?.avg ? (
                     <div className="sc-segment compact" role="radiogroup" aria-label="Tier">
                       {[5, 4, 3, 2, 1].map((t) => (
                         <button key={t} type="button" role="radio" aria-checked={tier === t} title={TIERS[t].name}
@@ -281,7 +281,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
                       ))}
                     </div>
                   ) : (
-                    <div className="sc-tier-static" title="Cần mở khóa bằng PIN admin để đổi tier"><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><i className="bx bx-lock-alt" aria-hidden="true"></i></div>
+                    <div className="sc-tier-static" title={member.rank?.all?.avg ? 'Hạng đang theo vote của anh em' : 'Cần mở khóa bằng PIN admin để đổi tier'}><b className={`sc-tier big t${member.tier}`}>{TIERS[member.tier].label}</b><i className="bx bx-lock-alt" aria-hidden="true"></i></div>
                   )}
                 </div>
               </>

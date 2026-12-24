@@ -234,7 +234,7 @@ function parseMember(m, i) {
   if (!isObj(m)) fail(`members[${i}] is invalid`);
   const memberId = id(m.id, `members[${i}].id`);
   // Older saves may still carry a "role" field; it is no longer used and is dropped here.
-  return {
+  const member = {
     id: memberId,
     name: str(m.name, 60, `members[${i}].name`),
     zaloName: typeof m.zaloName === 'string' ? m.zaloName.trim().slice(0, 60) : '',
@@ -256,6 +256,16 @@ function parseMember(m, i) {
     titles: parseTitles(m.titles),
     ...rankVotesOf(m.rankVotes),
   };
+  // the team's vote decides the rank shown everywhere (card, team split, bot) once enough people have scored the member
+  const { avg } = tallyOf(member, 'all');
+  if (avg) member.tier = Math.round(avg);
+  return member;
+}
+
+/** Count of votes on one key ('all' = the overall rank), and their average from RANK_MIN_VOTES on. */
+function tallyOf(member, key) {
+  const tiers = Object.values(member.rankVotes || {}).map((given) => (key === 'all' ? overallOf(given) : given[key])).filter(Boolean);
+  return { n: tiers.length, ...(tiers.length >= RANK_MIN_VOTES ? { avg: tiers.reduce((a, b) => a + b, 0) / tiers.length } : {}) };
 }
 
 /** The criteria a member is scored on (the page lists the same keys, see utils RANK_CRITERIA); the overall rank comes out of them. */
@@ -295,12 +305,11 @@ function hideRankVotes(member, viewer = '') {
   const { rankVotes, ...rest } = member;
   const rank = {};
   for (const key of ['all', ...RANK_KEYS]) {
-    const of = (given) => (key === 'all' ? overallOf(given) : given[key]);
-    const tiers = Object.values(rankVotes || {}).map(of).filter(Boolean);
-    if (!tiers.length) continue;
+    const tally = tallyOf(member, key);
+    if (!tally.n) continue;
     const own = (rankVotes || {})[viewer];
-    const mine = own && of(own);
-    rank[key] = { n: tiers.length, ...(tiers.length >= RANK_MIN_VOTES ? { avg: tiers.reduce((a, b) => a + b, 0) / tiers.length } : {}), ...(mine ? { mine } : {}) };
+    const mine = own && (key === 'all' ? overallOf(own) : own[key]);
+    rank[key] = { ...tally, ...(mine ? { mine } : {}) };
   }
   return Object.keys(rank).length ? { ...rest, rank } : rest;
 }

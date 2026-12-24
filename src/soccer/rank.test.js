@@ -28,6 +28,12 @@ describe('rank votes', () => {
     expect(out.rank.all).toEqual({ n: 3, avg: 4 });
     expect(out.rankVotes).toBeUndefined();
   });
+  it('from 3 complete votes the average becomes the rank on the card; below that the admin rank stands', () => {
+    let m = all4(all4(member, 'a', [5, 5, 5, 5]), 'b', [5, 5, 5, 5]);
+    expect(m.tier).toBe(3);
+    m = all4(m, 'c', [4, 4, 4, 4]);
+    expect(m.tier).toBe(5); // 4.67
+  });
   it('a full save from the page keeps the stored votes and ignores sent ones', () => {
     const stored = vote(member, 'a', 5);
     const forged = { ...store.hideRankVotes(stored), rankVotes: { z: { iq: 1 } } };

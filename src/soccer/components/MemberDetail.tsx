@@ -5,7 +5,7 @@ import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, paidInMonth, depositWhen, TITLE_MIN_VOTES, votersOf, titleCase } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, paidInMonth, depositWhen, TITLE_MIN_VOTES, votersOf, titleCase, RANK_CRITERIA } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -44,7 +44,7 @@ const PRESET_TITLES = [
   'vua phá lưới', 'bậc thầy kiến tạo', 'máy chạy bất tận', 'sát thủ vòng cấm', 'hậu vệ thép', 'người hùng phút 90',
 ];
 
-type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'fund';
+type DetailTab = 'card' | 'photo' | 'stats' | 'titles' | 'rank' | 'fund';
 
 const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTitle, onAddDeposit, onRemove, onClose, me, loginOn, onLogin, onZaloLink, onLogoutMember }: Props) => {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -295,7 +295,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
           </div>
         </div>
         <div className="sc-dtabs" role="tablist" aria-label="Thông tin thành viên">
-          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['titles', 'Danh hiệu', 'bx-crown'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
+          {([['card', 'Thẻ', 'bx-id-card'], ...(isAdmin ? [['photo', 'Ảnh', 'bx-image']] : []), ['stats', 'Thành tích', 'bx-football'], ['titles', 'Danh hiệu', 'bx-crown'], ['rank', 'Ranking', 'bx-medal'], ['fund', 'Quỹ', 'bx-wallet']] as const).map(([key, label, icon]) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} onClick={() => { setTab(key as DetailTab); dialogRef.current?.querySelector('.sc-dialog-body')?.scrollTo({ top: 0 }); }}>
               <i className={`bx ${icon}`} aria-hidden="true"></i>{label}
             </button>
@@ -457,6 +457,29 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
           </div>
         </div>
           <MatchPerfList />
+        </div>
+
+        <div className="sc-dpane" hidden={tab !== 'rank'}>
+          {/* only counts and averages reach the page: who voted what stays on the server */}
+          <div className="sc-myrank">
+            <b className={member.rank?.all?.avg ? 'on' : ''}>{member.rank?.all?.avg ? TIERS[Math.round(member.rank.all.avg)].label : '?'}</b>
+            <p>
+              <strong>{member.rank?.all?.avg ? `Hạng anh em chấm: ${TIERS[Math.round(member.rank.all.avg)].name}` : 'Chưa đủ phiếu để ra hạng'}</strong>
+              <small>{member.rank?.all?.n || 0} người đã chấm đủ {RANK_CRITERIA.length} tiêu chí{member.rank?.all?.avg ? '' : ', cần ít nhất 3'}. Phiếu kín, không hiện ai vote gì.</small>
+            </p>
+          </div>
+          <ul className="sc-myrank-list">
+            {RANK_CRITERIA.map(([key, label]) => {
+              const score = member.rank?.[key];
+              return (
+                <li key={key}>
+                  <span>{label}<small>{score?.n || 0} phiếu</small></span>
+                  <i aria-hidden="true"><i style={{ width: `${((score?.avg || 0) / 5) * 100}%` }}></i></i>
+                  <b>{score?.avg ? TIERS[Math.round(score.avg)].label : '–'}</b>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
         <div className="sc-dpane" hidden={tab !== 'titles'}>

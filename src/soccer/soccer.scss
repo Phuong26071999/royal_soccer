@@ -2033,3 +2033,13 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
     &:disabled { opacity: .45; cursor: default; }
     &.on:disabled { opacity: 1; } } }
 @media (max-width: 520px) { .sc-rank-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-rank-list li > .sc-rank-buttons, .sc-rank-criteria .sc-rank-buttons { grid-column: 1 / -1; width: 100%; button { flex: 1; } } .sc-rank-self { grid-column: 1 / -1; } }
+
+/* profile tab "Ranking": the team's vote on one member */
+.sc-myrank { display: flex; align-items: center; gap: 1.4rem;
+  > b { flex-shrink: 0; width: 6.4rem; height: 6.4rem; display: grid; place-items: center; border-radius: $r-sm; border: 1px dashed $line; color: $soft; font-family: $display; font-weight: 800; font-size: 3.6rem; &.on { border: 1px solid $accent; background: $accent; color: #0b160f; } }
+  p { display: flex; flex-direction: column; gap: .2rem; small { color: $soft; } } }
+.sc-myrank-list { list-style: none; display: grid; gap: .6rem; margin-top: 1.4rem;
+  li { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 1.2rem; padding: .8rem 1.2rem; border-radius: $r-sm; background: $surface-2; }
+  span { display: flex; flex-direction: column; font-weight: 700; small { color: $soft; font-size: 1.1rem; font-weight: 400; } }
+  > li > i { height: .8rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .55); overflow: hidden; i { display: block; height: 100%; background: $accent; } }
+  b { text-align: center; font-family: $display; font-weight: 800; font-size: 2rem; } }

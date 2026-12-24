@@ -43,8 +43,9 @@ export const THEMES: ThemeOption[] = [
 ];
 
 /** Background music per theme (files under public/). A theme that is not listed here plays nothing:
- *  to give another theme a song, drop the mp3 in public/seasonal/ and add its id here. */
+ *  to give another theme a song, drop the audio file in public/seasonal/ and add its id here. */
 export const THEME_MUSIC: Partial<Record<ThemeId, { src: string; title: string }>> = {
+  gold: { src: 'seasonal/gold/the-end-of-the-world.m4a', title: 'Sienna Spiro — The End Of The World' },
   christmas: { src: 'seasonal/christmas/mistletoe.mp3', title: 'Justin Bieber — Mistletoe' },
 };
 

@@ -299,7 +299,7 @@ const RANK_MIN_VOTES = 3;
 /** One voter's overall rank: the rounded average of the criteria, only once all of them are scored. */
 function overallOf(given) {
   if (!FIELD_KEYS.every((key) => given[key])) return undefined;
-  return Math.round(FIELD_KEYS.reduce((sum, key) => sum + given[key], 0) / FIELD_KEYS.length);
+  return FIELD_KEYS.reduce((sum, key) => sum + given[key], 0) / FIELD_KEYS.length;   // unrounded: rounding each voter first can drop a whole rank
 }
 
 /** What leaves the server: who voted what stays here; the page gets, per criterion, the count, the average and the viewer's own vote. */
@@ -310,7 +310,7 @@ function hideRankVotes(member, viewer = '') {
     const tally = tallyOf(member, key);
     if (!tally.n) continue;
     const own = (rankVotes || {})[viewer];
-    const mine = own && (key === 'all' ? overallOf(own) : own[key]);
+    const mine = own && (key === 'all' ? Math.round(overallOf(own) || 0) : own[key]);
     rank[key] = { ...tally, ...(mine ? { mine } : {}) };
   }
   return Object.keys(rank).length ? { ...rest, rank } : rest;

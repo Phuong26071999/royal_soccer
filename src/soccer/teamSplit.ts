@@ -110,6 +110,15 @@ export function splitAvoiding(players: Member[], count: number, together: string
   return top[Math.floor(rng() * top.length)].teams;
 }
 
+const gkVote = (m: Member) => m.rank?.gk?.avg ?? 0;
+
+/** Who stands in goal: a member who likes it (keeper) first, else the best voted GK. Undefined when nobody is either, so the old slot order applies. */
+export function goalkeeperOf(team: Member[]): Member | undefined {
+  const want = (m: Member) => (m.keeper ? 10 : 0) + gkVote(m);
+  const best = [...team].sort((a, b) => want(b) - want(a))[0];
+  return best && want(best) > 0 ? best : undefined;
+}
+
 /**
  * How uneven teams are on the team's vote: the gap of every criterion, plus the gap of the overall score weighted like all of them together.
  * A criterion without enough votes counts as the member's overall score, and that one without votes as the tier.
@@ -120,7 +129,9 @@ export function criteriaGap(teams: Member[][]): number {
     return Math.max(...sums) - Math.min(...sums);
   };
   const overall = (m: Member) => m.rank?.all?.avg ?? m.tier;
-  return RANK_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)), 0);
+  const inGoal = teams.map((t) => { const k = goalkeeperOf(t); return k ? gkVote(k) : 0; });
+  return RANK_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)),
+    RANK_CRITERIA.length * (Math.max(...inGoal) - Math.min(...inGoal)));   // the two in goal count as much as a whole tier of players
 }
 
 /** "S×1 A×2 B×5" style summary, strongest first. */

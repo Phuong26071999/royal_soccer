@@ -193,9 +193,19 @@ function randomTeams(state, match, rand = Math.random) {
   }).sort((a, b) => a.broken - b.broken || a.gap - b.gap);
   const top = tried.filter((c, i) => c.broken === tried[0].broken && c.gap <= tried[0].gap + SLACK && tried.findIndex((o) => o.key === c.key) === i).slice(0, 10);
   const best = top[Math.floor(rand() * top.length)].teams;
-  // the keeper stands in goal: the 5th starter (GK_INDEX)
-  best.forEach((t) => { const k = t.findIndex((id) => keeper.has(id)); if (k >= 0 && t.length > GK_INDEX) [t[k], t[GK_INDEX]] = [t[GK_INDEX], t[k]]; });
+  // in goal (the 5th starter, GK_INDEX): the team's keeper, else its best voted GK among the starters
+  const inGoal = goalkeeperFinder(state);
+  best.forEach((t) => { const k = t.indexOf(inGoal(t)); if (k >= 0 && t.length > GK_INDEX) [t[k], t[GK_INDEX]] = [t[GK_INDEX], t[k]]; });
   return best;
+}
+
+/** Same choice as goalkeeperOf in src/soccer/teamSplit.ts: keeper first, else the best voted GK of the starters; undefined when nobody is either. */
+function goalkeeperFinder(state) {
+  const want = new Map((state.members || []).map((m) => [m.id, (m.keeper ? 10 : 0) + (tallyOf(m, 'gk').avg ?? 0)]));
+  return (team) => {
+    const best = team.slice(0, TEAM_SIZE).sort((a, b) => want.get(b) - want.get(a))[0];
+    return want.get(best) > 0 ? best : undefined;
+  };
 }
 
 /** Same measure as criteriaGap in src/soccer/teamSplit.ts: per-criterion gaps plus the overall gap weighted like all of them. */
@@ -209,7 +219,10 @@ function criteriaGapOf(state) {
       const sums = teams.map((t) => t.reduce((sum, id) => sum + score(scores.get(id)), 0));
       return Math.max(...sums) - Math.min(...sums);
     };
-    return RANK_KEYS.reduce((total, key, i) => total + gap((s) => s.all) + gap((s) => s.by[i]), 0);
+    const keeperOf = goalkeeperFinder(state);
+    const vote = new Map((state.members || []).map((m) => [m.id, tallyOf(m, 'gk').avg ?? 0]));
+    const inGoal = teams.map((t) => vote.get(keeperOf(t)) ?? 0);
+    return RANK_KEYS.reduce((total, key, i) => total + gap((s) => s.all) + gap((s) => s.by[i]), RANK_KEYS.length * (Math.max(...inGoal) - Math.min(...inGoal)));
   };
 }
 

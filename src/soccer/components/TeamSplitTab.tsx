@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Member, PosterStyle, SoccerState } from '../types';
-import { shuffle, splitAvoiding, lastSTeams, tierCounts } from '../teamSplit';
+import { shuffle, splitAvoiding, lastSTeams, tierCounts, goalkeeperOf } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
 import { POSTER_BGS } from '../posterBg';
 import Avatar from './Avatar';
@@ -296,8 +296,8 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     s2.forEach((m) => { final[m.id] = 'sub2'; });
     setShuffling(true);
     setSelected(null);
-    // each team's keeper stands in goal
-    setSlots(Object.fromEntries([...t1, ...t2].filter((m) => m.keeper).map((m) => [m.id, GK_SLOT])));
+    // in goal: the team's keeper, else its best voted GK
+    setSlots(Object.fromEntries([t1, t2].map(goalkeeperOf).filter((m): m is Member => !!m).map((m) => [m.id, GK_SLOT])));
     const tick = window.setInterval(() => {
       const preview = { ...base };
       shuffle(playing).forEach((m, i) => { preview[m.id] = i < TEAM_SIZE ? 'team1' : i < TEAM_SIZE * 2 ? 'team2' : i % 2 ? 'sub1' : 'sub2'; });

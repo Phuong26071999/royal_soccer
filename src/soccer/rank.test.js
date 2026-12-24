@@ -41,3 +41,10 @@ describe('rank votes', () => {
     expect(store.removeVotesBy({ members: [stored] }, 'a').state.members[0].rankVotes).toEqual({});
   });
 });
+
+it('a stored tier that no longer matches the votes is corrected on load', () => {
+  const { votedTier } = require('../../api/_lib/soccerStore');
+  const five = { stamina: 5, iq: 5, shoot: 5, pass: 5, defend: 5, build: 5, skill: 5, gk: 1 };
+  expect(votedTier({ id: 'm', tier: 2, rankVotes: { a: five, b: five, c: five } }).tier).toBe(5);
+  expect(votedTier({ id: 'm', tier: 2, rankVotes: { a: five, b: five } }).tier).toBe(2);
+});

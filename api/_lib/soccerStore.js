@@ -516,6 +516,12 @@ function getBackend(env = process.env) {
   return null;
 }
 
+/** The tier follows the vote as it is now, not as it was at the member's last save (the criteria of the overall rank can change). */
+function votedTier(member) {
+  const { avg } = tallyOf(member, 'all');
+  return avg ? { ...member, tier: Math.round(avg) } : member;
+}
+
 async function loadState(env = process.env) {
   const backend = getBackend(env);
   let raw = null;
@@ -523,7 +529,7 @@ async function loadState(env = process.env) {
   if (backend && backend.type === 'file' && fs.existsSync(LOCAL_FILE)) raw = fs.readFileSync(LOCAL_FILE, 'utf8');
   const state = migrate(raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(seed)));
   // Older saves: drop the removed "role" field and default the shirt number.
-  state.members = (state.members || []).map(({ role, ...m }) => ({ ...m, number: m.number ?? null, ...(Array.isArray(m.titles) ? { titles: renameTitles(m.titles) } : {}) }));
+  state.members = (state.members || []).map(({ role, ...m }) => votedTier({ ...m, number: m.number ?? null, ...(Array.isArray(m.titles) ? { titles: renameTitles(m.titles) } : {}) }));
   if (!Array.isArray(state.venues)) state.venues = [];
   if (!Array.isArray(state.videos)) state.videos = [];
   // the score always follows the goal log
@@ -772,6 +778,7 @@ module.exports = {
   tallyOf,
   RANK_KEYS,
   FIELD_KEYS,
+  votedTier,
   logScore,
   goalComments,
   logStats,

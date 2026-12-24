@@ -6,10 +6,26 @@
  */
 
 const { LOGO, esc } = require('./lineupImage');
+const { tallyOf } = require('./soccerStore');
 
 const W = 1080;
 const H = 1420;
 const TIER = { 5: ['S', 'XUẤT SẮC', '#ffd84a'], 4: ['A', 'KHÁ', '#7be0a3'], 3: ['B', 'TRUNG BÌNH', '#e8ede9'], 2: ['C', 'ĐANG LÊN', '#d9a066'], 1: ['D', 'MỚI CHƠI', '#9aa6a0'] };
+
+// same order and short names as the list under the web card (utils RANK_CRITERIA)
+const CRITERIA = [['stamina', 'Thể lực'], ['iq', 'Tư duy'], ['shoot', 'Sút'], ['pass', 'Chuyền'], ['defend', 'Thủ'], ['build', 'Tổ chức'], ['skill', 'Skill'], ['gk', 'GK']];
+
+/** The voted rank per criterion in two columns under the shield ('–' below 3 votes); '' when nothing has enough votes. */
+function rankGrid(member, top) {
+  const avgs = CRITERIA.map(([key]) => tallyOf(member, key).avg);
+  if (!avgs.some(Boolean)) return '';
+  return CRITERIA.map(([, label], i) => {
+    const [letter, , color] = avgs[i] ? TIER[Math.round(avgs[i])] : ['–', '', '#9aa6a0'];
+    const x = 40 + (i % 2) * 446;
+    const y = top + Math.floor(i / 2) * 98;
+    return `<rect x="${x}" y="${y}" width="434" height="86" rx="18" fill="#000" fill-opacity=".62"/><text x="${x + 30}" y="${y + 59}" font-size="46" fill="#e8ede9">${esc(label)}</text><text x="${x + 404}" y="${y + 64}" text-anchor="end" font-size="62" fill="${color}">${letter}</text>`;
+  }).join('');
+}
 
 const initials = (name) => String(name || '?').trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase();
 
@@ -34,7 +50,8 @@ function buildMemberSvg({ member, goals = 0, assists = 0, played = 0, avatar = '
   const stat = (x, value, caption) => `<text x="${x}" y="1085" text-anchor="middle" font-size="96" fill="#fff">${value}<tspan font-size="34" fill="${GOLD}" dx="10" letter-spacing="2">${caption}</tspan></text>`;
   const watermark = Array.from({ length: 12 }, (_, r) => `<text x="${-200 + (r % 2) * 110}" y="${r * 130}" font-size="130" letter-spacing="8">${esc(`${mark} `.repeat(6))}</text>`).join('');
   const W2 = 960;
-  const H2 = 1320;
+  const grid = rankGrid(member, 1310);
+  const H2 = grid ? 1730 : 1320;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" font-family="Barlow Condensed, Arial, sans-serif" font-weight="700">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123524"/><stop offset="1" stop-color="#07130d"/></linearGradient>
@@ -64,6 +81,7 @@ function buildMemberSvg({ member, goals = 0, assists = 0, played = 0, avatar = '
       ${stat(190, goals, 'BÀN')}${stat(450, assists, 'KIẾN TẠO')}${stat(700, played, 'TRẬN')}
     </g>
   </g>
+  ${grid}
 </svg>`;
 }
 

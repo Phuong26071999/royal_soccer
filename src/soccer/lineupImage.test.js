@@ -138,6 +138,12 @@ describe('member card with the profile answer', () => {
   it('draws name, tier, title and the three numbers like the web card', () => {
     const svg = buildMemberSvg({ member: { id: 'h', name: 'Hùng & Co', number: 7, tier: 4 }, goals: 12, assists: 3, mvps: 1, played: 9 });
     ['HÙNG &amp; CO', '>A<', 'BÀN', 'KIẾN TẠO', 'TRẬN', '>12<'].forEach((t) => expect(svg).toContain(t));
+    expect(svg).not.toContain('Thể lực');
+  });
+  it('lists the voted criteria under the card once one has 3 votes', () => {
+    const rankVotes = Object.fromEntries(['a', 'b', 'c'].map((v) => [v, { shoot: 5 }]));
+    const svg = buildMemberSvg({ member: { id: 'h', name: 'Hùng', tier: 3, rankVotes } });
+    ['Thể lực', 'Sút', '>S<', '>–<', 'height="1730"'].forEach((t) => expect(svg).toContain(t));
   });
 });
 

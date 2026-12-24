@@ -28,6 +28,8 @@ const { currentMember } = require('./_lib/auth');
 
 const MAX_BODY_BYTES = 16 * 1024;
 const WRITE_LIMIT = { limit: 120, windowSeconds: 10 * 60 };
+// scoring the whole team is 4 taps a member, and teammates often share one wifi address; these need a login anyway
+const RANK_LIMIT = { limit: 1000, windowSeconds: 10 * 60 };
 
 const MESSAGES = {
   method_not_allowed: 'Method not allowed.',
@@ -59,7 +61,9 @@ async function handler(req, res) {
     const memberId = body && typeof body.id === 'string' ? body.id : '';
     if (!/^[a-z0-9-]{1,40}$/.test(memberId) || !(body.vote && typeof body.vote === 'object') && !(body.rankVote !== undefined) && (!body.patch || typeof body.patch !== 'object' || Array.isArray(body.patch))) throw new RequestError(400, 'invalid_request');
 
-    const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);
+    const writes = body.rankVote !== undefined
+      ? await hitLimit('soccer-rank', getClientIp(req), RANK_LIMIT)
+      : await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);
     if (!writes.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: writes.retryAfter });
 
     const current = await loadState();

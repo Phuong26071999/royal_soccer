@@ -122,6 +122,8 @@ export function goalkeeperOf(team: Member[]): Member | undefined {
 /**
  * How uneven teams are on the team's vote: the gap of every criterion, plus the gap of the overall score weighted like all of them together.
  * A criterion without enough votes counts as the member's overall score, and that one without votes as the tier.
+ * Equal sums are not enough (two runners and two walkers is not four joggers), so stamina and the overall score are also
+ * compared player by player: best against best, second against second, and so on.
  */
 export function criteriaGap(teams: Member[][]): number {
   const gap = (score: (m: Member) => number) => {
@@ -129,9 +131,31 @@ export function criteriaGap(teams: Member[][]): number {
     return Math.max(...sums) - Math.min(...sums);
   };
   const overall = (m: Member) => m.rank?.all?.avg ?? m.tier;
+  const pairs = (score: (m: Member) => number) => {
+    const ranked = teams.map((t) => t.map(score).sort((a, b) => b - a));
+    return ranked[0].slice(0, Math.min(...ranked.map((r) => r.length))).reduce((total, _, i) => {
+      const at = ranked.map((r) => r[i]);
+      return total + Math.max(...at) - Math.min(...at);
+    }, 0);
+  };
+  const matched = pairs(overall) + pairs((m) => m.rank?.stamina?.avg ?? overall(m));
   const inGoal = teams.map((t) => { const k = goalkeeperOf(t); return k ? gkVote(k) : 0; });
   return FIELD_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)),
-    FIELD_CRITERIA.length * (Math.max(...inGoal) - Math.min(...inGoal)));   // the two in goal count as much as a whole tier of players
+    FIELD_CRITERIA.length * (matched + Math.max(...inGoal) - Math.min(...inGoal)));   // matched players and the two in goal weigh like a whole set of criteria
+}
+
+/** The subs halved (sizes differ by at most one) so both whole squads stay as even as criteriaGap can make them: best of 200 shuffles. */
+export function splitSubs(team1: Member[], team2: Member[], subs: Member[], rng: () => number = Math.random): [Member[], Member[]] {
+  let best: [Member[], Member[]] = [[], []];
+  let gap = Infinity;
+  for (let i = 0; i < 200; i++) {
+    const mixed = shuffle(subs, rng);
+    const half = Math.ceil(mixed.length / 2);
+    const cut: [Member[], Member[]] = i % 2 ? [mixed.slice(half), mixed.slice(0, half)] : [mixed.slice(0, half), mixed.slice(half)];
+    const g = criteriaGap([[...team1, ...cut[0]], [...team2, ...cut[1]]]);
+    if (g < gap) { gap = g; best = cut; }
+  }
+  return best;
 }
 
 /** "S×1 A×2 B×5" style summary, strongest first. */

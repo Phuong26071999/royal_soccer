@@ -48,3 +48,11 @@ it('a stored tier that no longer matches the votes is corrected on load', () => 
   expect(votedTier({ id: 'm', tier: 2, rankVotes: { a: five, b: five, c: five } }).tier).toBe(5);
   expect(votedTier({ id: 'm', tier: 2, rankVotes: { a: five, b: five } }).tier).toBe(2);
 });
+
+it('rounds the overall rank once, not voter by voter', () => {
+  const { votedTier } = require('../../api/_lib/soccerStore');
+  // every voter averages 24/7 = 3.43 (would round to B each), two others 26/7 = 3.71: together 3.57 = A
+  const low = { stamina: 4, iq: 4, shoot: 4, pass: 3, defend: 3, build: 3, skill: 3 };
+  const high = { stamina: 4, iq: 4, shoot: 4, pass: 4, defend: 4, build: 3, skill: 3 };
+  expect(votedTier({ tier: 3, rankVotes: { a: low, b: low, c: high, d: high } }).tier).toBe(4);
+});

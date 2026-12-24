@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Member, PosterStyle, SoccerState } from '../types';
-import { shuffle, splitAvoiding, lastSTeams, tierCounts, goalkeeperOf } from '../teamSplit';
+import { shuffle, splitAvoiding, lastSTeams, tierCounts, goalkeeperOf, splitSubs } from '../teamSplit';
 import { TIERS, formatMatchDate, shortName, teamPower } from '../utils';
 import { POSTER_BGS } from '../posterBg';
 import Avatar from './Avatar';
@@ -280,13 +280,8 @@ const TeamSplitTab = ({ state, isAdmin, onSaveToMatch, onSaveHistory, focusMatch
     // S players who were teammates in the latest match are kept apart
     const target = state.matches.find((m) => m.id === matchId);
     const [t1, t2] = splitAvoiding(order.slice(0, TEAM_SIZE * 2), 2, lastSTeams(state.members, state.matches, target?.date, matchId));
-    // subs: strongest first, each goes to the team with fewer subs, then the lower total power (starters + subs)
-    const s1: Member[] = [];
-    const s2: Member[] = [];
-    [...order.slice(TEAM_SIZE * 2)].sort((a, b) => b.tier - a.tier).forEach((m) => {
-      const to1 = s1.length !== s2.length ? s1.length < s2.length : teamPower([...t1, ...s1]) <= teamPower([...t2, ...s2]);
-      (to1 ? s1 : s2).push(m);
-    });
+    // subs: halved so the whole squads (starters + subs) stay matched, runners included
+    const [s1, s2] = splitSubs(t1, t2, order.slice(TEAM_SIZE * 2));
     const base: Record<string, Zone> = {};
     state.members.forEach((m) => { base[m.id] = zoneOf(m.id) === 'absent' ? 'absent' : 'bench'; });
     const final = { ...base };

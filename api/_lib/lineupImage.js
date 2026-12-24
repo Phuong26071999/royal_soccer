@@ -199,11 +199,12 @@ function randomTeams(state, match, rand = Math.random) {
   return best;
 }
 
-/** Same choice as goalkeeperOf in src/soccer/teamSplit.ts: a keeper (wherever they stand in the list) first, else the best voted GK of the starters; undefined when nobody is either. */
+/** Same choice as goalkeeperOf in src/soccer/teamSplit.ts: a keeper (wherever they stand in the list) first, else the best voted GK of the starters who is not an S player; undefined when nobody is either. */
 function goalkeeperFinder(state) {
   const keeper = new Set((state.members || []).filter((m) => m.keeper).map((m) => m.id));
   const gk = new Map((state.members || []).map((m) => [m.id, tallyOf(m, 'gk').avg ?? 0]));
-  const bestOf = (ids) => [...ids].sort((a, b) => gk.get(b) - gk.get(a))[0];
+  const star = new Set((state.members || []).filter((m) => m.tier === 5).map((m) => m.id));
+  const bestOf = (ids) => [...ids].sort((a, b) => (star.has(a) ? 1 : 0) - (star.has(b) ? 1 : 0) || gk.get(b) - gk.get(a))[0];
   return (team) => {
     const named = team.filter((id) => keeper.has(id));
     if (named.length) return bestOf(named);
@@ -212,7 +213,7 @@ function goalkeeperFinder(state) {
   };
 }
 
-/** Same measure as criteriaGap in src/soccer/teamSplit.ts: per-criterion gaps plus the overall gap weighted like all of them. */
+/** Same measure as criteriaGap in src/soccer/teamSplit.ts: per-criterion gaps, the overall gap, player-by-player gaps in stamina and overall, and the two in goal. */
 function criteriaGapOf(state) {
   const scores = new Map((state.members || []).map((m) => {
     const all = tallyOf(m, 'all').avg ?? m.tier ?? 3;
@@ -223,10 +224,18 @@ function criteriaGapOf(state) {
       const sums = teams.map((t) => t.reduce((sum, id) => sum + score(scores.get(id)), 0));
       return Math.max(...sums) - Math.min(...sums);
     };
+    const pairs = (score) => {
+      const ranked = teams.map((t) => t.map((id) => score(scores.get(id))).sort((a, b) => b - a));
+      return ranked[0].slice(0, Math.min(...ranked.map((r) => r.length))).reduce((total, _, i) => {
+        const at = ranked.map((r) => r[i]);
+        return total + Math.max(...at) - Math.min(...at);
+      }, 0);
+    };
+    const matched = pairs((s) => s.all) + pairs((s) => s.by[FIELD_KEYS.indexOf('stamina')]);
     const keeperOf = goalkeeperFinder(state);
     const vote = new Map((state.members || []).map((m) => [m.id, tallyOf(m, 'gk').avg ?? 0]));
     const inGoal = teams.map((t) => vote.get(keeperOf(t)) ?? 0);
-    return FIELD_KEYS.reduce((total, key, i) => total + gap((s) => s.all) + gap((s) => s.by[i]), FIELD_KEYS.length * (Math.max(...inGoal) - Math.min(...inGoal)));
+    return FIELD_KEYS.reduce((total, key, i) => total + gap((s) => s.all) + gap((s) => s.by[i]), FIELD_KEYS.length * (matched + Math.max(...inGoal) - Math.min(...inGoal)));
   };
 }
 

@@ -5,7 +5,7 @@ import { lookOf } from '../character';
 import CharacterStudioPanel from './CharacterStudioPanel';
 import CharacterViewer from './CharacterViewer';
 import { crestSrcFor } from '../character3dClient';
-import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, paidInMonth, depositWhen, TITLE_MIN_VOTES, votersOf, titleCase, RANK_CRITERIA } from '../utils';
+import { TIERS, formatMoney, monthKey, monthLabel, resizePhoto, resizeLogo, normalizeGiphyUrl, matchStatOf, matchTotals, memberLedger, paidInMonth, depositWhen, TITLE_MIN_VOTES, votersOf, titleCase, RANK_CRITERIA, FIELD_CRITERIA } from '../utils';
 import Avatar, { ClubBackdrop } from './Avatar';
 import { CLUBS, CUSTOM_CLUB, DEFAULT_CARD_COLOR, clubColorOf, crestOf } from '../clubs';
 import GifSearch from './GifSearch';
@@ -475,7 +475,7 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
             <b className={member.rank?.all?.avg ? 'on' : ''}>{member.rank?.all?.avg ? TIERS[Math.round(member.rank.all.avg)].label : '?'}</b>
             <p>
               <strong>{member.rank?.all?.avg ? `Hạng anh em chấm: ${TIERS[Math.round(member.rank.all.avg)].name}` : 'Chưa đủ phiếu để ra hạng'}</strong>
-              <small>{member.rank?.all?.n || 0} người đã chấm đủ {RANK_CRITERIA.length} tiêu chí{member.rank?.all?.avg ? '' : ', cần ít nhất 3'}. Phiếu kín, không hiện ai vote gì.</small>
+              <small>{member.rank?.all?.n || 0} người đã chấm đủ {FIELD_CRITERIA.length} tiêu chí{member.rank?.all?.avg ? '' : ', cần ít nhất 3'}. Phiếu kín, không hiện ai vote gì.</small>
             </p>
           </div>
           <ul className="sc-myrank-list">

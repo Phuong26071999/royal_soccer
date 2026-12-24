@@ -270,6 +270,8 @@ function tallyOf(member, key) {
 
 /** The criteria a member is scored on (the page lists the same keys, see utils RANK_CRITERIA); the overall rank comes out of them. */
 const RANK_KEYS = ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'skill', 'gk'];
+// goalkeeping is voted too but only places and balances the keepers in a team split: it is not part of the overall rank
+const FIELD_KEYS = RANK_KEYS.filter((key) => key !== 'gk');
 const isRank = (t) => Number.isInteger(t) && t >= 1 && t <= 5;
 
 /** Peer rank votes {voter: {key: 1..5 = D..S}}; written only through applyRankVote. */
@@ -296,8 +298,8 @@ const RANK_MIN_VOTES = 3;
 
 /** One voter's overall rank: the rounded average of the criteria, only once all of them are scored. */
 function overallOf(given) {
-  if (!RANK_KEYS.every((key) => given[key])) return undefined;
-  return Math.round(RANK_KEYS.reduce((sum, key) => sum + given[key], 0) / RANK_KEYS.length);
+  if (!FIELD_KEYS.every((key) => given[key])) return undefined;
+  return Math.round(FIELD_KEYS.reduce((sum, key) => sum + given[key], 0) / FIELD_KEYS.length);
 }
 
 /** What leaves the server: who voted what stays here; the page gets, per criterion, the count, the average and the viewer's own vote. */
@@ -769,6 +771,7 @@ function withLogTotals(match, members = []) {
 module.exports = {
   tallyOf,
   RANK_KEYS,
+  FIELD_KEYS,
   logScore,
   goalComments,
   logStats,

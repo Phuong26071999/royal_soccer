@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Me, Member } from '../types';
-import { RANK_CRITERIA, TIERS } from '../utils';
+import { RANK_CRITERIA, FIELD_CRITERIA, TIERS } from '../utils';
 import Avatar from './Avatar';
 
 interface Props {
@@ -42,7 +42,7 @@ const RankVoteDialog = ({ members, me, loginOn, onVote, onLogin, onClose }: Prop
       <div className="sc-dialog sc-rank-dialog" role="dialog" aria-modal="true" aria-labelledby="sc-rank-title">
         <button type="button" className="sc-close" onClick={onClose} aria-label="Đóng"><i className="bx bx-x"></i></button>
         <h2 id="sc-rank-title"><i className="bx bx-medal" aria-hidden="true"></i> Vote hạng S A B C D</h2>
-        <p className="sc-muted">Chấm đủ {RANK_CRITERIA.length} tiêu chí cho một người thì mới ra hạng chính (trung bình các tiêu chí). Phiếu kín: chỉ hiện số phiếu, và hạng trung bình khi có từ 3 phiếu. Bấm lại hạng đã chọn để bỏ. Từ 3 phiếu, hạng trung bình thành hạng trên thẻ.</p>
+        <p className="sc-muted">Chấm đủ {FIELD_CRITERIA.length} tiêu chí cho một người thì mới ra hạng chính (trung bình các tiêu chí). Khả năng GK không tính vào hạng, chỉ dùng để xếp thủ môn khi chia đội. Phiếu kín: chỉ hiện số phiếu, và hạng trung bình khi có từ 3 phiếu. Bấm lại hạng đã chọn để bỏ. Từ 3 phiếu, hạng trung bình thành hạng trên thẻ.</p>
         {!me && (
           <p className="sc-login-hint">
             <i className="bx bx-lock-alt" aria-hidden="true"></i> {loginOn ? 'Đăng nhập mới vote được.' : 'Trang này chưa bật đăng nhập nên chưa vote được.'}{' '}
@@ -55,7 +55,7 @@ const RankVoteDialog = ({ members, me, loginOn, onVote, onLogin, onClose }: Prop
             const self = Boolean(me) && m.id === me!.id;
             const open = openId === m.id;
             const count = m.rank?.all?.n || 0;
-            const scored = RANK_CRITERIA.filter(([key]) => m.rank?.[key]?.mine).length;
+            const scored = FIELD_CRITERIA.filter(([key]) => m.rank?.[key]?.mine).length;
             const mine = m.rank?.all?.mine;
             const extra = RANK_CRITERIA.filter(([key]) => average(m, key)).map(([key, label]) => `${label} ${average(m, key)}`);
             return (
@@ -66,7 +66,7 @@ const RankVoteDialog = ({ members, me, loginOn, onVote, onLogin, onClose }: Prop
                   <small>{average(m, 'all') ? `Anh em: ${average(m, 'all')} · ${count} phiếu` : `${count} phiếu`}{extra.length ? ` · ${extra.join(' · ')}` : ''}</small>
                 </span>
                 {self ? <span className="sc-rank-self">Bạn</span> : (
-                  <b className={`sc-rank-result${mine ? ' on' : ''}`} title={mine ? 'Hạng bạn chấm' : 'Chấm đủ tiêu chí để ra hạng'}>{mine ? TIERS[mine].label : `${scored}/${RANK_CRITERIA.length}`}</b>
+                  <b className={`sc-rank-result${mine ? ' on' : ''}`} title={mine ? 'Hạng bạn chấm' : 'Chấm đủ tiêu chí để ra hạng'}>{mine ? TIERS[mine].label : `${scored}/${FIELD_CRITERIA.length}`}</b>
                 )}
                 <button type="button" className="sc-rank-more" aria-expanded={open} onClick={() => setOpenId(open ? '' : m.id)}>
                   <i className={`bx bx-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></i>{self ? 'Tiêu chí' : 'Chấm điểm'}

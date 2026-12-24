@@ -10,6 +10,8 @@ export const TIERS: Record<number, { label: string; name: string }> = {
 
 /** Add-on criteria for the rank vote, beside the overall rank. A new one also goes into RANK_KEYS (api/_lib/soccerStore.js). */
 export const RANK_CRITERIA = [['stamina', 'Thể lực', 'Thể lực'], ['iq', 'Tư duy', 'Tư duy'], ['shoot', 'Sút', 'Sút'], ['pass', 'Chuyền', 'Chuyền'], ['defend', 'Phòng thủ', 'Thủ'], ['build', 'Tổ chức lối chơi', 'Tổ chức'], ['skill', 'Skill', 'Skill'], ['gk', 'Khả năng GK', 'GK']] as const; // key, name, short name on the member list
+/** The criteria of the overall rank: GK is voted only to place and balance the keepers in a team split. */
+export const FIELD_CRITERIA = RANK_CRITERIA.filter(([key]) => key !== 'gk');
 
 const AVATAR_COLORS = ['#0ef', '#ffc533', '#ff6b6b', '#2ed3a0', '#4aa8ff', '#ff8a3d', '#ff7eb6', '#b6e93b'];
 

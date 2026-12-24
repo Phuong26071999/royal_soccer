@@ -4,7 +4,7 @@ const member = { id: 'kane', name: 'Kane', number: 9, tier: 3, goals: 0, avatar:
 const vote = (m, voter, tier, key = 'iq') => store.applyRankVote(m, { voter, tier, key });
 
 describe('rank votes', () => {
-  const all4 = (m, voter, tiers) => ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'skill', 'gk'].reduce((acc, key, i) => vote(acc, voter, tiers[i] || tiers[0], key), m);
+  const all4 = (m, voter, tiers) => ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'skill'].reduce((acc, key, i) => vote(acc, voter, tiers[i] || tiers[0], key), m);
   it('one score per criterion, changeable, 0 takes it back, never for yourself, the official tier stays', () => {
     let m = vote(vote(member, 'a', 5), 'a', 4);
     expect(m.rankVotes).toEqual({ a: { iq: 4 } });
@@ -15,9 +15,9 @@ describe('rank votes', () => {
     expect(() => vote(member, 'a', 5, 'all')).toThrow(); // the overall rank is never voted by hand
   });
   it('the overall rank only comes out once every criterion is scored', () => {
-    let m = ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'skill'].reduce((acc, key) => vote(acc, 'a', 4, key), member);
+    let m = ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'gk'].reduce((acc, key) => vote(acc, 'a', 4, key), member);
     expect(store.hideRankVotes(m, 'a').rank.all).toBeUndefined();
-    m = vote(m, 'a', 5, 'gk');
+    m = vote(m, 'a', 5, 'skill');
     expect(store.hideRankVotes(m, 'a').rank.all).toEqual({ n: 1, mine: 4 });
   });
   it('who voted what never leaves the server; the average only from 3 votes', () => {

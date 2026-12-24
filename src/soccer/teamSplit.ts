@@ -1,5 +1,5 @@
 import { Member, Match } from './types';
-import { teamPower, RANK_CRITERIA } from './utils';
+import { teamPower, FIELD_CRITERIA } from './utils';
 
 export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   const a = [...items];
@@ -130,8 +130,8 @@ export function criteriaGap(teams: Member[][]): number {
   };
   const overall = (m: Member) => m.rank?.all?.avg ?? m.tier;
   const inGoal = teams.map((t) => { const k = goalkeeperOf(t); return k ? gkVote(k) : 0; });
-  return RANK_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)),
-    RANK_CRITERIA.length * (Math.max(...inGoal) - Math.min(...inGoal)));   // the two in goal count as much as a whole tier of players
+  return FIELD_CRITERIA.reduce((total, [key]) => total + gap(overall) + gap((m) => m.rank?.[key]?.avg ?? overall(m)),
+    FIELD_CRITERIA.length * (Math.max(...inGoal) - Math.min(...inGoal)));   // the two in goal count as much as a whole tier of players
 }
 
 /** "S×1 A×2 B×5" style summary, strongest first. */

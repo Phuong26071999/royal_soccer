@@ -8,6 +8,9 @@ export const TIERS: Record<number, { label: string; name: string }> = {
   1: { label: 'D', name: 'Mới chơi' },
 };
 
+/** Add-on criteria for the rank vote, beside the overall rank. A new one also goes into RANK_KEYS (api/_lib/soccerStore.js). */
+export const RANK_CRITERIA = [['stamina', 'Thể lực'], ['iq', 'Tư duy'], ['shoot', 'Sút'], ['pass', 'Chuyền']] as const;
+
 const AVATAR_COLORS = ['#0ef', '#ffc533', '#ff6b6b', '#2ed3a0', '#4aa8ff', '#ff8a3d', '#ff7eb6', '#b6e93b'];
 
 export function initials(name: string): string {

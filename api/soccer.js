@@ -27,7 +27,7 @@
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit, redisEnvNames } = require('./_lib/rateLimit');
 const { requireAdmin, adminPin } = require('./_lib/adminAuth');
-const { ValidationError, logScore, withLogTotals, validateState, keepServerFields, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
+const { ValidationError, logScore, withLogTotals, validateState, keepServerFields, hideRankVotes, publicState, loadState, saveState, getBackend, parseSheet, videoForSheet, loadHighlights, saveHighlights } = require('./_lib/soccerStore');
 const { defaultKv } = require('./_lib/kv');
 const auth = require('./_lib/auth');
 
@@ -124,7 +124,7 @@ const LOGIN_ACTIONS = {
     const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
     await saveState(next);
     if (body.op === 'unlink') await auth.revokeMember(defaultKv(), memberId);
-    return send(res, 200, { member, version: next.version });
+    return send(res, 200, { member: hideRankVotes(member), version: next.version });
   },
   async member_logout(req, res, body) {
     await requireAdmin(req);
@@ -146,7 +146,7 @@ async function handler(req, res) {
       const kv = defaultKv();
       let me = null;
       try { const member = await auth.currentMember({ kv, req, state }); me = member ? auth.publicMember(member) : null; } catch (err) { console.error('[soccer] could not read the session'); }
-      const body = { state, highlights, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none', login: Boolean(kv), me };
+      const body = { state: publicState(state, me && me.id), highlights, writable, fundPin: writable && Boolean(adminPin()), storage: backend ? backend.type : 'none', login: Boolean(kv), me };
       // Setup hint when storage is missing: names only, never values.
       if (!backend) body.redisEnvFound = redisEnvNames();
       return send(res, 200, body);
@@ -216,8 +216,10 @@ async function handler(req, res) {
     const current = await loadState();
     // the Zalo link and the title votes are written only by the bot / the vote endpoint, never by a full save
     const clean = keepServerFields(validateState(body.state), current);
+    // the viewer's own rank votes come back with the state (no session, or no login store: none)
+    const viewer = await auth.currentMember({ kv: defaultKv(), req, state: current }).then((m) => (m ? m.id : ''), () => '');
     if (body.version !== current.version) {
-      return sendError(res, 409, 'conflict', { state: current });
+      return sendError(res, 409, 'conflict', { state: publicState(current, viewer) });
     }
     if (fundKey(clean) !== fundKey(current) || logKey(clean) !== logKey(current)) {
       await requireAdmin(req);
@@ -235,7 +237,7 @@ async function handler(req, res) {
     await saveState(next);
     // Saved for real: announce created/deleted matches. Never throws, never blocks the save result.
     await notifyMatchChanges(current.matches, next.matches);
-    return send(res, 200, { state: next });
+    return send(res, 200, { state: publicState(next, viewer) });
   } catch (err) {
     if (err instanceof RequestError) {
       const headers = { ...(err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : {}), ...(err.cookies ? { 'Set-Cookie': err.cookies } : {}) };

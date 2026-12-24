@@ -9,6 +9,9 @@
  * POST { id, vote: { title, on } } -> same reply: adds (on) or removes the vote of the LOGGED-IN member (session cookie,
  *   see _lib/auth.js) for a fun title of that member. 401 login_required without a session.
  *
+ * POST { id, rankVote: 0..5, key } -> same reply: the logged-in member's D..S score for that member (0 takes it back)
+ *   on one criterion: stamina, iq, shoot, pass. The overall rank is worked out from the four.
+ *
  * Changing `tier` needs the admin PIN (X-Admin-Pin header).
  *
  * Only the named member changes: the patch is validated and merged onto the latest saved member, everything else
@@ -19,7 +22,7 @@
 const { RequestError, send, getClientIp, readBody, assertJsonRequest } = require('./_lib/http');
 const { hitLimit } = require('./_lib/rateLimit');
 const { requireAdmin } = require('./_lib/adminAuth');
-const { ValidationError, applyMemberPatch, applyTitleVote, loadState, saveState, getBackend } = require('./_lib/soccerStore');
+const { ValidationError, applyMemberPatch, applyTitleVote, applyRankVote, hideRankVotes, loadState, saveState, getBackend } = require('./_lib/soccerStore');
 const { defaultKv } = require('./_lib/kv');
 const { currentMember } = require('./_lib/auth');
 
@@ -54,7 +57,7 @@ async function handler(req, res) {
     assertJsonRequest(req, MAX_BODY_BYTES);
     const body = await readBody(req, MAX_BODY_BYTES);
     const memberId = body && typeof body.id === 'string' ? body.id : '';
-    if (!/^[a-z0-9-]{1,40}$/.test(memberId) || !(body.vote && typeof body.vote === 'object') && (!body.patch || typeof body.patch !== 'object' || Array.isArray(body.patch))) throw new RequestError(400, 'invalid_request');
+    if (!/^[a-z0-9-]{1,40}$/.test(memberId) || !(body.vote && typeof body.vote === 'object') && !(body.rankVote !== undefined) && (!body.patch || typeof body.patch !== 'object' || Array.isArray(body.patch))) throw new RequestError(400, 'invalid_request');
 
     const writes = await hitLimit('soccer-write', getClientIp(req), WRITE_LIMIT);
     if (!writes.allowed) throw Object.assign(new RequestError(429, 'rate_limited'), { retryAfter: writes.retryAfter });
@@ -63,18 +66,21 @@ async function handler(req, res) {
     const existing = current.members.find((m) => m.id === memberId);
     if (!existing) throw new RequestError(404, 'not_found');
     // A member's tier is their rating: only the admin PIN may change it
-    if (!body.vote && 'tier' in body.patch && body.patch.tier !== existing.tier) await requireAdmin(req);
+    const voting = body.vote || body.rankVote !== undefined;
+    if (!voting && 'tier' in body.patch && body.patch.tier !== existing.tier) await requireAdmin(req);
     let voter = '';
-    if (body.vote) {
+    if (voting) {
       // one vote per logged-in member: the voter is whoever the session belongs to, never a value sent by the page
       const me = await currentMember({ kv: defaultKv(), req, state: current });
       if (!me) throw new RequestError(401, 'login_required');
       voter = me.id;
     }
-    const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter, on: body.vote.on !== false }) : applyMemberPatch(existing, body.patch);
+    const member = body.vote ? applyTitleVote(existing, { title: body.vote.title, voter, on: body.vote.on !== false })
+      : body.rankVote !== undefined ? applyRankVote(existing, { tier: body.rankVote, key: body.key, voter })
+        : applyMemberPatch(existing, body.patch);
     const next = { ...current, version: current.version + 1, updatedAt: new Date().toISOString(), members: current.members.map((m) => (m.id === memberId ? member : m)) };
     await saveState(next);
-    return send(res, 200, { member, version: next.version });
+    return send(res, 200, { member: hideRankVotes(member, voter), version: next.version });
   } catch (err) {
     if (err instanceof RequestError) {
       const headers = err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : undefined;

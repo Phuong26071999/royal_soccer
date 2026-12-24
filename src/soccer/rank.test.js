@@ -1,0 +1,37 @@
+const store = require('../../api/_lib/soccerStore');
+
+const member = { id: 'kane', name: 'Kane', number: 9, tier: 3, goals: 0, avatar: '' };
+const vote = (m, voter, tier, key = 'iq') => store.applyRankVote(m, { voter, tier, key });
+
+describe('rank votes', () => {
+  const all4 = (m, voter, tiers) => ['stamina', 'iq', 'shoot', 'pass'].reduce((acc, key, i) => vote(acc, voter, tiers[i], key), m);
+  it('one score per criterion, changeable, 0 takes it back, never for yourself, the official tier stays', () => {
+    let m = vote(vote(member, 'a', 5), 'a', 4);
+    expect(m.rankVotes).toEqual({ a: { iq: 4 } });
+    expect(m.tier).toBe(3);
+    expect(vote(m, 'a', 0).rankVotes).toBeUndefined();
+    expect(() => vote(member, 'kane', 5)).toThrow();
+    expect(() => vote(member, 'a', 6)).toThrow();
+    expect(() => vote(member, 'a', 5, 'all')).toThrow(); // the overall rank is never voted by hand
+  });
+  it('the overall rank only comes out once all four criteria are scored', () => {
+    let m = ['stamina', 'iq', 'shoot'].reduce((acc, key) => vote(acc, 'a', 4, key), member);
+    expect(store.hideRankVotes(m, 'a').rank.all).toBeUndefined();
+    m = vote(m, 'a', 5, 'pass');
+    expect(store.hideRankVotes(m, 'a').rank.all).toEqual({ n: 1, mine: 4 });
+  });
+  it('who voted what never leaves the server; the average only from 3 votes', () => {
+    let m = all4(all4(member, 'a', [5, 5, 5, 5]), 'b', [4, 4, 4, 4]);
+    expect(store.hideRankVotes(m, 'a').rank.all).toEqual({ n: 2, mine: 5 });
+    m = all4(m, 'c', [3, 3, 3, 3]);
+    const out = store.hideRankVotes(m);
+    expect(out.rank.all).toEqual({ n: 3, avg: 4 });
+    expect(out.rankVotes).toBeUndefined();
+  });
+  it('a full save from the page keeps the stored votes and ignores sent ones', () => {
+    const stored = vote(member, 'a', 5);
+    const forged = { ...store.hideRankVotes(stored), rankVotes: { z: { iq: 1 } } };
+    expect(store.keepServerFields({ members: [forged] }, { members: [stored] }).members[0].rankVotes).toEqual({ a: { iq: 5 } });
+    expect(store.removeVotesBy({ members: [stored] }, 'a').state.members[0].rankVotes).toEqual({});
+  });
+});

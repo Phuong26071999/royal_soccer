@@ -11,6 +11,8 @@ export interface Member {
   zaloVerified?: boolean;
   /** Fun titles voted by the team; the one with most votes is the member's current title. */
   titles?: { text: string; votes: string[] }[];
+  /** Peer rank votes, as the server tells them: how many, the average (from 3 votes on) and my own. */
+  rank?: Record<string, { n: number; avg?: number; mine?: number } | undefined>;
   /** Shirt number 0-99, null when not set. */
   number: number | null;
   /** 1 (D) to 5 (S). */

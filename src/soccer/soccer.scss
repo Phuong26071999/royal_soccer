@@ -2015,3 +2015,21 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
 
 /* the side that drew the pitch bibs (/rollpit), same orange as on the lineup picture */
 .sc-pitch-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .2rem .9rem; border-radius: 99rem; background: #ff8a1f; color: #1a0d00; font-size: 1.15rem; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
+
+/* "Vote hạng": one row per member, five rank buttons */
+.sc-rank-dialog { width: min(60rem, 100%); h2 { font-family: $display; font-weight: 800; font-size: 2.6rem; text-transform: uppercase; margin-bottom: .6rem; } }
+.sc-rank-list { list-style: none; display: grid; gap: .6rem; margin-top: 1.2rem;
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .6rem 1rem; border-radius: $r-sm; background: $surface-2; } }
+.sc-rank-who { min-width: 0; display: flex; flex-direction: column; b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } small { color: $soft; font-size: 1.15rem; } }
+.sc-rank-self { color: $soft; font-weight: 700; justify-self: end; }
+.sc-rank-result { justify-self: end; min-width: 3.6rem; height: 3.6rem; display: grid; place-items: center; border-radius: .8rem; border: 1px dashed $line; color: $soft; font-family: $display; font-weight: 800; font-size: 1.5rem;
+  &.on { border: 1px solid $accent; background: $accent; color: #0b160f; font-size: 2rem; } }
+.sc-rank-more { grid-column: 2 / -1; justify-self: start; display: inline-flex; align-items: center; gap: .3rem; padding: .2rem 0; border: 0; background: none; color: $soft; font-size: 1.2rem; font-weight: 600; cursor: pointer; }
+.sc-rank-criteria { grid-column: 1 / -1; display: grid; gap: .6rem; padding-top: .6rem; border-top: 1px solid $line;
+  > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; small { color: $soft; font-size: 1.1rem; } } }
+.sc-rank-buttons { display: flex; gap: .4rem;
+  button { width: 3.6rem; height: 3.6rem; border-radius: .8rem; border: 1px solid $line; background: transparent; color: $chalk; font-family: $display; font-weight: 800; font-size: 1.8rem; cursor: pointer;
+    &.on { background: $accent; border-color: $accent; color: #0b160f; }
+    &:disabled { opacity: .45; cursor: default; }
+    &.on:disabled { opacity: 1; } } }
+@media (max-width: 520px) { .sc-rank-list li { grid-template-columns: auto minmax(0, 1fr); } .sc-rank-list li > .sc-rank-buttons, .sc-rank-criteria .sc-rank-buttons { grid-column: 1 / -1; width: 100%; button { flex: 1; } } .sc-rank-self { grid-column: 1 / -1; } }

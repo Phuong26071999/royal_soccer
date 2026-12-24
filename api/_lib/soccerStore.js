@@ -254,8 +254,57 @@ function parseMember(m, i) {
     character: characterLook(m.character),
     clubColor: typeof m.clubColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.clubColor) ? m.clubColor.toLowerCase() : '',
     titles: parseTitles(m.titles),
+    ...rankVotesOf(m.rankVotes),
   };
 }
+
+/** The criteria a member is scored on (the page lists the same keys, see utils RANK_CRITERIA); the overall rank comes out of them. */
+const RANK_KEYS = ['stamina', 'iq', 'shoot', 'pass'];
+const isRank = (t) => Number.isInteger(t) && t >= 1 && t <= 5;
+
+/** Peer rank votes {voter: {key: 1..5 = D..S}}; written only through applyRankVote. */
+function rankVotesOf(input) {
+  const votes = Object.entries(isObj(input) ? input : {}).slice(0, 500)
+    .map(([voter, given]) => [voter, Object.fromEntries(Object.entries(isObj(given) ? given : {}).filter(([key, t]) => RANK_KEYS.includes(key) && isRank(t)))])
+    .filter(([voter, given]) => VOTER.test(voter) && Object.keys(given).length);
+  return votes.length ? { rankVotes: Object.fromEntries(votes) } : {};
+}
+
+/** One vote per voter, member and criterion, never for yourself; tier 0 takes it back. The official tier is not touched. */
+function applyRankVote(member, { tier, voter, key }) {
+  if (typeof voter !== 'string' || !VOTER.test(voter)) fail('voter is invalid');
+  if (voter === member.id) fail('you cannot rank yourself');
+  if (!RANK_KEYS.includes(key)) fail('unknown criterion');
+  if (tier !== 0 && !isRank(tier)) fail('tier must be 0-5');
+  const { rankVotes = {}, ...rest } = member;
+  const { [key]: _old, ...mine } = rankVotes[voter] || {};
+  return parseMember({ ...rest, rankVotes: { ...rankVotes, [voter]: tier ? { ...mine, [key]: tier } : mine } }, 0);
+}
+
+// the team's average is only told from this many votes on: below it, it would give away who voted what
+const RANK_MIN_VOTES = 3;
+
+/** One voter's overall rank: the rounded average of the criteria, only once all of them are scored. */
+function overallOf(given) {
+  if (!RANK_KEYS.every((key) => given[key])) return undefined;
+  return Math.round(RANK_KEYS.reduce((sum, key) => sum + given[key], 0) / RANK_KEYS.length);
+}
+
+/** What leaves the server: who voted what stays here; the page gets, per criterion, the count, the average and the viewer's own vote. */
+function hideRankVotes(member, viewer = '') {
+  const { rankVotes, ...rest } = member;
+  const rank = {};
+  for (const key of ['all', ...RANK_KEYS]) {
+    const of = (given) => (key === 'all' ? overallOf(given) : given[key]);
+    const tiers = Object.values(rankVotes || {}).map(of).filter(Boolean);
+    if (!tiers.length) continue;
+    const own = (rankVotes || {})[viewer];
+    const mine = own && of(own);
+    rank[key] = { n: tiers.length, ...(tiers.length >= RANK_MIN_VOTES ? { avg: tiers.reduce((a, b) => a + b, 0) / tiers.length } : {}), ...(mine ? { mine } : {}) };
+  }
+  return Object.keys(rank).length ? { ...rest, rank } : rest;
+}
+const publicState = (state, viewer) => ({ ...state, members: (state.members || []).map((m) => hideRankVotes(m, viewer)) });
 
 const MAX_TITLES = 12;
 // a logged-in member's id (or, on older votes, a random id of the browser)
@@ -309,7 +358,13 @@ function applyTitleVote(member, { title, voter, on }) {
 /** Takes back every title vote cast by this voter (emergency logout). Returns { state, removed }. */
 function removeVotesBy(state, voter) {
   let removed = 0;
-  const members = (state.members || []).map((m) => {
+  const members = (state.members || []).map((member) => {
+    let m = member;
+    if (m.rankVotes && m.rankVotes[voter]) {
+      const { [voter]: _gone, ...rankVotes } = m.rankVotes;
+      removed += 1;
+      m = { ...m, rankVotes };
+    }
     if (!(m.titles || []).some((t) => t.votes.includes(voter))) return m;
     const titles = m.titles.map((t) => {
       if (t.votes.includes(voter)) removed += 1;
@@ -329,9 +384,9 @@ function keepServerFields(clean, current) {
   return {
     ...clean,
     members: clean.members.map((m) => {
-      const { zaloId, zaloVerified, titles, ...rest } = m;
+      const { zaloId, zaloVerified, titles, rankVotes, rank, ...rest } = m;
       const was = byId.get(m.id);
-      return { ...rest, zaloId: (was && was.zaloId) || '', ...(was && was.zaloVerified ? { zaloVerified: true } : {}), titles: (was && was.titles) || [] };
+      return { ...rest, zaloId: (was && was.zaloId) || '', ...(was && was.zaloVerified ? { zaloVerified: true } : {}), titles: (was && was.titles) || [], ...(was && was.rankVotes ? { rankVotes: was.rankVotes } : {}) };
     }),
   };
 }
@@ -707,7 +762,7 @@ module.exports = {
   goalComments,
   logStats,
   withLogTotals,
-  ValidationError, validateState, applyMemberPatch, applyTitleVote, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
+  ValidationError, validateState, applyMemberPatch, applyTitleVote, applyRankVote, hideRankVotes, publicState, removeVotesBy, keepServerFields, loadState, saveState, getBackend, redisCommand,
   parseAvatarDataUrl, saveAvatar, loadAvatar,
   youtubeIdOf, parseSheet, videoForSheet, loadHighlights, saveHighlights,
 };

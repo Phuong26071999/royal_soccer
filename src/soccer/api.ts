@@ -134,14 +134,14 @@ export async function saveMember(id: string, patch: Partial<Member>, pin = ''): 
   return data as { member: Member; version: number };
 }
 
-/** Votes (on) or un-votes a fun title of one member, as the logged-in member (the server reads the session cookie). */
-export async function voteTitle(id: string, title: string, on: boolean): Promise<{ member: Member; version: number }> {
+/** A vote as the logged-in member (the server reads the session cookie). */
+async function postVote(body: object): Promise<{ member: Member; version: number }> {
   let response: Response;
   try {
     response = await fetch('/api/soccer-member', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ id, vote: { title, on } }),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new SoccerApiError(0, 'network', 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.');
@@ -153,6 +153,12 @@ export async function voteTitle(id: string, title: string, on: boolean): Promise
   }
   return data as { member: Member; version: number };
 }
+
+/** Votes (on) or un-votes a fun title of one member. */
+export const voteTitle = (id: string, title: string, on: boolean) => postVote({ id, vote: { title, on } });
+
+/** My D..S score (1..5) for one member on one criterion; 0 takes it back. */
+export const voteRank = (id: string, key: string, tier: number) => postVote({ id, rankVote: tier, key });
 
 /** Asks the server to post a reminder for this match to the Zalo group. */
 export const sendReminder = (matchId: string) => request<{ ok: true }>('POST', { action: 'remind', matchId });

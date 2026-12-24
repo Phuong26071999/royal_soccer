@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { SoccerApiError, fetchState, logout, logoutMember, saveMember, saveState, sendFundReminder, setZaloLink, verifyPin, voteTitle } from "./api";
+import { SoccerApiError, fetchState, logout, logoutMember, saveMember, saveState, sendFundReminder, setZaloLink, verifyPin, voteRank, voteTitle } from "./api";
 import LoginDialog from "./components/LoginDialog";
 import { Expense, HighlightSheet, Me, Member, SoccerState } from "./types";
 import Avatar from "./components/Avatar";
@@ -15,6 +15,7 @@ import ThemeSwitch from "./components/ThemeSwitch";
 import { SeasonalDecorations } from "./components/SeasonalDecorations";
 import { ThemeMusic } from "./components/ThemeMusic";
 import { useTheme } from "./theme";
+import RankVoteDialog from "./components/RankVoteDialog";
 import { startSpinningFavicon } from "./spinFavicon";
 import "@fontsource/barlow/400";
 import "@fontsource/barlow/500";
@@ -58,6 +59,7 @@ const SoccerPage = () => {
   const [me, setMe] = useState<Me | null>(null);
   const [loginOn, setLoginOn] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [rankOpen, setRankOpen] = useState(false);
   const [toast, setToast] = useState<{
     text: string;
     kind: "ok" | "error";
@@ -290,27 +292,21 @@ const SoccerPage = () => {
     }
   };
 
-  /** Votes (or takes back a vote) for a fun title of one member; the saved member replaces the local one. */
-  const voteMemberTitle = async (memberId: string, title: string, on: boolean) => {
+  /** Casts a vote as the logged-in member; the saved member replaces the local one. */
+  const castVote = async (send: () => Promise<{ member: Member; version: number }>) => {
     if (!me) {
       setLoginOpen(true);
       return;
     }
     try {
-      const saved = await voteTitle(memberId, title, on);
-      versionRef.current = saved.version;
-      const now = dataRef.current;
-      if (now) {
-        const merged = { ...now, version: saved.version, members: now.members.map((m) => (m.id === saved.member.id ? saved.member : m)) };
-        dataRef.current = merged;
-        setData(merged);
-      }
+      mergeSavedMember(await send());
     } catch (err) {
       // the session ended (logged out elsewhere): ask to log in again
       if (err instanceof SoccerApiError && err.code === "login_required") { setMe(null); setLoginOpen(true); }
       notify(err instanceof Error ? err.message : "Không bầu được.", "error");
     }
   };
+  const voteMemberTitle = (memberId: string, title: string, on: boolean) => castVote(() => voteTitle(memberId, title, on));
 
   /** A member paid into the fund: one more deposit, at the given time (ISO). Needs the PIN like every fund change. */
   const addDeposit = (memberId: string, amount: number, at: string = new Date().toISOString(), note = "") =>
@@ -457,6 +453,7 @@ const SoccerPage = () => {
       <main className="sc-wrap sc-main">
         {tab === "members" && (
           <MembersTab
+            onRankVote={() => setRankOpen(true)}
             state={data}
             isAdmin={canEdit}
             onOpen={(m) => setOpenId(m.id)}
@@ -604,12 +601,24 @@ const SoccerPage = () => {
         />
       )}
 
+      {rankOpen && (
+        <RankVoteDialog
+          members={data.members}
+          me={me}
+          loginOn={loginOn}
+          onVote={(id, key, tier) => castVote(() => voteRank(id, key, tier))}
+          onLogin={() => setLoginOpen(true)}
+          onClose={() => setRankOpen(false)}
+        />
+      )}
+
       {loginOpen && (
         <LoginDialog
           onClose={() => setLoginOpen(false)}
           onLoggedIn={(who) => {
             setMe(who);
             setLoginOpen(false);
+            load(); // brings my own votes
             notify(`Chào ${who.name}! Bạn đã đăng nhập.`);
           }}
         />

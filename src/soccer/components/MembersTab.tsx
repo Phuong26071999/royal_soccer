@@ -16,11 +16,12 @@ interface Props {
   onAdd: (member: Member) => void;
   /** Sets every member's hand-entered goals/assists to 0 so totals come from the matches only. */
   onResetBase: () => void;
+  onRankVote: () => void;
 }
 
 type SortKey = 'number' | 'name' | 'tier' | 'goals';
 
-const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
+const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase, onRankVote }: Props) => {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('tier');
   const [newName, setNewName] = useState('');
@@ -82,6 +83,7 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase }: Props) => {
 
       <div className="sc-toolbar">
         <CardStylePicker />
+        <button type="button" className="sc-btn small" onClick={onRankVote}><i className="bx bx-medal" aria-hidden="true"></i>Vote hạng</button>
         <label className="sc-search">
           <i className="bx bx-search" aria-hidden="true"></i>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm tên hoặc số áo" aria-label="Tìm tên hoặc số áo" />

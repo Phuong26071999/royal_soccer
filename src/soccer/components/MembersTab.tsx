@@ -36,7 +36,7 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase, onRankVote }: 
       // Players without a number go last.
       number: (a, b) => (a.number ?? 1000) - (b.number ?? 1000) || byName(a, b),
       name: byName,
-      tier: (a, b) => b.tier - a.tier || byName(a, b),
+      tier: (a, b) => b.tier - a.tier || (b.rank?.all?.avg ?? b.tier) - (a.rank?.all?.avg ?? a.tier) || byName(a, b),
       goals: (a, b) => totalsOf(state, b).goals - totalsOf(state, a).goals || byName(a, b),
     };
     return [...filtered].sort(by[sort]);

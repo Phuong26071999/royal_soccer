@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Member, SoccerState } from '../types';
-import { TIERS, monthKey, paidInMonth, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
+import { RANK_CRITERIA, TIERS, monthKey, paidInMonth, participantsOf, slugify, totalsOf, uniqueId } from '../utils';
 import PlayerCard from './PlayerCard';
 import CardStylePicker from './CardStylePicker';
 import { useCardStyle } from '../cardStyle';
@@ -108,6 +108,15 @@ const MembersTab = ({ state, isAdmin, onOpen, onAdd, onResetBase, onRankVote }: 
           return (
             <button key={m.id} type="button" className="sc-member sc-member-card" onClick={() => onOpen(base)} aria-label={label}>
               <PlayerCard member={m} matches={matches} variant={cardStyle} />
+              {/* the team's vote per criterion (from 3 votes on; "–" below that) */}
+              {RANK_CRITERIA.some(([key]) => m.rank?.[key]?.avg) && (
+                <span className="sc-card-ranks">
+                  {RANK_CRITERIA.map(([key, label, short]) => {
+                    const avg = m.rank?.[key]?.avg;
+                    return <span key={key} title={label}>{short}<b className={avg ? `t${Math.round(avg)}` : undefined}>{avg ? TIERS[Math.round(avg)].label : '–'}</b></span>;
+                  })}
+                </span>
+              )}
               <span className={`sc-paid-flag${paid ? ' yes' : ''}`}>
                 <i className={`bx ${paid ? 'bx-check-circle' : 'bx-time-five'}`} aria-hidden="true"></i>{paid ? 'Đã đóng quỹ' : 'Chưa đóng'}
               </span>

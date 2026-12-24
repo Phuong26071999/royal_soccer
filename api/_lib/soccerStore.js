@@ -269,7 +269,7 @@ function tallyOf(member, key) {
 }
 
 /** The criteria a member is scored on (the page lists the same keys, see utils RANK_CRITERIA); the overall rank comes out of them. */
-const RANK_KEYS = ['stamina', 'iq', 'shoot', 'pass'];
+const RANK_KEYS = ['stamina', 'iq', 'shoot', 'pass', 'defend', 'build', 'skill', 'gk'];
 const isRank = (t) => Number.isInteger(t) && t >= 1 && t <= 5;
 
 /** Peer rank votes {voter: {key: 1..5 = D..S}}; written only through applyRankVote. */

@@ -10,7 +10,7 @@
  *   see _lib/auth.js) for a fun title of that member. 401 login_required without a session.
  *
  * POST { id, rankVote: 0..5, key } -> same reply: the logged-in member's D..S score for that member (0 takes it back)
- *   on one criterion: stamina, iq, shoot, pass. The overall rank is worked out from the four.
+ *   on one criterion: stamina, iq, shoot, pass, defend, build, skill, gk. The overall rank is worked out from all of them.
  *
  * Changing `tier` needs the admin PIN (X-Admin-Pin header).
  *

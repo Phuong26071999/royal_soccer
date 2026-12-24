@@ -2043,3 +2043,8 @@ html:has(.sc-dialog.detail) { overflow: hidden; }
   span { display: flex; flex-direction: column; font-weight: 700; small { color: $soft; font-size: 1.1rem; font-weight: 400; } }
   > li > i { height: .8rem; border-radius: 99rem; background: rgba(var(--sc-ink-rgb), .55); overflow: hidden; i { display: block; height: 100%; background: $accent; } }
   b { text-align: center; font-family: $display; font-weight: 800; font-size: 2rem; } }
+
+/* per-criterion ranks under a member card, two columns */
+.sc-card-ranks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; width: 100%; margin: .6rem 0 .2rem; text-align: left;
+  > span { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding: .25rem .8rem; border-radius: .6rem; background: rgba(var(--sc-ink-rgb), .55); color: $soft; font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
+  b { font-family: $display; font-weight: 800; font-size: 1.5rem; color: $chalk; &.t5 { color: #ffd84a; } &.t4 { color: #7be0a3; } &.t2 { color: #d9a066; } &.t1 { color: #9aa6a0; } } }

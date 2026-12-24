@@ -329,7 +329,17 @@ const MemberDetail = ({ member, state, isAdmin, fundUnlocked, onChange, onVoteTi
                 </div>
               </>
             ) : (
-              <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm là đăng nhập web được.</p>
+              <>
+                <p className="sc-muted">Chưa liên kết. {member.name} nhắn bot “lk zalo {member.number ?? member.name}” trong nhóm là đăng nhập web được.</p>
+                {/* a name with no account id (typed in or linked by an older bot) still blocks a new "lk zalo" */}
+                {member.zaloName && (
+                  <div className="sc-zalo-login-actions">
+                    <button type="button" className="sc-btn small sc-danger ghost" onClick={() => window.confirm(`Gỡ tên Zalo “${member.zaloName}” khỏi ${member.name}?`) && onZaloLink(member.id, 'unlink')}>
+                      <i className="bx bx-unlink" aria-hidden="true"></i>Gỡ liên kết
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
